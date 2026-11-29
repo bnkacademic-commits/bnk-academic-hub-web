@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.35.0.291126"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.35.1.291126"></script>
 <title>ประกาศและปฏิทิน — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.35.0.291126" />
+<link rel="stylesheet" href="assets/style.css?v=2.35.1.291126" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.35.0.291126"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.35.1.291126"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -223,6 +223,7 @@
               <div class="ann-pop-lbl">การแสดง</div>
               <label class="ann-pop-rd"><input type="radio" name="annPopMode" value="until" checked /> แสดงทุกครั้งที่เข้าระบบ จนกว่าจะติ๊ก "ไม่ต้องแสดงประกาศนี้อีก"</label>
               <label class="ann-pop-rd"><input type="radio" name="annPopMode" value="once" /> แสดงครั้งเดียวต่อคน</label>
+              <label class="ann-pop-rd ann-pop-att"><input type="checkbox" id="annPopAtt" /> <span><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> แสดงที่เว็บเช็คชื่อด้วย <small>(ครูที่เปิดเว็บเช็คชื่อเห็นป็อปอัปนี้ — จำต่อเครื่อง: "แสดงทุกครั้ง…" = วันละครั้ง · ใช้ปุ่มลิงก์ปุ่มแรก)</small></span></label>
               <div class="ann-pop-auto"><label for="annPopAuto"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> ปิดเองอัตโนมัติ</label>
                 <select id="annPopAuto" class="form-control"><option value="0">ไม่ปิดเอง (ต้องกดรับทราบ)</option><option value="8">8 วินาที — ข้อความสั้น</option><option value="10">10 วินาที</option><option value="15">15 วินาที — มีรูป</option><option value="20">20 วินาที — โปสเตอร์ / ตาราง</option><option value="30">30 วินาที</option><option value="60">60 วินาที</option></select>
                 <small>แตะ / เลื่อนอ่าน / ชี้เมาส์บนป็อปอัป = หยุดนับ · ปิดเองถือว่ายังไม่ได้ติ๊ก "ไม่ต้องแสดงอีก"</small></div>
@@ -504,7 +505,7 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.35.0.291126"></script>
-  <script src="assets/pages/announce.js?v=2.35.0.291126"></script>
+  <script src="assets/api.js?v=2.35.1.291126"></script>
+  <script src="assets/pages/announce.js?v=2.35.1.291126"></script>
 </body>
 </html>

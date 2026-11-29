@@ -5762,3 +5762,5 @@ body.login-page .login-wrap { justify-content: center; }
 .tm-r input { margin: 0; padding: 4px 6px; min-height: 0; }
 .tm-def { color: var(--text-muted); font-size: .8rem; }
 @media (max-width: 560px) { .tm-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); } .tm-def { display: none; } .tm-r.h span:nth-child(2) { display: none; } .tm-2 { grid-template-columns: 1fr; } }
+/* 2.35.1: ป็อปอัปแสดงที่เว็บเช็คชื่อด้วย */
+.ann-pop-att { align-items: flex-start; margin: 4px 0; } .ann-pop-att input { margin-top: 4px; } .ann-pop-att i { color: var(--primary); } .ann-pop-att small { display: block; color: var(--text-muted); font-size: .76rem; }

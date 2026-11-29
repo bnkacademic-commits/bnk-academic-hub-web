@@ -1155,7 +1155,7 @@
       if (!a.popup) return '';
       var st = a.popupStats;
       var n = st ? (a.popup === 'once' ? '<span class="ann-pop-stat"><i class="fa-solid fa-eye" aria-hidden="true"></i> เห็นแล้ว ' + st.seen + ' / ' + st.total + ' คน</span>' : '<span class="ann-pop-stat"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ไม่แสดงอีกแล้ว ' + st.dismissed + ' / ' + st.total + ' คน · เห็นแล้ว ' + st.seen + ' คน</span>') : '';
-      return '<div class="ann-pop-meta"><span class="ann-pop-tag"><i class="fa-solid fa-window-restore" aria-hidden="true"></i> ป็อปอัป' + (a.popup === 'once' ? ' · ครั้งเดียว' : '') + (a.popupAuto ? ' · ปิดเอง ' + a.popupAuto + ' วิ' : '') + (a.hasImage ? ' · มีรูป' : '') + '</span>' + n + '</div>';
+      return '<div class="ann-pop-meta"><span class="ann-pop-tag"><i class="fa-solid fa-window-restore" aria-hidden="true"></i> ป็อปอัป' + (a.popup === 'once' ? ' · ครั้งเดียว' : '') + (a.popupAuto ? ' · ปิดเอง ' + a.popupAuto + ' วิ' : '') + (a.popupAtt ? ' · เว็บเช็คชื่อด้วย' : '') + (a.hasImage ? ' · มีรูป' : '') + '</span>' + n + '</div>';
     }
     // 1.85.2: รายการประกาศแบบป็อปอัป — รูป · สถานะ · การแสดง · จำนวนคน
     var _popImgs = {};
@@ -1173,7 +1173,7 @@
         var now = new Date().toISOString(), wait = a.showFrom && a.showFrom > now;
         return '<div class="pop-card' + (on ? '' : ' off') + '" data-pop="' + escapeHtml(a.id) + '">' +
           '<div class="pop-pv' + (a.hasImage ? '' : ' no') + '" data-pop-img="' + escapeHtml(a.id) + '">' + (a.hasImage && _popImgs[a.id] ? '<img src="' + _popImgs[a.id] + '" alt="" />' : '<i class="fa-solid fa-' + (a.hasImage ? 'image' : 'window-restore') + '" aria-hidden="true"></i>') + '</div>' +
-          '<div class="pop-in"><div class="pop-t"><b>' + escapeHtml(a.title) + '</b> <span class="pop-st ' + (on ? 'on' : 'off') + '">' + (on ? 'กำลังแสดง' : wait ? 'ยังไม่ถึงเวลาแสดง' : 'หมดเวลาแสดง') + '</span> <span class="pop-st md">' + (a.popup === 'once' ? 'ครั้งเดียวต่อคน' : 'ทุกครั้งจนกว่าจะติ๊ก') + '</span></div>' +
+          '<div class="pop-in"><div class="pop-t"><b>' + escapeHtml(a.title) + '</b> <span class="pop-st ' + (on ? 'on' : 'off') + '">' + (on ? 'กำลังแสดง' : wait ? 'ยังไม่ถึงเวลาแสดง' : 'หมดเวลาแสดง') + '</span>' + (a.popupAtt ? ' <span class="pop-st on" style="background:color-mix(in srgb,#4f46e5 14%,transparent);color:#6366f1"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> เว็บเช็คชื่อด้วย</span>' : '') + (a.popupAuto ? ' <span class="pop-st off"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> ปิดเอง ' + a.popupAuto + ' วิ</span>' : '') + ' <span class="pop-st md">' + (a.popup === 'once' ? 'ครั้งเดียวต่อคน' : 'ทุกครั้งจนกว่าจะติ๊ก') + '</span></div>' +
             '<div class="pop-m">' + escapeHtml(gi.label) + ' · ' + escapeHtml(audienceLabel_(a.audience)) + (a.showUntil ? ' · ถึง ' + escapeHtml(formatDateTimeThai(a.showUntil)) : '') + '</div>' + annAttachMeta(a) +
             (st ? '<div class="pop-m">' + (a.popup === 'once' ? 'เห็นแล้ว ' + st.seen + ' / ' + st.total + ' คน' : 'ไม่แสดงอีกแล้ว ' + st.dismissed + ' / ' + st.total + ' คน · เห็นแล้ว ' + st.seen + ' คน') + '</div><div class="pop-bar"><i style="width:' + pct + '%"></i></div>' : '') +
           '</div>' +
@@ -1277,6 +1277,7 @@
       document.getElementById('annPopReset').checked = false;
       document.getElementById('annPopResetRow').hidden = !(a && a.popup);
       document.getElementById('annPreviewBtn').hidden = !on; // 2.35.0: พรีวิวป็อปอัป
+      document.getElementById('annPopAtt').checked = !!(a && a.popupAtt); // 2.35.1
       var au = document.getElementById('annPopAuto'); au.value = String((a && a.popupAuto) || 0); if (!au.value) au.value = '0'; // 2.35.0: ปิดเองอัตโนมัติ
       annPop = { image: '', changed: false };
       showAnnPopImg('');
@@ -1321,6 +1322,7 @@
       var on = document.getElementById('annPopOn').checked;
       pl.popup = on ? (document.querySelector('input[name="annPopMode"]:checked') || {}).value || 'until' : '';
       if (on) pl.popupAuto = +document.getElementById('annPopAuto').value || 0; // 2.35.0
+      if (on) { pl.popupAtt = document.getElementById('annPopAtt').checked; if (pl.popupAtt) pl.apiBase = String(typeof API_URL !== 'undefined' ? API_URL : '').replace(/\/+$/, ''); } // 2.35.1: แสดงที่เว็บเช็คชื่อด้วย
       if (annPop.changed) { if (annPop.image) { pl.imageBase64 = annPop.image.split(',')[1]; pl.imageMime = 'image/jpeg'; } else if (editing) pl.removeImage = true; }
       if (editing && on && document.getElementById('annPopReset').checked) pl.resetPopup = true;
       return pl;
