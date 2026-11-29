@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.35.2';
-var APP_VERSION = '2.35.2.291126';
+var WORKER_MIN_VERSION = '2.35.3';
+var APP_VERSION = '2.35.3.291126';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -40,7 +40,27 @@ async function apiCall(action, payload) {
   if (!API_URL || API_URL.indexOf('PASTE_YOUR') === 0) {
     throw new Error('ยังไม่ได้ตั้งค่า API_URL ใน assets/api.js กรุณาใส่ Web App URL ก่อนใช้งาน');
   }
-  var body = JSON.stringify({ action: action, token: getToken(), payload: payload || {} });
+  // 2.35.3: คำสั่งอ่านข้อมูลที่ยิงพร้อมกัน (เช่น ตอนเปิดหน้าแรก) รวมเป็นคำขอเดียว — ลดจำนวนคำขอ Worker (โควต้า) และเร็วขึ้น
+  // 2.35.3: ข้อมูลที่เปลี่ยนไม่บ่อย จำไว้ในแท็บนี้ชั่วครู่ (สลับหน้าไปมา = ไม่ถามซ้ำ) · บันทึก/แก้/ลบอะไรก็ตาม = ล้างทิ้งทันที · ปุ่มรีเฟรช = ถามใหม่
+  var ttl = API_CACHE_TTL[action], ck = ttl ? _apiCacheKey(action, payload) : '';
+  if (ck) { var hit = _apiCacheGet(ck, ttl); if (hit !== undefined) return hit; }
+  var data;
+  if (!_apiNoBatch && _apiBatchable(action)) data = await _apiQueue(action, payload);
+  else { data = _apiResult(await _apiSend({ action: action, token: getToken(), payload: payload || {} })); if (_apiMutates(action)) apiCacheClear(); }
+  if (ck) _apiCachePut(ck, data);
+  return data;
+}
+var API_CACHE_TTL = { publicGetSettings: 300e3, hubListExternalLinks: 300e3, hubListWorkCategories: 300e3, hubListAnnouncements: 90e3, teacherListMine: 90e3, teacherListCalendar: 90e3, internMine: 90e3 };
+var API_CACHE_PFX = 'bnkah_ac:';
+// คำสั่งที่ "อาจ" เปลี่ยนข้อมูล = ล้างข้อมูลที่จำไว้ (กันเห็นของเก่าหลังบันทึก) — ทุกคำสั่งยกเว้นคำสั่งอ่านอย่างเดียว
+var API_READ_RE = /^(checkSession|teachSubject|teachHas|hubSearch|execWeekly|lvForm|lvMergeScan|mySessions|publicShortcuts|rtStudents|guideNames|hrMonthData|internHome|internHours|internConfig|reviewFiles|careRooms|careRoster|careScores|careStudent|careBehavior|careEvidence|careExport|clubAll|clubStudents|clubPrevious|clubNoClub|clubPhotoData|supBusy|supPhotos|supPhotoData|supSchedule|supTemplates|supTimetable|subCands|subDay|subFair|memoPeople|memoSigners|memoStudents|albumPhotos|albumCovers|reviewFieldsExport|adminUserSessions|adminAnnouncementImage)$|^(adminList|publicCert|publicGet|hubList|publicGuideRoom|publicAlbum)/;
+function _apiMutates(a) { return !_apiBatchable(a) && !API_READ_RE.test(String(a || '')); }
+function _apiCacheKey(a, p) { var s = getSession() || {}; return API_CACHE_PFX + (s.id || '') + ':' + a + ':' + JSON.stringify(p || {}); }
+function _apiCacheGet(k, ttl) { try { var v = JSON.parse(sessionStorage.getItem(k) || 'null'); if (v && Date.now() - v.at < ttl) return v.d; } catch (e) { /* ไม่มี */ } return undefined; }
+function _apiCachePut(k, d) { try { sessionStorage.setItem(k, JSON.stringify({ at: Date.now(), d: d })); } catch (e) { /* เต็ม / ใช้ไม่ได้ — ข้าม */ } }
+function apiCacheClear() { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf(API_CACHE_PFX) === 0 || k === 'bnkah_cs') sessionStorage.removeItem(k); }); } catch (e) { /* ข้าม */ } }
+async function _apiSend(obj) {
+  var body = JSON.stringify(obj);
   var attempt = async function () {
     var res = await fetch(API_URL, {
       method: 'POST',
@@ -56,17 +76,17 @@ async function apiCall(action, payload) {
       throw badJsonErr;
     }
   };
-  var json;
   try {
-    json = await attempt();
+    return await attempt();
   } catch (e) {
     if (e.__notJson) {
       await new Promise(function (r) { setTimeout(r, 1500); });
-      json = await attempt(); // ลองซ้ำอีกครั้งเดียว ถ้ายัง error ก็ปล่อยให้ throw ออกไปตามปกติ
-    } else {
-      throw e;
+      return await attempt(); // ลองซ้ำอีกครั้งเดียว ถ้ายัง error ก็ปล่อยให้ throw ออกไปตามปกติ
     }
+    throw e;
   }
+}
+function _apiResult(json) {
   if (!json.ok) {
     // code (ตั้งแต่ V11.7): ติด err.code ไว้กับ Error ที่ throw ออกไปด้วยถ้า backend ส่งมา (เช่น 'SESSION_REPLACED')
     // เพื่อให้จุดที่เรียกใช้ตรวจจับ error เฉพาะเจาะจงได้ด้วยรหัส ไม่ต้องเทียบข้อความภาษาไทย (ดู startSessionWatch ด้านล่าง)
@@ -79,6 +99,32 @@ async function apiCall(action, payload) {
     throw err;
   }
   return json.data;
+}
+// ---------- 2.35.3: รวมคำขอ (batch) ----------
+// เฉพาะคำสั่งอ่านข้อมูล (ชื่อลงท้าย Get/List/Boot/Mine/Info/...) + checkSession — คำสั่งบันทึก/ลบ ส่งแยกเหมือนเดิมเสมอ
+// รอ 8 มิลลิวินาทีเก็บคำสั่งที่ยิงพร้อมกัน · คำสั่งซ้ำ (ชื่อ+ข้อมูลเดียวกัน) ส่งครั้งเดียวใช้ผลร่วมกัน · Worker รุ่นเก่า (ไม่รู้จัก batch) = กลับไปส่งแยก
+var _apiQ = null, _apiNoBatch = false;
+var API_BATCH_RE = /^(checkSession|publicGetSettings|[a-zA-Z]*(Get|List|Lists|Boot|Mine|Info|Overview|Stats|Usage|Readiness|Root|Popups|Categories|Calendar|Summary|Detail|Meta))$/;
+function _apiBatchable(a) { return API_BATCH_RE.test(String(a || '')) && !/(Save|Delete|Update|Create|Remove|Set|Upload|Send|Ack|Decide|Cancel|Reorder)(?=[A-Z]|$)/.test(a); }
+function _apiQueue(action, payload) {
+  return new Promise(function (resolve, reject) {
+    if (!_apiQ) { _apiQ = []; setTimeout(_apiFlush, 8); }
+    _apiQ.push({ action: action, payload: payload || {}, resolve: resolve, reject: reject });
+  });
+}
+async function _apiFlush() {
+  var q = _apiQ; _apiQ = null; if (!q || !q.length) return;
+  var uniq = [], byKey = {};
+  q.forEach(function (c) { var k = c.action + '|' + JSON.stringify(c.payload); if (!byKey[k]) { byKey[k] = []; uniq.push({ k: k, action: c.action, payload: c.payload }); } byKey[k].push(c); });
+  var settle = function (u, fn) { byKey[u.k].forEach(fn); };
+  var give = function (u, d) { byKey[u.k].forEach(function (c, i) { var v = d; if (i > 0) { try { v = JSON.parse(JSON.stringify(d)); } catch (e) { v = d; } } c.resolve(v); }); }; // คนละสำเนา กันแก้ข้อมูลทับกัน
+  var single = function (u) { _apiSend({ action: u.action, token: getToken(), payload: u.payload }).then(function (j) { var d; try { d = _apiResult(j); } catch (e) { settle(u, function (c) { c.reject(e); }); return; } give(u, d); }, function (e) { settle(u, function (c) { c.reject(e); }); }); };
+  if (uniq.length === 1) { single(uniq[0]); return; }
+  var res;
+  try { res = await _apiSend({ action: 'batch', token: getToken(), payload: { calls: uniq.map(function (u) { return { action: u.action, payload: u.payload }; }) } }); }
+  catch (e) { uniq.forEach(function (u) { settle(u, function (c) { c.reject(e); }); }); return; }
+  if (!res.ok || !Array.isArray(res.data)) { _apiNoBatch = true; uniq.forEach(single); return; } // Worker รุ่นเก่า
+  uniq.forEach(function (u, i) { var j = res.data[i] || { ok: false, error: 'ไม่มีผลลัพธ์' }, d; try { d = _apiResult(j); } catch (e) { settle(u, function (c) { c.reject(e); }); return; } give(u, d); });
 }
 
 // ---------- Session ----------
@@ -235,7 +281,7 @@ function startSessionWatch() {
     if (!getToken() || document.hidden) return;
     if (force !== true && isIdleFor(Number(window.__BNKAH_WATCH_ACTIVE_MS) || SESSION_WATCH_ACTIVE_MS)) return;
     try {
-      var r = await apiCall('checkSession', {});
+      var r = await apiCall('checkSession', {}); _csRemember(r);
       if (r && r.token && getToken()) { try { localStorage.setItem(SESSION_TOKEN_KEY, r.token); } catch (e) { /* ไม่เป็นไร */ } }
       applyTopBadges(r); // 1.75: ตัวเลขแดงบนกระดิ่ง
       syncSessionFlags(r && r.user); // 1.94: สิทธิ์ผู้รับผิดชอบ/แอดมินระบบที่เปลี่ยนระหว่างใช้งาน
@@ -396,7 +442,7 @@ function toggleTheme() {
 // เก็บทั้งค่า (cache) และ promise ที่กำลังโหลดอยู่ (in-flight) — กันไม่ให้สองหน้าที่เรียก applyBranding()/loadGeneralSettings() พร้อมกันตอนโหลดหน้า ยิง apiCall ซ้ำซ้อนกันโดยไม่จำเป็น
 var _settingsCache = null;
 var _settingsPromise = null;
-function resetSettingsCache() { _settingsCache = null; _settingsPromise = null; }
+function resetSettingsCache() { _settingsCache = null; _settingsPromise = null; try { apiCacheClear(); } catch (e) { /* ข้าม */ } }
 async function getSiteSettings() {
   if (_settingsCache) return _settingsCache;
   if (!_settingsPromise) {
@@ -2355,6 +2401,7 @@ function mountChrome(activePage) {
       if (refreshBtn.classList.contains('spinning')) return; // กันกดซ้ำระหว่างกำลังโหลดอยู่
       refreshBtn.classList.add('spinning');
       refreshBtn.disabled = true;
+      apiCacheClear(); // 2.35.3: รีเฟรช = ถามเซิร์ฟเวอร์ใหม่ทั้งหมด
       try {
         if (window.__refreshPageData) {
           await window.__refreshPageData();
@@ -2918,9 +2965,12 @@ function applyTopBadges(r) {
   }
   if (typeof r.reportOpen === 'number') { window.__reportOpenCount = r.reportOpen; if (window.__onReportOpenCount) window.__onReportOpenCount(r.reportOpen); }
 }
+function _csRemember(r) { try { var o = Object.assign({}, r || {}); delete o.token; sessionStorage.setItem('bnkah_cs', JSON.stringify({ at: Date.now(), r: o })); } catch (e) { /* ข้าม */ } }
 async function refreshTopBadges() {
   if (!getToken() || !document.getElementById('notifBtn')) return;
-  try { applyTopBadges(await apiCall('checkSession', {})); } catch (e) { /* รอบถัดไป */ }
+  // 2.35.3: เพิ่งตรวจไม่ถึง 1 นาที (เช่น เพิ่งเปลี่ยนหน้า) = ใช้ผลเดิม ไม่ถามซ้ำ
+  try { var c0 = JSON.parse(sessionStorage.getItem('bnkah_cs') || 'null'); if (c0 && c0.r && Date.now() - c0.at < 60e3) { applyTopBadges(c0.r); return; } } catch (e) { /* ข้าม */ }
+  try { var r = await apiCall('checkSession', {}); _csRemember(r); applyTopBadges(r); } catch (e) { /* รอบถัดไป */ }
 }
 function notifTimeText(iso) {
   var t = Date.parse(iso); if (!t) return '';
@@ -4383,3 +4433,22 @@ function mountHomeMenu(card, settings, session) {
   }
   draw(); card.hidden = false; return true;
 }
+
+// ---------- 2.35.3: โหลดหน้าถัดไปล่วงหน้า — ชี้เมาส์ค้าง / แตะลิงก์เมนู = ดึงไฟล์ .html รอไว้ก่อนกด (ไฟล์จาก GitHub · ไม่ใช้โควต้า Cloudflare) ----------
+(function () {
+  var done = {}, timer = null;
+  function want(a) {
+    if (!a || !a.href || a.target === '_blank' || a.hasAttribute('download')) return '';
+    var u; try { u = new URL(a.href, location.href); } catch (e) { return ''; }
+    if (u.origin !== location.origin || !/\.html$/.test(u.pathname)) return '';
+    var p = u.origin + u.pathname; if (p === location.origin + location.pathname) return '';
+    return p;
+  }
+  function go(a) {
+    var p = want(a); if (!p || done[p]) return; done[p] = 1;
+    if (navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''))) return;
+    var l = document.createElement('link'); l.rel = 'prefetch'; l.as = 'document'; l.href = p; document.head.appendChild(l);
+  }
+  document.addEventListener('mouseover', function (e) { var a = e.target.closest && e.target.closest('a[href]'); clearTimeout(timer); if (a) timer = setTimeout(function () { go(a); }, 80); }, { passive: true });
+  document.addEventListener('touchstart', function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (a) go(a); }, { passive: true });
+})();

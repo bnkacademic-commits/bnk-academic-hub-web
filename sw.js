@@ -17,10 +17,14 @@ var PRECACHE = [OFFLINE_URL, 'icons/icon-192.png', 'assets/fontawesome/css/fonta
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(OFFLINE_CACHE).then(function (c) { return c.addAll(PRECACHE); }).then(function () { return self.skipWaiting(); }));
 });
+// 2.35.3: หน้า offline หายได้ (เช่น "ล้างแคชแล้วโหลดใหม่" ลบแคชหลังติดตั้ง) — สร้างคืนเองเมื่อไม่มี
+function ensureOffline() {
+  return caches.open(OFFLINE_CACHE).then(function (c) { return c.match(OFFLINE_URL).then(function (hit) { return hit ? null : c.addAll(PRECACHE); }); }).catch(function () { /* ไม่มีเน็ตตอนนี้ — ลองใหม่ครั้งหน้า */ });
+}
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k !== OFFLINE_CACHE && k !== ASSET_CACHE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(ensureOffline).then(function () { return self.clients.claim(); }));
 });
 function isImmutable(u) {
   if (u.origin !== self.location.origin) return false;
@@ -40,6 +44,7 @@ self.addEventListener('fetch', function (e) {
     var offline = function () { return caches.open(OFFLINE_CACHE).then(function (c) { return c.match(OFFLINE_URL); }); };
     // ไม่มีเน็ต = หน้า offline ทันที (ไม่ใช้หน้าเก่าที่ค้างในแคชของเบราว์เซอร์ ซึ่งจะเปิดได้แต่ไม่มีข้อมูล/สไตล์)
     if (self.navigator && self.navigator.onLine === false) { e.respondWith(offline()); return; }
+    e.waitUntil(ensureOffline());
     e.respondWith(fetch(req).catch(offline));
     return;
   }
