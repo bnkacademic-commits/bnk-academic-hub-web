@@ -3603,6 +3603,17 @@ a.ov-alert:hover { text-decoration: underline; }
 .ann-pop-rd { display: flex; gap: 8px; align-items: center; font-size: .86rem; font-weight: 400; margin: 0; cursor: pointer; }
 .ann-pop-rd input { width: auto; margin: 0; }
 .ann-pop-rd[hidden] { display: none; }
+/* 2.35.0: ป็อปอัปปิดเองอัตโนมัติ — ตั้งค่า + แถบนับถอยหลัง */
+.ann-pop-auto { display: grid; grid-template-columns: auto minmax(0, 260px); align-items: center; gap: 4px 10px; margin: 4px 0; }
+.ann-pop-auto label { font-size: .86rem; font-weight: 700; margin: 0; } .ann-pop-auto label i { color: var(--primary); }
+.ann-pop-auto select { margin: 0; }
+.ann-pop-auto small { grid-column: 1 / -1; color: var(--text-muted); font-size: .76rem; }
+@media (max-width: 520px) { .ann-pop-auto { grid-template-columns: minmax(0, 1fr); } }
+.annp-ac { flex-basis: 100%; order: 9; display: flex; align-items: center; gap: 8px; font-size: .76rem; color: var(--text-muted); }
+.annp-ac[hidden] { display: none; }
+.annp-ac .annp-acb { flex: 1; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.annp-ac .annp-acb i { display: block; height: 100%; width: 100%; background: var(--primary); transform-origin: left; }
+.annp-ac.paused .annp-acb i { background: var(--text-muted); }
 .ann-pop-pick { width: 100%; border: 2px dashed #93c5fd; background: transparent; color: var(--primary); border-radius: 10px; padding: 8px; font: inherit; font-weight: 700; font-size: .84rem; cursor: pointer; }
 .ann-pop-prev { position: relative; margin-bottom: 6px; }
 .ann-pop-prev[hidden] { display: none; }
@@ -5726,3 +5737,28 @@ body.login-page .login-wrap { justify-content: center; }
   .btn-sm { min-height: 38px; }
   .tab-btn, .cl-open-btn, .cal-rb, .cal-today-btn { min-height: 40px; }
 }
+
+/* 2.35.0: ตารางเวลาเรียนเฉพาะกิจ (ประกาศและปฏิทิน › เวลาเรียนเฉพาะกิจ) */
+.tm-it { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--surface); }
+.tm-hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1rem; }
+.tm-st { font-size: .72rem; font-weight: 800; padding: 2px 9px; border-radius: 99px; }
+.tm-st.on { background: color-mix(in srgb, #16a34a 16%, transparent); color: #15803d; } .tm-st.wait { background: color-mix(in srgb, #d97706 16%, transparent); color: #b45309; } .tm-st.off { background: var(--surface-2); color: var(--text-muted); }
+:root[data-theme="dark"] .tm-st.on { color: #4ade80; } :root[data-theme="dark"] .tm-st.wait { color: #fbbf24; }
+.tm-sub { color: var(--text-muted); font-size: .84rem; margin: 4px 0 8px; }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-chip { font-size: .78rem; padding: 3px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
+.tm-chip b { color: var(--primary); } .tm-chip.l b { color: #d97706; }
+.tm-act { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.tm-box { max-width: 640px; width: 100%; text-align: left; }
+.tm-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tm-gen { background: var(--surface-2); border: 1px dashed var(--border); border-radius: 10px; padding: 8px 10px; font-size: .84rem; line-height: 2.2; margin: 4px 0 10px; }
+.tm-gen span { font-weight: 700; } .tm-gen i { color: var(--primary); }
+.tm-gen input { width: auto; display: inline-block; padding: 3px 6px; margin: 0 2px; min-height: 0; }
+.tm-gen input[type=number] { width: 64px; }
+.tm-tbl { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tm-r { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; padding: 5px 10px; border-top: 1px solid var(--border); font-size: .86rem; }
+.tm-r.h { border-top: 0; background: var(--surface-2); font-weight: 800; font-size: .78rem; color: var(--text-muted); }
+.tm-r.l { background: color-mix(in srgb, #f59e0b 8%, transparent); }
+.tm-r input { margin: 0; padding: 4px 6px; min-height: 0; }
+.tm-def { color: var(--text-muted); font-size: .8rem; }
+@media (max-width: 560px) { .tm-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); } .tm-def { display: none; } .tm-r.h span:nth-child(2) { display: none; } .tm-2 { grid-template-columns: 1fr; } }

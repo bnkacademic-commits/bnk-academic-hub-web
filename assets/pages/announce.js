@@ -1155,7 +1155,7 @@
       if (!a.popup) return '';
       var st = a.popupStats;
       var n = st ? (a.popup === 'once' ? '<span class="ann-pop-stat"><i class="fa-solid fa-eye" aria-hidden="true"></i> เห็นแล้ว ' + st.seen + ' / ' + st.total + ' คน</span>' : '<span class="ann-pop-stat"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ไม่แสดงอีกแล้ว ' + st.dismissed + ' / ' + st.total + ' คน · เห็นแล้ว ' + st.seen + ' คน</span>') : '';
-      return '<div class="ann-pop-meta"><span class="ann-pop-tag"><i class="fa-solid fa-window-restore" aria-hidden="true"></i> ป็อปอัป' + (a.popup === 'once' ? ' · ครั้งเดียว' : '') + (a.hasImage ? ' · มีรูป' : '') + '</span>' + n + '</div>';
+      return '<div class="ann-pop-meta"><span class="ann-pop-tag"><i class="fa-solid fa-window-restore" aria-hidden="true"></i> ป็อปอัป' + (a.popup === 'once' ? ' · ครั้งเดียว' : '') + (a.popupAuto ? ' · ปิดเอง ' + a.popupAuto + ' วิ' : '') + (a.hasImage ? ' · มีรูป' : '') + '</span>' + n + '</div>';
     }
     // 1.85.2: รายการประกาศแบบป็อปอัป — รูป · สถานะ · การแสดง · จำนวนคน
     var _popImgs = {};
@@ -1276,6 +1276,8 @@
       document.querySelectorAll('input[name="annPopMode"]').forEach(function (x) { x.checked = x.value === m; });
       document.getElementById('annPopReset').checked = false;
       document.getElementById('annPopResetRow').hidden = !(a && a.popup);
+      document.getElementById('annPreviewBtn').hidden = !on; // 2.35.0: พรีวิวป็อปอัป
+      var au = document.getElementById('annPopAuto'); au.value = String((a && a.popupAuto) || 0); if (!au.value) au.value = '0'; // 2.35.0: ปิดเองอัตโนมัติ
       annPop = { image: '', changed: false };
       showAnnPopImg('');
       if (a && a.hasImage) apiCall('adminAnnouncementImage', { id: a.id }).then(function (r) { if (!annPop.changed) { annPop.image = r.image || ''; showAnnPopImg(annPop.image); } }).catch(function () {});
@@ -1307,9 +1309,18 @@
       };
       rd.readAsDataURL(f);
     });
+    // 2.35.0: พรีวิว — แสดงป็อปอัปจากค่าในฟอร์มตอนนี้ (ไม่บันทึก ไม่นับว่ามีคนเห็น)
+    document.getElementById('annPreviewBtn').addEventListener('click', function () {
+      var title = document.getElementById('annTitle').value.trim(), dept = document.getElementById('annDept');
+      var a = { id: '__preview', _preview: true, title: title || '(ยังไม่ได้ใส่หัวข้อ)', message: document.getElementById('annMessage').value.trim(), department: dept && !document.getElementById('annDeptField').hidden ? dept.value : '',
+        createdAt: new Date().toISOString(), popup: (document.querySelector('input[name="annPopMode"]:checked') || {}).value || 'until', popupAuto: +document.getElementById('annPopAuto').value || 0,
+        image: annPop.image || '', links: getAnnLinks().filter(function (l) { return /^https:\/\/\S+$/i.test(l.url); }), sampleFiles: annSamples.filter(function (f) { return f && f.url; }) };
+      _showAnnPopup(a, 0, 1);
+    });
     function annPopPayload(pl, editing) {
       var on = document.getElementById('annPopOn').checked;
       pl.popup = on ? (document.querySelector('input[name="annPopMode"]:checked') || {}).value || 'until' : '';
+      if (on) pl.popupAuto = +document.getElementById('annPopAuto').value || 0; // 2.35.0
       if (annPop.changed) { if (annPop.image) { pl.imageBase64 = annPop.image.split(',')[1]; pl.imageMime = 'image/jpeg'; } else if (editing) pl.removeImage = true; }
       if (editing && on && document.getElementById('annPopReset').checked) pl.resetPopup = true;
       return pl;
@@ -1506,6 +1517,97 @@
         loadReportsManage();
       }
     });
+    // ---------- 2.35.0: ตารางเวลาเรียนเฉพาะกิจ (ส่งให้เว็บเช็คชื่อ) ----------
+    var TM_ROWS = [['A', 'คาบ A (เขตพื้นที่)', '07:30', '08:00'], ['B', 'คาบ B (เข้าแถว / โฮมรูม)', '08:00', '08:30'], ['1', 'คาบ 1', '08:30', '09:20'], ['2', 'คาบ 2', '09:20', '10:10'], ['3', 'คาบ 3', '10:20', '11:10'], ['4', 'คาบ 4', '11:10', '12:00'],
+      ['L', 'พักกลางวัน', '12:00', '13:00'], ['5', 'คาบ 5', '13:00', '13:50'], ['6', 'คาบ 6', '13:50', '14:40'], ['7', 'คาบ 7', '14:40', '15:30'], ['8', 'คาบ 8', '15:30', '16:20']];
+    var tmData = { items: [], today: '' };
+    function tmSlotsText(sl) {
+      return TM_ROWS.filter(function (r) { return sl[r[0]]; }).map(function (r) { var v = sl[r[0]]; return '<span class="tm-chip' + (r[0] === 'L' ? ' l' : '') + '"><b>' + (r[0] === 'L' ? 'พัก' : r[0]) + '</b> ' + v[0] + '–' + v[1] + '</span>'; }).join('');
+    }
+    async function loadTimes() {
+      var box = document.getElementById('tmList');
+      try { tmData = await apiCall('attTimesGet', {}); } catch (e) { box.innerHTML = '<div class="empty-state">' + escapeHtml(e.message) + '</div>'; return; }
+      renderTimes();
+    }
+    tabLoaders.times = loadTimes;
+    function renderTimes() {
+      var box = document.getElementById('tmList'), T = tmData.today || todayYmd();
+      if (!tmData.items.length) { box.innerHTML = '<div class="empty-state">ยังไม่มีตารางเวลาเฉพาะกิจ — ทุกวันใช้เวลาปกติ</div>'; return; }
+      box.innerHTML = tmData.items.slice().reverse().map(function (t) {
+        var st = t.to < T ? ['off', 'ผ่านแล้ว'] : t.from > T ? ['wait', 'รอเริ่ม'] : ['on', 'กำลังใช้'];
+        return '<div class="tm-it"><div class="tm-hd"><b>' + escapeHtml(t.title) + '</b> <span class="tm-st ' + st[0] + '">' + st[1] + '</span></div>' +
+          '<div class="tm-sub"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ' + escapeHtml(eventRangeText({ date: t.from, endDate: t.to })) + (t.by ? ' · ตั้งโดย ' + escapeHtml(t.by) : '') + '</div>' +
+          '<div class="tm-chips">' + tmSlotsText(t.slots || {}) + '</div>' +
+          '<div class="tm-act"><button type="button" class="btn btn-secondary btn-sm" data-tm-edit="' + escapeHtml(t.id) + '"><i class="fa-solid fa-pen" aria-hidden="true"></i> แก้ไข</button><button type="button" class="btn btn-danger btn-sm" data-tm-del="' + escapeHtml(t.id) + '"><i class="fa-solid fa-trash" aria-hidden="true"></i> ลบ</button></div></div>';
+      }).join('');
+    }
+    document.getElementById('tmList').addEventListener('click', async function (e) {
+      var ed = e.target.closest('[data-tm-edit]'), dl = e.target.closest('[data-tm-del]');
+      if (ed) { tmOpen(tmData.items.filter(function (x) { return x.id === ed.getAttribute('data-tm-edit'); })[0]); return; }
+      if (dl) {
+        var t = tmData.items.filter(function (x) { return x.id === dl.getAttribute('data-tm-del'); })[0]; if (!t) return;
+        if (!(await askConfirm('ลบ "' + t.title + '"? วันเหล่านั้นกลับไปใช้เวลาปกติ', 'ยืนยันการลบ'))) return;
+        var r0 = await withProgress('กำลังลบ', function () { return apiCall('attTimesSave', { del: t.id }); }, { successLabel: 'ลบแล้ว' });
+        if (r0.ok) { tmData = r0.data; renderTimes(); }
+      }
+    });
+    document.getElementById('tmAddBtn').addEventListener('click', function () { tmOpen(null); });
+    var _tmEl = null;
+    function tmOpen(t) {
+      if (!_tmEl) {
+        _tmEl = document.createElement('div'); _tmEl.className = 'modal-backdrop'; _tmEl.id = 'tmModal'; _tmEl.hidden = true;
+        _tmEl.innerHTML = '<div class="modal-box tm-box" role="dialog" aria-modal="true" aria-labelledby="tmTitle"><button type="button" class="modal-close-x" data-tm-x aria-label="ปิด">✕</button>' +
+          '<h3 id="tmTitle"></h3>' +
+          '<div class="field"><label for="tmName">ชื่อ</label><input type="text" id="tmName" maxlength="120" placeholder="เช่น สัปดาห์เตรียมกีฬาสี (คาบละ 40 นาที)" /></div>' +
+          '<div class="tm-2"><div class="field"><label for="tmFrom">ตั้งแต่วันที่</label><input type="date" id="tmFrom" /></div><div class="field"><label for="tmTo">ถึงวันที่</label><input type="date" id="tmTo" /></div></div>' +
+          '<div class="tm-gen"><span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> เติมเวลาให้อัตโนมัติ:</span> คาบ 1 เริ่ม <input type="time" id="tmG1" value="08:30" /> คาบละ <input type="number" id="tmGm" value="40" min="20" max="90" /> นาที · พักกลางวัน <input type="number" id="tmGl" value="40" min="0" max="90" /> นาที (หลังคาบ 4) <button type="button" class="btn btn-secondary btn-sm" id="tmGen">เติมเวลา</button></div>' +
+          '<div class="tm-tbl" id="tmRows"></div>' +
+          '<p class="hint" style="margin:6px 0 0">เว้นว่าง = ใช้เวลาปกติของคาบนั้น · แก้เวลาเองได้ทุกช่อง (เช่น คาบ 8 = 13:50–16:00)</p>' +
+          '<div class="form-error" id="tmErr" hidden></div>' +
+          '<div class="modal-actions"><button type="button" class="btn btn-success" id="tmSave"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึก</button><button type="button" class="btn btn-ghost" data-tm-x>ยกเลิก</button></div></div>';
+        document.body.appendChild(_tmEl);
+        _tmEl.addEventListener('click', function (e) { if (e.target.closest('[data-tm-x]')) hideModalEl(_tmEl); });
+        _tmEl.querySelector('#tmGen').addEventListener('click', function () {
+          var s = _tmEl.querySelector('#tmG1').value || '08:30', m = Math.max(20, Math.min(90, +_tmEl.querySelector('#tmGm').value || 40)), l = Math.max(0, Math.min(90, +_tmEl.querySelector('#tmGl').value || 0));
+          var cur = (+s.slice(0, 2)) * 60 + (+s.slice(3, 5)), hm = function (x) { return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+          ['1', '2', '3', '4', 'L', '5', '6', '7', '8'].forEach(function (k) { var d = k === 'L' ? l : m; if (k === 'L' && !l) return; tmSet(k, hm(cur), hm(cur + d)); cur += d; });
+        });
+        _tmEl.querySelector('#tmSave').addEventListener('click', tmSave);
+      }
+      _tmEl._id = t ? t.id : '';
+      _tmEl.querySelector('#tmTitle').textContent = t ? 'แก้ไขตารางเวลาเฉพาะกิจ' : 'เพิ่มตารางเวลาเฉพาะกิจ';
+      _tmEl.querySelector('#tmName').value = t ? t.title : '';
+      _tmEl.querySelector('#tmFrom').value = t ? t.from : '';
+      _tmEl.querySelector('#tmTo').value = t ? t.to : '';
+      _tmEl.querySelector('#tmErr').hidden = true;
+      var sl = (t && t.slots) || {};
+      _tmEl.querySelector('#tmRows').innerHTML = '<div class="tm-r h"><span>คาบ</span><span>เวลาปกติ</span><span>เริ่ม</span><span>ถึง</span></div>' + TM_ROWS.map(function (r) {
+        var v = sl[r[0]] || ['', ''];
+        return '<div class="tm-r' + (r[0] === 'L' ? ' l' : '') + '" data-k="' + r[0] + '"><span>' + r[1] + '</span><span class="tm-def">' + r[2] + '–' + r[3] + '</span><input type="time" aria-label="' + r[1] + ' เริ่ม" value="' + v[0] + '" /><input type="time" aria-label="' + r[1] + ' ถึง" value="' + v[1] + '" /></div>';
+      }).join('');
+      showModalEl(_tmEl);
+    }
+    function tmSet(k, a, b) { var row = _tmEl.querySelector('.tm-r[data-k="' + k + '"]'); if (!row) return; var i = row.querySelectorAll('input'); i[0].value = a; i[1].value = b; }
+    async function tmSave() {
+      var err = _tmEl.querySelector('#tmErr'), fail = function (m) { err.textContent = m; err.hidden = false; };
+      err.hidden = true;
+      var slots = {}, bad = '';
+      _tmEl.querySelectorAll('.tm-r[data-k]').forEach(function (row) {
+        var i = row.querySelectorAll('input'), a = i[0].value, b = i[1].value, k = row.getAttribute('data-k');
+        if (!a && !b) return;
+        if (!a || !b) { bad = bad || 'กรุณาใส่เวลาให้ครบทั้งเริ่มและถึง (' + row.firstChild.textContent + ')'; return; }
+        if (b <= a) { bad = bad || 'เวลาถึงต้องหลังเวลาเริ่ม (' + row.firstChild.textContent + ')'; return; }
+        slots[k] = [a, b];
+      });
+      if (bad) return fail(bad);
+      var p = { id: _tmEl._id || undefined, title: _tmEl.querySelector('#tmName').value.trim(), from: _tmEl.querySelector('#tmFrom').value, to: _tmEl.querySelector('#tmTo').value || _tmEl.querySelector('#tmFrom').value, slots: slots };
+      if (!p.title) return fail('กรุณาใส่ชื่อ');
+      if (!p.from) return fail('กรุณาเลือกวันที่');
+      if (!Object.keys(slots).length) return fail('กรุณาใส่เวลาอย่างน้อย 1 คาบ (หรือกด "เติมเวลา")');
+      var r = await withProgress('กำลังบันทึก', function () { return apiCall('attTimesSave', p); }, { successLabel: 'บันทึกแล้ว — เว็บเช็คชื่อใช้เวลานี้ในช่วงวันที่ที่ตั้ง' });
+      if (r.ok) { tmData = r.data; hideModalEl(_tmEl); renderTimes(); }
+    }
+
     // เปิดแท็บตาม #hash (เช่น กดแจ้งเตือน "เรื่องใหม่" -> announce.html#reports)
     function openTabFromHash() {
       var key = (location.hash || '').replace('#', '');

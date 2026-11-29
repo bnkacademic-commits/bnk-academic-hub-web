@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.34.1';
-var APP_VERSION = '2.34.6.281126';
+var WORKER_MIN_VERSION = '2.35.0';
+var APP_VERSION = '2.35.0.291126';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -3245,18 +3245,40 @@ function _showAnnPopup(a, i, n) {
     // 2.11.1: รูปอยู่บน ข้อความ/ปุ่มลิงก์อยู่ล่าง · จอคอม + รูปแนวตั้ง = สองคอลัมน์ (รูปซ้ายสูงพอดีจอ) · กดรูป = ดูเต็มจอ
     el.innerHTML = '<div class="modal-box annp-box' + (a.image ? ' annp-img' : '') + '" role="dialog" aria-modal="true" aria-labelledby="annpTitle">' +
       '<button type="button" class="modal-close-x" data-annp="close" aria-label="ปิด">✕</button>' +
-      '<div class="annp-hd"><small><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> ประกาศจาก' + escapeHtml(from) + ' · ' + escapeHtml(formatDateThai(a.createdAt)) + (n > 1 ? '<span class="annp-n">' + (i + 1) + ' / ' + n + '</span>' : '') + '</small><h3 id="annpTitle">' + escapeHtml(a.title) + '</h3></div>' +
+      '<div class="annp-hd"><small><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> ประกาศจาก' + escapeHtml(from) + ' · ' + escapeHtml(formatDateThai(a.createdAt)) + (a._preview ? ' · <b style="color:#d97706">พรีวิว (ยังไม่เผยแพร่)</b>' : '') + (n > 1 ? '<span class="annp-n">' + (i + 1) + ' / ' + n + '</span>' : '') + '</small><h3 id="annpTitle">' + escapeHtml(a.title) + '</h3></div>' +
       (a.image ? '<button type="button" class="annp-media" data-annp-zoom title="กดเพื่อดูรูปเต็มจอ"><img src="' + a.image + '" alt="" /><span class="annp-zm"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i> กดเพื่อขยาย</span></button>' : '') +
       '<div class="annp-bd">' + (a.message ? '<div class="annp-msg">' + escapeHtml(a.message) + '</div>' : '') + eventLinksHtml(evLinksOf(a), false, true) + '</div>' +
       '<div class="annp-ft">' + (a.popup === 'until' ? '<label class="annp-ck"><input type="checkbox" id="annpNever" /> ไม่ต้องแสดงประกาศนี้อีก</label>' : '<span></span>') +
-      '<button type="button" class="btn btn-success" data-annp="ok">รับทราบ' + (i < n - 1 ? ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>' : '') + '</button></div></div>';
+      '<button type="button" class="btn btn-success" data-annp="ok">รับทราบ' + (i < n - 1 ? ' <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>' : '') + '</button>' +
+      (a.popupAuto > 0 ? '<div class="annp-ac" aria-live="off"><span class="annp-acb"><i></i></span><span class="annp-act"></span></div>' : '') + '</div></div>';
     var im = el.querySelector('.annp-media img');
     if (im) { var lay = function () { if (im.naturalHeight > im.naturalWidth * 1.05) el.querySelector('.annp-box').classList.add('annp-port'); }; if (im.complete && im.naturalWidth) lay(); else im.addEventListener('load', lay); }
     document.body.appendChild(el);
+    // 2.35.0: ปิดเองอัตโนมัติ — ชี้เมาส์ = พักนับ · แตะ / กด / เลื่อนอ่าน = หยุดนับ (ให้อ่านต่อจนกดรับทราบเอง) · แท็บถูกซ่อน = พักนับ
+    var ac = el.querySelector('.annp-ac'), acT = null, acLeft = (+a.popupAuto || 0) * 1000, acHover = false, acStop = false, acLast = 0;
+    function acPaint() { if (!ac) return; ac.querySelector('i').style.transform = 'scaleX(' + Math.max(0, acLeft / (a.popupAuto * 1000)) + ')'; ac.querySelector('.annp-act').textContent = acStop ? 'หยุดนับแล้ว — กดรับทราบเมื่ออ่านเสร็จ' : 'ปิดเองใน ' + Math.ceil(acLeft / 1000) + ' วินาที' + (acHover ? ' (พักไว้)' : ''); ac.classList.toggle('paused', acStop || acHover); }
+    function acTick() {
+      var now = Date.now(), dt = acLast ? now - acLast : 0; acLast = now;
+      if (!acStop && !acHover && !document.hidden) acLeft -= dt;
+      acPaint();
+      if (acLeft <= 0 && !acStop) { clearInterval(acT); acT = null; done(); }
+    }
+    if (ac) {
+      var box = el.querySelector('.annp-box');
+      box.addEventListener('mouseenter', function () { acHover = true; acPaint(); });
+      box.addEventListener('mouseleave', function () { acHover = false; acPaint(); });
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { box.addEventListener(ev, function () { if (!acStop) { acStop = true; acPaint(); } }, { passive: true }); });
+      box.addEventListener('scroll', function () { if (!acStop) { acStop = true; acPaint(); } }, { passive: true, capture: true });
+      acPaint(); acLast = Date.now(); acT = setInterval(acTick, 100);
+    }
     function done() {
+      if (acT) { clearInterval(acT); acT = null; }
+      if (el._done) return; el._done = true;
       var never = !!(el.querySelector('#annpNever') && el.querySelector('#annpNever').checked);
-      try { sessionStorage.setItem(_annPopShownKey(a.id), '1'); } catch (e) { /* ข้าม */ }
-      apiCall('hubAnnouncementPopupAck', { id: a.id, dismiss: never }).catch(function () { /* ข้าม */ });
+      if (!a._preview) { // 2.35.0: พรีวิวจากหน้าประกาศ = ไม่บันทึกว่าเห็น
+        try { sessionStorage.setItem(_annPopShownKey(a.id), '1'); } catch (e) { /* ข้าม */ }
+        apiCall('hubAnnouncementPopupAck', { id: a.id, dismiss: never }).catch(function () { /* ข้าม */ });
+      }
       hideModalEl(el);
       setTimeout(function () { el.remove(); resolve(); }, 260);
     }

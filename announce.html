@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.34.6.281126"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.35.0.291126"></script>
 <title>ประกาศและปฏิทิน — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.34.6.281126" />
+<link rel="stylesheet" href="assets/style.css?v=2.35.0.291126" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.34.6.281126"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.35.0.291126"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -62,6 +62,8 @@
       <!-- 1.92: แยกปฏิทินส่งงาน / ปฏิทินกิจกรรม (ใช้แผงเดียวกัน กรองตามชนิด) -->
       <button class="tab-btn" data-tab="calendar"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> ปฏิทินส่งงาน</button>
       <button class="tab-btn" data-tab="calact"><i class="fa-solid fa-flag" aria-hidden="true"></i> ปฏิทินกิจกรรม</button>
+      <!-- 2.35.0: ตารางเวลาเรียนเฉพาะกิจ (ส่งให้เว็บเช็คชื่อ) -->
+      <button class="tab-btn" data-tab="times"><i class="fa-solid fa-clock" aria-hidden="true"></i> เวลาเรียนเฉพาะกิจ</button>
       <!-- 2.02.5: รายการที่จัดเก็บแล้ว (แยกตามปีการศึกษา) -->
       <button class="tab-btn" data-tab="archive" id="archTabBtn"><i class="fa-solid fa-box-archive" aria-hidden="true"></i> จัดเก็บ<span class="rpm-tabcount arch-tabcount" id="archTabCount" hidden></span></button>
       <!-- 1.75: เรื่องที่แจ้ง (เจ้าหน้าที่ = กลุ่มตัวเอง · Super Admin = ทุกเรื่อง) — ผู้บริหารไม่เห็นแท็บนี้ -->
@@ -110,6 +112,18 @@
     </div>
 
     <!-- Calendar tab -->
+    <!-- 2.35.0: ตารางเวลาเรียนเฉพาะกิจ -->
+    <div class="tab-panel" id="tab-times">
+      <div class="card">
+        <div class="section-title" style="justify-content:space-between;">
+          <span><i class="fa-solid fa-clock ui-icon" aria-hidden="true"></i> ตารางเวลาเรียนเฉพาะกิจ</span>
+          <button class="btn btn-primary btn-sm" id="tmAddBtn" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> เพิ่มช่วงเวลาเฉพาะกิจ</button>
+        </div>
+        <p class="hint" style="margin:0 0 12px">ใช้เมื่อโรงเรียนเปลี่ยนเวลาเรียนชั่วคราว เช่น สัปดาห์กีฬาสี คาบละ 40 นาที — เว็บเช็คชื่อแสดงเวลาตามนี้ และใช้คิดว่าคาบจบหรือยัง (คาบค้าง / เช็คช้า) · การเช็คชื่อยังบันทึกตามเลขคาบเหมือนเดิม · คาบที่หยุดเรียนหรือจัดกิจกรรม (เช่น คาบ 8 ซ้อมกีฬาสี) ตั้งที่แท็บ "ปฏิทินกิจกรรม"</p>
+        <div id="tmList"><div class="loading">กำลังโหลด</div></div>
+      </div>
+    </div>
+
     <div class="tab-panel" id="tab-calendar">
       <div class="card">
         <div class="section-title" style="justify-content:space-between;">
@@ -209,6 +223,9 @@
               <div class="ann-pop-lbl">การแสดง</div>
               <label class="ann-pop-rd"><input type="radio" name="annPopMode" value="until" checked /> แสดงทุกครั้งที่เข้าระบบ จนกว่าจะติ๊ก "ไม่ต้องแสดงประกาศนี้อีก"</label>
               <label class="ann-pop-rd"><input type="radio" name="annPopMode" value="once" /> แสดงครั้งเดียวต่อคน</label>
+              <div class="ann-pop-auto"><label for="annPopAuto"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> ปิดเองอัตโนมัติ</label>
+                <select id="annPopAuto" class="form-control"><option value="0">ไม่ปิดเอง (ต้องกดรับทราบ)</option><option value="8">8 วินาที — ข้อความสั้น</option><option value="10">10 วินาที</option><option value="15">15 วินาที — มีรูป</option><option value="20">20 วินาที — โปสเตอร์ / ตาราง</option><option value="30">30 วินาที</option><option value="60">60 วินาที</option></select>
+                <small>แตะ / เลื่อนอ่าน / ชี้เมาส์บนป็อปอัป = หยุดนับ · ปิดเองถือว่ายังไม่ได้ติ๊ก "ไม่ต้องแสดงอีก"</small></div>
               <div class="ann-pop-img">
                 <input type="file" id="annPopFile" accept="image/*" hidden />
                 <div class="ann-pop-prev" id="annPopPrev" hidden><img id="annPopImg" alt="" /><button type="button" class="ann-pop-rm" id="annPopRm" aria-label="เอารูปออก"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
@@ -219,6 +236,7 @@
           </div>
           <div class="modal-actions">
             <button class="btn btn-primary" type="submit" id="annSubmitBtn">เพิ่มประกาศ</button>
+            <button class="btn btn-secondary" type="button" id="annPreviewBtn" hidden title="ดูหน้าตาป็อปอัปก่อนเผยแพร่ (ไม่บันทึก ไม่มีใครเห็น)"><i class="fa-solid fa-eye" aria-hidden="true"></i> พรีวิว</button>
             <button class="btn btn-ghost btn-close" type="button" id="annModalClose">ยกเลิก</button>
           </div>
         </form>
@@ -486,7 +504,7 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.34.6.281126"></script>
-  <script src="assets/pages/announce.js?v=2.34.6.281126"></script>
+  <script src="assets/api.js?v=2.35.0.291126"></script>
+  <script src="assets/pages/announce.js?v=2.35.0.291126"></script>
 </body>
 </html>
