@@ -61,7 +61,7 @@
   }
   // ---------- 2.30.0: โดดเรียน — หักคะแนนอัตโนมัติ (รอบ 12:30 / 18:30 · ปุ่มดึงตอนนี้ · เปิดแท็บ) + หน้าสถิติแบบแท็บมาสาย ----------
   // ข้อมูล = careSkipList (ดึงจากเว็บเช็คชื่อ + หักให้ก่อนส่งกลับ) · ok = หักแล้ว · no = ยกเลิก/ไม่หัก · pend = ก่อนวันเริ่มหักอัตโนมัติ (ผู้ดูแลกดเอง)
-  function skipName() { return B.settings && B.settings.absOn ? 'โดด / ขาดเรียน' : 'โดดเรียน'; } // 2.29.0
+  function skipName() { var s = B.settings || {}; return s.lvOn ? 'โดด / ขาด / ลา' : s.absOn ? 'โดด / ขาดเรียน' : 'โดดเรียน'; } // 2.29.0
   function skBadge() { var e = document.getElementById('ccSkipN'); if (!e) return; e.textContent = SK.n; e.hidden = !SK.n; }
   async function loadSkip(quiet) {
     try { var r = await apiCall('careSkipList', {}); SK.d = r; SK.t = Date.now(); if (st.tab === 'skip') paintSkip(); } // 2.30.1: อ่านจากที่บันทึกไว้ (ไม่ดึงจากเว็บเช็คชื่อ)
@@ -106,7 +106,7 @@
   function skRow(x, act) {
     var sj = skSubj(x);
     return '<div><span class="cc-pt ' + (x.cat === 'ok' ? 'm' : 'z') + '">' + (x.cat === 'ok' ? sgn(Number(x.delta) || 0) : '0') + '</span><span><span class="cc-hh"><span><b class="cc-click" data-cc-stu="' + esc(skKey(x)) + '">' + esc(x.name) + '</b> <span class="mut">' + esc(x.room) + (x.no ? ' เลขที่ ' + esc(x.no) : '') + '</span>' + (x.kind && x.kind !== 'skip' ? ' <span class="cc-skb ab">' + esc(x.label) + '</span>' : '') + '</span>' + (act || '') + '</span>' +
-      '<small>' + esc(thD(x.d, true)) + (sj.p ? ' · คาบ ' + esc(sj.p) : '') + (sj.s ? ' · ' + esc(sj.s) : (x.kind === 'abs' ? ' · ' + esc(x.note || '') : '')) + (x.by ? ' · ครู ' + esc(x.by) : '') + (x.capped ? ' · ถึงเพดานหักต่อวัน' : '') + (x.cat === 'no' && x.mBy ? ' · ยกเลิกโดย ' + esc(x.mBy) : '') + '</small></span></div>';
+      '<small>' + esc(thD(x.d, true)) + (sj.p ? ' · คาบ ' + esc(sj.p) : '') + (sj.s ? ' · ' + esc(sj.s) : (x.kind === 'abs' || x.kind === 'absR' || x.kind === 'lvR' ? ' · ' + esc(x.note || '') : '')) + (x.by ? ' · ครู ' + esc(x.by) : '') + (x.capped ? ' · ถึงเพดานหักต่อวัน' : '') + (x.cat === 'no' && x.mBy ? ' · ยกเลิกโดย ' + esc(x.mBy) : '') + '</small></span></div>';
   }
   function paintSkip() {
     var D = SK.d; if (!D) return;
@@ -114,7 +114,7 @@
     var M = skModel(), r = D.rules || {}, at = D.at ? thD(new Date(new Date(D.at).getTime() + 252e5).toISOString().slice(0, 10), true) + ' ' + new Date(D.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.' : 'ยังไม่เคยดึง';
     var ran = D.ran && (D.ran.auto || D.ran.back) ? ' · รอบนี้หักเพิ่ม ' + (D.ran.auto || 0) + ' รายการ' + (D.ran.back ? ' · คืนคะแนน ' + D.ran.back + ' รายการ' : '') : '';
     var h = skSubBar() + filterBar() +
-      '<div class="cc-sync cc-noexp">' + ic('fa-bolt') + ' <span><b>หักคะแนนอัตโนมัติ</b> −' + (r.skipPts || 0) + ' / คาบ' + (r.absOn ? ' · ขาดทั้งวัน −' + r.absPts + ' / วัน' : '') + (r.skipMax ? ' · สูงสุด −' + r.skipMax + ' / วัน' : '') + ' · ดึงจากเว็บเช็คชื่อรอบ ' + esc(D.times || '12:30 และ 18:30 น.') + '<br><small>ดึงล่าสุด ' + esc(at) + esc(ran) + ' · ดึงเองได้ที่ ตั้งค่า › ' + esc(skipName()) + '</small></span></div>' +
+      '<div class="cc-sync cc-noexp">' + ic('fa-bolt') + ' <span><b>หักคะแนนอัตโนมัติ</b> −' + (r.skipPts || 0) + ' / คาบ' + (r.absOn ? ' · ขาดทั้งวันครบ ' + (r.absN || 2) + ' วัน −' + r.absPts : '') + (r.lvOn ? ' · ลาทั้งวันครบ ' + (r.lvN || 4) + ' วัน −' + r.lvPts : '') + (r.skipMax ? ' · สูงสุด −' + r.skipMax + ' / วัน' : '') + ' · ดึงจากเว็บเช็คชื่อรอบ ' + esc(D.times || '12:30 และ 18:30 น.') + '<br><small>ดึงล่าสุด ' + esc(at) + esc(ran) + ' · ดึงเองได้ที่ ตั้งค่า › ' + esc(skipName()) + '</small></span></div>' +
       (D.more ? '<div class="cc-warn">' + ic('fa-triangle-exclamation') + ' รายการมากเกิน 5,000 แถว — แสดงเฉพาะส่วนแรก</div>' : '') +
       '<div id="ccSk" class="cc-cap">' + capHead('สรุปการโดดเรียน');
     if (M.pend.length) { // รายการก่อนวันเริ่มหักอัตโนมัติ — ผู้ดูแลกดเอง
@@ -170,7 +170,7 @@
   }
   async function skipPull(btn) {
     if (btn) btn.disabled = true;
-    var r = await withProgress('กำลังดึงจากเว็บเช็คชื่อ', function () { return apiCall('careSkipList', { pull: 1 }); }, { successLabel: 'ดึงข้อมูลแล้ว' });
+    var r = await withProgress('กำลังดึงจากเว็บเช็คชื่อ', function () { return apiCall('careSkipList', { pull: 1, full: 1 }); }, { successLabel: 'ดึงข้อมูลแล้ว' });
     if (btn) btn.disabled = false;
     if (!r.ok || !r.data) return;
     SK.pull = r.data; SK.sel = {}; SK.d = null; C.sc = {}; C.ov = {}; C.bh = {}; paintPend();
@@ -898,12 +898,12 @@
   // 2.14.1: เรียงใหม่ — หน้าเว็บทั้ง 3 หน้าอยู่ติดกัน → กติกาคะแนน → สิทธิ์ → ลิงก์และแบนเนอร์
   var CC_SSUB = [['council', 'หน้าสภานักเรียน', 'fa-people-group'], ['student', 'หน้านักเรียน', 'fa-user-graduate'], ['view', 'หน้าดูคะแนน', 'fa-id-card'], ['score', 'คะแนนพฤติกรรม', 'fa-star'], ['items', 'รายการคะแนน', 'fa-list-check'], ['skip', 'โดด / ขาดเรียน', 'fa-person-walking-arrow-right'], ['perm', 'สิทธิ์และแจ้งเตือน', 'fa-user-shield'], ['site', 'ลิงก์และแบนเนอร์', 'fa-link']];
   var CC_MOVED = -1; // 2.29.0: แถวที่เพิ่งย้าย (ไฮไลต์)
-  var CC_FIELDS = { council: ['pinOn', 'pin', 'council'], student: ['selfOn', 'selfFrom', 'selfTo', 'reasons'], score: ['startPoints', 'cycle', 'good', 'fair'], items: ['latePoints', 'items'], perm: ['advisorView', 'notifyOn', 'notifyN'], site: ['siteUrl'], skip: ['skipOn', 'skipPts', 'skipPartial', 'absOn', 'absPts', 'skipMax'], view: ['viewOn', 'viewId', 'viewLate', 'viewHist', 'viewBy', 'viewPhoto'] };
+  var CC_FIELDS = { council: ['pinOn', 'pin', 'council'], student: ['selfOn', 'selfFrom', 'selfTo', 'reasons'], score: ['startPoints', 'cycle', 'good', 'fair'], items: ['latePoints', 'items'], perm: ['advisorView', 'notifyOn', 'notifyN'], site: ['siteUrl'], skip: ['skipOn', 'skipPts', 'skipPartial', 'absOn', 'absPts', 'absN', 'lvOn', 'lvN', 'lvPts', 'skipMax'], view: ['viewOn', 'viewId', 'viewLate', 'viewHist', 'viewBy', 'viewPhoto'] };
   var ssub = (function () { try { var v = localStorage.getItem('bnkah_cc_ssub'); return CC_FIELDS[v] ? v : 'council'; } catch (e) { return 'council'; } })();
   function baseDraft() { var s = B.settings; return { pinOn: s.pinOn, pin: '', notifyOn: s.notifyOn, notifyN: s.notifyN, startPoints: s.startPoints, latePoints: s.latePoints, good: s.good, fair: s.fair,
       items: (s.items || []).map(function (x) { return { label: x.label, delta: x.delta, t: !!x.t, c: !!x.c }; }), siteUrl: B.siteUrl, cycle: JSON.parse(JSON.stringify(s.cycle || { mode: 'all', all: 'term', g: {} })),
       advisorView: !!s.advisorView, council: (s.council || []).map(function (c) { return { k: c.k, n: c.n, r: c.r }; }), selfOn: s.selfOn !== false, selfFrom: s.selfFrom || '06:00', selfTo: s.selfTo || '17:30', reasons: (s.reasons || []).slice(),
-      skipOn: !!s.skipOn, skipPts: s.skipPts == null ? 5 : s.skipPts, skipPartial: s.skipPartial !== false, absOn: !!s.absOn, absPts: s.absPts == null ? 5 : s.absPts, skipMax: s.skipMax == null ? 15 : s.skipMax,
+      skipOn: !!s.skipOn, skipPts: s.skipPts == null ? 5 : s.skipPts, skipPartial: s.skipPartial !== false, absOn: !!s.absOn, absPts: s.absPts == null ? 5 : s.absPts, absN: s.absN == null ? 2 : s.absN, lvOn: !!s.lvOn, lvN: s.lvN == null ? 4 : s.lvN, lvPts: s.lvPts == null ? 5 : s.lvPts, skipMax: s.skipMax == null ? 15 : s.skipMax,
       viewOn: !!s.viewOn, viewId: s.viewId !== false, viewLate: s.viewLate !== false, viewHist: s.viewHist !== false, viewBy: !!s.viewBy, viewPhoto: !!s.viewPhoto }; }
   function cycN(c) { c = c || {}; var g = {}; for (var i = 1; i <= 6; i++) g['m' + i] = (c.g || {})['m' + i] || c.all || 'term'; return { mode: c.mode === 'grade' ? 'grade' : 'all', all: c.all || 'term', g: c.mode === 'grade' ? g : {} }; }
   function secVal(d, k) { return JSON.stringify(CC_FIELDS[k].map(function (f) { var v = d[f]; if (f === 'cycle') return cycN(v); if (f === 'items') return (v || []).map(function (x) { return [String(x.label || '').trim(), Math.trunc(+x.delta || 0), !!x.t, !!x.c]; }); if (f === 'council') return (v || []).map(function (c) { return c.k; }); if (f === 'pin') return ''; if (typeof v === 'number') return +v; return v; })); }
@@ -955,9 +955,13 @@
       '<div class="cc-sksec' + (d.skipOn ? '' : ' off') + '"><label class="cc-row">' + sw('ccSkipOn', d.skipOn) + '<b>โดดเรียน — หักคะแนน</b></label>' +
       (d.skipOn ? '<div class="cc-row"><span>หัก</span><input type="number" id="ccSkipPts" min="0" max="100" value="' + d.skipPts + '" class="cc-num" /><span>คะแนน / คาบ</span></div>' +
         '<label class="cc-row">' + sw('ccSkipPart', d.skipPartial) + '<span>ขาดบางคาบ แต่มาเรียนคาบอื่นวันเดียวกัน = นับเป็นโดด</span></label>' : '<p class="hint" style="margin:0 0 4px">ปิดอยู่ = ไม่หักคะแนนจากเว็บเช็คชื่อ และไม่มีแท็บนี้</p>') + '</div>' +
-      '<div class="cc-sksec' + (d.skipOn && d.absOn ? '' : ' off') + '"><label class="cc-row">' + sw('ccAbsOn', d.absOn, d.skipOn ? '' : ' disabled') + '<b>ขาดเรียนทั้งวัน — หักคะแนน</b></label>' +
-      (!d.skipOn ? '<p class="hint" style="margin:0 0 4px">เปิด "โดดเรียน" ก่อนจึงจะใช้ได้</p>' : d.absOn ? '<div class="cc-row"><span>หัก</span><input type="number" id="ccAbsPts" min="0" max="100" value="' + d.absPts + '" class="cc-num" /><span>คะแนน / วัน</span></div>' : '<p class="hint" style="margin:0 0 4px">ปิดอยู่ = ไม่ดึงรายการขาดเรียนทั้งวันมาเลย</p>') + '</div>' +
-      (d.skipOn ? '<div class="cc-row"><span class="cc-lb">หักสูงสุดต่อวัน</span><input type="number" id="ccSkipMax" min="0" max="500" value="' + d.skipMax + '" class="cc-num" /> คะแนน <span class="cc-mut">(0 = ไม่จำกัด)</span></div>' : '') +
+      // 2.37.0: ขาดเรียน / ลาทั้งวัน = หักตามเกณฑ์จำนวนวัน (ครบทุก N วัน หัก 1 ครั้ง · นับใหม่ทุกภาคเรียน)
+      [['Abs', 'absOn', 'absN', 'absPts', 'ขาดเรียนทั้งวัน — หักตามเกณฑ์', 'วันที่ไม่ได้มาเรียนเลย และมีขาดอย่างน้อย 1 คาบ'], ['Lv', 'lvOn', 'lvN', 'lvPts', 'ลาทั้งวัน — หักตามเกณฑ์', 'ลาป่วย + ลากิจ รวมกัน · นับเฉพาะวันที่ลาทุกคาบ (ลาบางคาบไม่นับ)']].map(function (z) {
+        var on = d[z[1]];
+        return '<div class="cc-sksec' + (d.skipOn && on ? '' : ' off') + '"><label class="cc-row">' + sw('cc' + z[0] + 'On', on, d.skipOn ? '' : ' disabled') + '<b>' + z[4] + '</b></label>' +
+          (!d.skipOn ? '<p class="hint" style="margin:0 0 4px">เปิด "โดดเรียน" ก่อนจึงจะใช้ได้</p>' : on ? '<div class="cc-row cc-thr"><span>ครบ</span><input type="number" id="cc' + z[0] + 'N" min="1" max="30" value="' + d[z[2]] + '" class="cc-num" /><span>วัน หัก</span><input type="number" id="cc' + z[0] + 'Pts" min="0" max="100" value="' + d[z[3]] + '" class="cc-num" /><span>คะแนน</span></div><p class="hint" style="margin:0 0 4px">' + z[5] + ' · หักซ้ำทุกครั้งที่ครบ (เช่น ครบ ' + d[z[2]] + ' วัน หัก 1 ครั้ง · ครบ ' + (d[z[2]] * 2) + ' วัน หักอีกครั้ง) · นับใหม่ทุกภาคเรียน · ครูแก้การเช็คชื่อจนไม่ครบ = คืนคะแนนเอง</p>' : '<p class="hint" style="margin:0 0 4px">ปิดอยู่ = ไม่หัก</p>') + '</div>';
+      }).join('') +
+      (d.skipOn ? '<div class="cc-row"><span class="cc-lb">หักสูงสุดต่อวัน <small class="cc-mut">(โดด / ขาดบางคาบ)</small></span><input type="number" id="ccSkipMax" min="0" max="500" value="' + d.skipMax + '" class="cc-num" /> คะแนน <span class="cc-mut">(0 = ไม่จำกัด)</span></div>' : '') +
       '<p class="hint">' + ic('fa-bolt') + ' หักคะแนนอัตโนมัติ: ดึงจากเว็บเช็คชื่อรอบ 12:30 และ 18:30 น. (และเมื่อกด "ดึงตอนนี้" ด้านล่าง · เปิดแท็บ ' + (d.absOn ? 'โดด / ขาดเรียน' : 'โดดเรียน') + ' = ดูข้อมูลรอบล่าสุด ไม่ดึงใหม่) · 1 คาบหักได้ครั้งเดียว · ครูแก้สถานะในเว็บเช็คชื่อภายหลัง = คืนคะแนนให้เอง · กดบันทึกแล้ว เว็บเช็คชื่อจะเตือนครูตอนบันทึกคาบที่มีนักเรียนโดดเรียน (บอกคะแนนที่หัก)</p>' +
       save('skip', ' โดด / ขาดเรียน') +
       (B.settings && B.settings.skipOn ? '<div class="cc-skpullw"><h3 style="margin-top:14px">' + ic('fa-rotate') + ' ดึงข้อมูลตอนนี้</h3><p class="hint" style="margin-top:0">ปกติระบบดึงเองรอบ 12:30 และ 18:30 น. · กดเมื่อจำเป็น เช่น ก่อนพิมพ์รายงาน · รายการเก่าที่ค้างรอยืนยันจะขึ้นด้านล่างหลังกด</p>' +
@@ -1013,7 +1017,7 @@
     chk('ccNotifyOn', 'notifyOn'); num('ccNotifyN', 'notifyN', 3); num('ccStart', 'startPoints'); num('ccLate', 'latePoints'); num('ccGood', 'good'); num('ccFair', 'fair');
     chk('ccAdvView', 'advisorView'); chk('ccSelfOn', 'selfOn'); if (el('ccSelfFrom') && el('ccSelfFrom').value) d.selfFrom = el('ccSelfFrom').value; if (el('ccSelfTo') && el('ccSelfTo').value) d.selfTo = el('ccSelfTo').value;
     txt('ccSite', 'siteUrl');
-    chk('ccSkipOn', 'skipOn'); num('ccSkipPts', 'skipPts'); chk('ccSkipPart', 'skipPartial'); chk('ccAbsOn', 'absOn'); num('ccAbsPts', 'absPts'); num('ccSkipMax', 'skipMax'); // 2.13.0
+    chk('ccSkipOn', 'skipOn'); num('ccSkipPts', 'skipPts'); chk('ccSkipPart', 'skipPartial'); chk('ccAbsOn', 'absOn'); num('ccAbsPts', 'absPts'); num('ccAbsN', 'absN', 2); chk('ccLvOn', 'lvOn'); num('ccLvN', 'lvN', 4); num('ccLvPts', 'lvPts'); num('ccSkipMax', 'skipMax'); // 2.13.0
     chk('ccViewOn', 'viewOn'); chk('ccViewId', 'viewId'); chk('ccViewLate', 'viewLate'); chk('ccViewHist', 'viewHist'); ['ccViewBy', 'ccViewPhoto'].forEach(function (id) { var e = el(id); if (e && !e.disabled) d[id === 'ccViewBy' ? 'viewBy' : 'viewPhoto'] = !!e.checked; }); // 2.14.1: ปิดประวัติชั่วคราว = จำค่าเดิมไว้
     var cy = d.cycle; if (el('ccCycAll')) cy.all = el('ccCycAll').value;
     cy.g = cy.g || {}; for (var i = 1; i <= 6; i++) { if (el('ccCyc' + i)) cy.g['m' + i] = el('ccCyc' + i).value; else cy.g['m' + i] = cy.g['m' + i] || cy.all; }
@@ -1097,7 +1101,7 @@
         P = { latePoints: d.latePoints, items: items };
       } else if (k === 'perm') P = { advisorView: d.advisorView, notifyOn: d.notifyOn, notifyN: d.notifyN };
       else if (k === 'site') P = { siteUrl: d.siteUrl };
-      else if (k === 'skip') P = { skipOn: d.skipOn, skipPts: d.skipPts, skipPartial: d.skipPartial, absOn: d.absOn, absPts: d.absPts, skipMax: d.skipMax };
+      else if (k === 'skip') P = { skipOn: d.skipOn, skipPts: d.skipPts, skipPartial: d.skipPartial, absOn: d.absOn, absPts: d.absPts, absN: d.absN, lvOn: d.lvOn, lvN: d.lvN, lvPts: d.lvPts, skipMax: d.skipMax };
       else if (k === 'view') P = { viewOn: d.viewOn, viewId: d.viewId, viewLate: d.viewLate, viewHist: d.viewHist, viewBy: d.viewBy, viewPhoto: d.viewPhoto };
       var go = async function () {
         var r = await withProgress('กำลังบันทึก', function () { return apiCall('careSettingsSave', P); }, { successLabel: 'บันทึกแล้ว' });

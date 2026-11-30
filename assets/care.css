@@ -383,3 +383,7 @@
 [data-theme="dark"] .cc-swb.r { background: rgba(239,68,68,.16); color: #fca5a5; }
 /* 2.34.2: จอทัช — ปุ่มพับ/ขยายใหญ่ขึ้น */
 @media (pointer: coarse) { .cc-fold { width: 40px; height: 40px; } }
+/* 2.37.0: เกณฑ์จำนวนวัน (ขาด / ลาทั้งวัน) */
+.cc-row.cc-thr { flex-wrap: wrap; row-gap: 6px; }
+.cc-row.cc-thr .cc-num { width: 64px !important; }
+
