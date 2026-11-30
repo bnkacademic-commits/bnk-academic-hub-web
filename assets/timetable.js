@@ -78,8 +78,9 @@
     setDirty(false); show();
   }
   function renderEmpty() {
+    if (st.tab === 'term') { show(); return; }
     tabsEl.innerHTML = '';
-    body.innerHTML = '<div class="card sb-empty" style="padding:30px">' + ic('fa-table-cells-large') + '<p style="margin-bottom:14px">ยังไม่มีฉบับร่าง</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-tt-new="import">' + ic('fa-file-import') + ' สร้างจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-secondary" data-tt-new="blank">' + ic('fa-plus') + ' สร้างฉบับร่างว่าง</button></div></div>';
+    body.innerHTML = '<div class="card sb-empty" style="padding:30px">' + ic('fa-table-cells-large') + '<p style="margin-bottom:14px">ยังไม่มีฉบับร่าง</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-tt-new="import">' + ic('fa-file-import') + ' สร้างจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-ghost" data-tt-tab="term">' + ic('fa-calendar-days') + ' ตั้งค่าภาคเรียน</button><button type="button" class="btn btn-secondary" data-tt-new="blank">' + ic('fa-plus') + ' สร้างฉบับร่างว่าง</button></div></div>';
   }
   function paintDraftBar() {
     if (!B) return;
@@ -88,11 +89,11 @@
       '<span class="sb-sp"></span>' + (META ? '<button type="button" class="btn btn-ghost btn-sm" data-tt-ren>' + ic('fa-i-cursor') + ' เปลี่ยนชื่อ</button><button type="button" class="btn btn-ghost btn-sm" data-tt-dup>' + ic('fa-copy') + ' บันทึกเป็นฉบับใหม่</button><button type="button" class="btn btn-ghost btn-sm" data-tt-del>' + ic('fa-trash') + ' ลบ</button>' : '') +
       '<button type="button" class="btn btn-secondary btn-sm" data-tt-newmenu>' + ic('fa-plus') + ' ฉบับใหม่</button>' + (META ? '<button type="button" class="btn btn-success btn-sm" data-tt-save' + (dirty ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก</button>' : '') + '</div>';
   }
-  function tabList() { return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['load', 'fa-list-check', 'ภาระงานสอน'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['grid', 'fa-table-cells', 'จัดตาราง'], ['pub', 'fa-paper-plane', 'ประกาศใช้']]; }
+  function tabList() { if (!D) return [['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['load', 'fa-list-check', 'ภาระงานสอน'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['grid', 'fa-table-cells', 'จัดตาราง'], ['pub', 'fa-paper-plane', 'ประกาศใช้'], ['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; }
   function show() {
     paintDraftBar();
     tabsEl.innerHTML = tabList().map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-tt-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
-    ({ rooms: showRooms, frame: showFrame, load: showLoad, rule: showRule, grid: showGrid, pub: showPub })[st.tab]();
+    ({ rooms: showRooms, frame: showFrame, load: showLoad, rule: showRule, grid: showGrid, pub: showPub, term: showTerm })[st.tab]();
   }
 
   // ---------- นำเข้าจากเว็บเช็คชื่อ ----------
@@ -506,6 +507,57 @@
     else { if (!D.place[c.id]) D.place[c.id] = []; D.place[c.id][i] = { d: d, p: p, len: c.split[i] }; }
     st.sel = null; setDirty(true); showGrid();
   }
+  // ---------- 2.37.0: แท็บ ภาคเรียน (ตั้งค่าภาคเรียนของเว็บเช็คชื่อ — แก้ที่นี่ที่เดียว) ----------
+  var TM = null, tmYear = '';
+  var TM_ST = [['open', 'fa-wifi', 'เปิดใช้งาน', 'เช็คชื่อได้ปกติ'], ['maintenance', 'fa-screwdriver-wrench', 'ปิดปรับปรุงชั่วคราว', 'ดูได้ แต่เช็คชื่อไม่ได้'], ['not_opened', 'fa-power-off', 'ยังไม่เปิดใช้งาน', 'ผู้ใช้ทั่วไปเข้าไม่ได้'], ['locked', 'fa-box-archive', 'ล็อคข้อมูล', 'จบภาคแล้ว ดูย้อนหลังได้']];
+  async function showTerm() {
+    if (!TM) { body.innerHTML = '<div class="loading">กำลังโหลดตั้งค่าภาคเรียน...</div>'; try { TM = await apiCall('ttTermGet', {}); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; } }
+    if (st.tab !== 'term') return;
+    var T = TM, act = T.years.filter(function (y) { return y.status !== 'archived'; });
+    if (!tmYear || !T.years.some(function (y) { return y.year === tmYear; })) tmYear = T.year;
+    var stOf = function (t, y) { var v = (T.termLocks || {})[t + '_' + y]; return v === true ? 'locked' : (['open', 'not_opened', 'locked', 'maintenance'].indexOf(v) !== -1 ? v : 'open'); };
+    var terms = []; for (var i = 1; i <= T.termCount; i++) terms.push(String(i));
+    var h = '<div class="tm-note">' + ic('fa-circle-info') + ' ตั้งค่าที่นี่มีผลกับเว็บเช็คชื่อทันที · เว็บเช็คชื่อดูได้อย่างเดียว' + (T.hubManaged ? '' : ' (ตั้งครั้งแรกแล้วเว็บเช็คชื่อจะล็อคหน้านี้ไว้)') + ' · จัดเก็บ / ปลดล็อคปีการศึกษา ยังทำที่เว็บเช็คชื่อ</div>';
+    if (T.localEdit) h += '<div class="tm-warn">' + ic('fa-triangle-exclamation') + ' ตอนนี้เปิดให้แก้ที่เว็บเช็คชื่อชั่วคราวอยู่ (ฉุกเฉิน) — แก้ได้ทั้ง 2 ที่' + (T.isSuper ? ' <button type="button" class="btn btn-sm btn-secondary" data-tm-local="0">' + ic('fa-lock') + ' ปิด — กลับมาตั้งที่นี่ที่เดียว</button>' : '') + '</div>';
+    h += '<div class="sb-2col"><div>';
+    // ภาคเรียนที่แสดง
+    h += '<div class="card"><h3 style="margin-top:0">' + ic('fa-tower-broadcast ui-icon') + ' ภาคเรียนที่แสดงผล</h3><p class="cb-mut" style="margin-top:-4px">หน้าแรกเว็บเช็คชื่อแสดงภาคเรียนนี้ (ผู้ใช้ทั่วไปสลับเองไม่ได้)</p>' +
+      '<div class="tm-row"><label>ภาคเรียนที่ <select id="tmT" class="sb-in">' + terms.map(function (t) { return '<option' + (t === T.term ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label>' +
+      '<label>ปีการศึกษา <select id="tmY" class="sb-in">' + act.map(function (y) { return '<option' + (y.year === T.year ? ' selected' : '') + '>' + esc(y.year) + '</option>'; }).join('') + '</select></label>' +
+      '<button type="button" class="btn btn-success btn-sm" data-tm-disp>' + ic('fa-floppy-disk') + ' บันทึก</button></div><p class="tm-cur">ตอนนี้: <b>ภาคเรียนที่ ' + esc(T.term) + '/' + esc(T.year) + '</b></p></div>';
+    // จำนวนภาคเรียน
+    h += '<div class="card"><h3 style="margin-top:0">' + ic('fa-layer-group ui-icon') + ' จำนวนภาคเรียนต่อปี</h3><div class="evk-seg tm-seg">' + [1, 2, 3].map(function (n) { return '<button type="button" data-tm-count="' + n + '" class="' + (T.termCount === n ? 'on' : '') + '">' + n + ' ภาคเรียน</button>'; }).join('') + '</div><p class="cb-mut" style="font-size:.84rem;margin-bottom:0">3 = มีภาคฤดูร้อน · กดแล้วบันทึกทันที</p></div>';
+    // สถานะภาคเรียน
+    h += '<div class="card"><h3 style="margin-top:0">' + ic('fa-toggle-on ui-icon') + ' สถานะภาคเรียน</h3><div class="tm-row"><label>ปีการศึกษา <select id="tmSY" class="sb-in">' + T.years.map(function (y) { return '<option' + (y.year === tmYear ? ' selected' : '') + '>' + esc(y.year) + '</option>'; }).join('') + '</select></label></div>' +
+      terms.map(function (t) { var cur = stOf(t, tmYear); return '<div class="tm-st"><div class="tm-sth">ภาคเรียนที่ ' + t + '/' + esc(tmYear) + (t === T.term && tmYear === T.year ? ' <span class="sb-chip gr">กำลังแสดงผล</span>' : '') + '</div><div class="tm-opts">' + TM_ST.map(function (o) { return '<button type="button" class="tm-op ' + o[0] + (cur === o[0] ? ' on' : '') + '" data-tm-st="' + t + '|' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + ic(o[1]) + '<b>' + o[2] + '</b><small>' + o[3] + '</small></button>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+    h += '</div><div>';
+    // ปีการศึกษา
+    h += '<div class="card"><h3 style="margin-top:0">' + ic('fa-calendar-days ui-icon') + ' ปีการศึกษา</h3><div class="tm-years">' + T.years.slice().sort(function (a, b) { return b.year.localeCompare(a.year); }).map(function (y) {
+      var arch = y.status === 'archived', canDel = !arch && y.year !== T.year && !y.subjects && !y.students;
+      return '<div class="tm-yr' + (arch ? ' arch' : '') + '"><div class="tm-yn"><b>ปีการศึกษา ' + esc(y.year) + '</b>' + (y.year === T.year ? ' <span class="sb-chip gr">กำลังแสดงผล</span>' : '') + (arch ? ' <span class="sb-chip">' + ic('fa-lock') + ' จัดเก็บแล้ว</span>' : '') + (y.hidden ? ' <span class="sb-chip">' + ic('fa-eye-slash') + ' ซ่อนจากแอดมินทั่วไป</span>' : '') + '<small>วิชา ' + y.subjects + ' · นักเรียน ' + y.students + '</small></div><div class="tm-ya">' +
+        (T.isSuper ? '<button type="button" class="btn btn-ghost btn-sm" data-tm-hide="' + esc(y.year) + '|' + (y.hidden ? 0 : 1) + '" title="' + (y.hidden ? 'แสดงให้แอดมินทั่วไปเห็น' : 'ซ่อนจากแอดมินทั่วไป') + '">' + ic(y.hidden ? 'fa-eye' : 'fa-eye-slash') + '</button>' : '') +
+        (canDel ? '<button type="button" class="btn btn-ghost btn-sm tm-del" data-tm-del="' + esc(y.year) + '" title="ลบปีนี้ (เพิ่มผิด)">' + ic('fa-trash-can') + '</button>' : '') + '</div></div>';
+    }).join('') + '</div><div class="tm-row" style="margin-top:12px"><input id="tmNewY" class="sb-in" maxlength="4" inputmode="numeric" placeholder="เช่น ' + (Number(T.year) + 1) + '" style="width:120px" /><button type="button" class="btn btn-success btn-sm" data-tm-add>' + ic('fa-plus') + ' เพิ่มปีการศึกษา</button></div><p class="cb-mut" style="font-size:.84rem;margin-bottom:0">จัดเก็บ (เก็บถาวร) / ปลดล็อคปี ทำที่เว็บเช็คชื่อ › ตั้งค่าภาคเรียน (ต้องสำรองข้อมูลการเช็คชื่อของปีนั้นออกมาเป็นไฟล์)</p></div>';
+    if (T.isSuper && !T.localEdit && T.hubManaged) h += '<div class="card"><h3 style="margin-top:0">' + ic('fa-life-ring ui-icon') + ' กรณีเว็บส่งงานมีปัญหา</h3><p class="cb-mut" style="margin-top:-4px">เปิดให้แก้ตั้งค่าภาคเรียนที่เว็บเช็คชื่อชั่วคราวได้ (Super Admin ของเว็บเช็คชื่อเปิดเองที่นั่นได้ด้วย)</p><button type="button" class="btn btn-secondary btn-sm" data-tm-local="1">' + ic('fa-unlock') + ' เปิดให้แก้ที่เว็บเช็คชื่อชั่วคราว</button></div>';
+    h += '</div></div>';
+    body.innerHTML = h;
+  }
+  async function tmSave(change, label) {
+    var r = await withProgress('กำลังบันทึกที่เว็บเช็คชื่อ', function () { return apiCall('ttTermSave', { change: change }); }, { successLabel: label || 'บันทึกแล้ว' });
+    if (r.ok) { TM = r.data; showTerm(); }
+  }
+  body.addEventListener('click', async function (e) {
+    if (st.tab !== 'term' || !TM) return;
+    var t;
+    if (e.target.closest('[data-tm-disp]')) { var tt = document.getElementById('tmT').value, yy = document.getElementById('tmY').value; if (tt === TM.term && yy === TM.year) { showToast('เป็นค่านี้อยู่แล้ว'); return; } if (!(await askConfirm('ตั้งภาคเรียนที่แสดงผลในเว็บเช็คชื่อเป็น <b>ภาคเรียนที่ ' + esc(tt) + '/' + esc(yy) + '</b>?', 'ภาคเรียนที่แสดงผล'))) return; tmSave({ term: tt, year: yy }, 'ตั้งภาคเรียนที่แสดงผลแล้ว'); return; }
+    if ((t = e.target.closest('[data-tm-count]'))) { var n = +t.getAttribute('data-tm-count'); if (n === TM.termCount) return; if (!(await askConfirm('ตั้งจำนวนภาคเรียนเป็น <b>' + n + ' ภาคเรียน</b>?' + (Number(TM.term) > n ? '<br>ภาคเรียนที่แสดงผลจะกลับเป็นภาคเรียนที่ 1' : ''), 'จำนวนภาคเรียน'))) return; tmSave({ termCount: n }); return; }
+    if ((t = e.target.closest('[data-tm-st]'))) { var a = t.getAttribute('data-tm-st').split('|'), o = TM_ST.filter(function (x) { return x[0] === a[1]; })[0]; if (t.classList.contains('on')) return; if (!(await askConfirm('ตั้งภาคเรียนที่ ' + a[0] + '/' + esc(tmYear) + ' เป็น <b>' + o[2] + '</b>?<br>' + o[3], 'สถานะภาคเรียน'))) return; tmSave({ status: { term: a[0], year: tmYear, status: a[1] } }, 'ตั้งสถานะแล้ว'); return; }
+    if (e.target.closest('[data-tm-add]')) { var ny = document.getElementById('tmNewY').value.trim(); if (!/^\d{4}$/.test(ny)) { showToast('กรอกปีการศึกษาเป็นตัวเลข 4 หลัก', true); return; } tmSave({ addYear: ny }, 'เพิ่มปีการศึกษา ' + ny + ' แล้ว'); return; }
+    if ((t = e.target.closest('[data-tm-del]'))) { var dy = t.getAttribute('data-tm-del'); if (!(await askConfirm('ลบปีการศึกษา <b>' + esc(dy) + '</b> ออกจากรายการ? (ใช้เมื่อเพิ่มผิด)', 'ลบปีการศึกษา'))) return; tmSave({ delYear: dy }, 'ลบแล้ว'); return; }
+    if ((t = e.target.closest('[data-tm-hide]'))) { var hh = t.getAttribute('data-tm-hide').split('|'); tmSave({ hideYear: { year: hh[0], hidden: hh[1] === '1' } }); return; }
+    if ((t = e.target.closest('[data-tm-local]'))) { var on = t.getAttribute('data-tm-local') === '1'; if (on && !(await askConfirm('เปิดให้แก้ตั้งค่าภาคเรียนที่เว็บเช็คชื่อชั่วคราว?<br>ใช้เฉพาะตอนเว็บส่งงานมีปัญหา — แก้เสร็จแล้วกลับมาปิดที่นี่', 'กรณีฉุกเฉิน'))) return; tmSave({ localEdit: on }); return; }
+  });
+  body.addEventListener('change', function (e) { if (st.tab === 'term' && e.target.id === 'tmSY') { tmYear = e.target.value; showTerm(); } });
   // ---------- แท็บ ประกาศใช้ ----------
   function bName(k) { if (!k) return ''; if (k.indexOf('x:') === 0) return k.slice(2); return D.bnames[k] || tName(k); }
   function pubSubjects() {
@@ -515,12 +567,38 @@
       else if (c.fx === 'hr') { var hd = {}; (D.place[c.id] || []).forEach(function (x) { if (x) hd[x.d] = 1; }); if (!Object.keys(hd).length) DAYS.filter(function (d) { return D.hr.allow.indexOf(d) === -1; }).slice(0, +c.n || 1).forEach(function (d) { hd[d] = 1; }); Object.keys(hd).forEach(function (d) { sch.push({ day: +d, period: D.hr.p }); }); }
       else (D.place[c.id] || []).forEach(function (x, i) { if (x) for (var k = 0; k < c.split[i]; k++) sch.push({ day: x.d, period: x.p + k }); }); return { id: c.src || '', code: c.code, name: c.name, roomId: c.room, teacher: bName(c.t[0]), teacher2: bName(c.t[1]), credits: c.cr === undefined ? '' : c.cr, schedules: sch }; });
   }
+  // 2.37.0: หน้าต่างยืนยันประกาศ (แสดงสรุปการเปลี่ยนแปลง)
+  function pubConfirm(html) {
+    return new Promise(function (res) {
+      var m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'ttPvModal';
+      m.innerHTML = '<div class="modal-box modal-box-wide"><button type="button" class="modal-close-x" data-pv="0" aria-label="ปิด">✕</button><h3>' + ic('fa-paper-plane') + ' ตรวจสอบก่อนประกาศใช้</h3>' + html +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-pv="0">ยกเลิก</button><button type="button" class="btn btn-success" data-pv="1">' + ic('fa-paper-plane') + ' ประกาศใช้</button></div></div>';
+      document.body.appendChild(m); showModalEl(m);
+      m.addEventListener('click', function (e) { var b = e.target.closest('[data-pv]'); if (!b) return; hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(b.getAttribute('data-pv') === '1'); });
+    });
+  }
+  // 2.37.0: สรุปการเปลี่ยนแปลง (จากเว็บเช็คชื่อ — ยังไม่บันทึก)
+  function pubPreviewHtml(pv, term, year) {
+    var li = function (x, extra) { return '<li><b>' + esc(roomName(x.room)) + '</b> ' + esc((x.code ? x.code + ' ' : '') + x.name) + (x.teacher ? ' <small>· ' + esc(x.teacher) + '</small>' : '') + (extra || '') + '</li>'; };
+    var sec = function (cls, icn, title, arr, fn, n) { if (!arr || !arr.length) return ''; n = n || arr.length; var more = n > 12 ? '<li class="cb-mut">และอีก ' + (n - 12) + ' รายการ</li>' : ''; return '<div class="tt-pv ' + cls + '"><div class="tt-pvh">' + ic(icn) + ' ' + title + ' ' + n + '</div><ul>' + arr.slice(0, 12).map(fn || function (x) { return li(x); }).join('') + more + '</ul></div>'; };
+    var h = '<div class="tt-pvbox"><div class="tt-pvt">ประกาศตาราง <b>' + esc(META.name) + '</b> · ภาคเรียนที่ ' + esc(term) + '/' + esc(year) + '</div>';
+    if (pv.mode !== 'dated') return h + '<p>ภาคเรียนนี้ยังไม่เริ่มเช็คชื่อ — ใช้ตารางนี้แทนตารางเดิมทั้งหมด (' + pv.total + ' รายวิชา)</p></div>';
+    h += '<div class="tt-pvd">' + ic('fa-calendar-check') + ' เริ่มใช้ <b>' + esc(formatDateThai(pv.effDate)) + '</b> · ก่อนวันนั้นใช้ตารางเดิม</div>';
+    h += '<div class="tt-pvn"><span>ย้ายคาบ ' + pv.moved + '</span><span>เปลี่ยนครู ' + pv.teacher + '</span><span>เพิ่ม ' + pv.added + '</span><span>ตัดออก ' + pv.ended + '</span><span>เหมือนเดิม ' + pv.same + '</span></div>';
+    if (pv.atAfter) h += '<div class="tt-pvw">' + ic('fa-triangle-exclamation') + ' มีการเช็คชื่อตั้งแต่วันที่เริ่มใช้แล้ว ' + pv.atAfter + ' คาบ — คาบเหล่านั้นยังอยู่ แต่ถ้าตารางใหม่ไม่มีคาบนั้น จะไม่แสดงในตาราง</div>';
+    var d = pv.diff || {};
+    h += sec('mv', 'fa-arrows-up-down-left-right', 'ย้ายคาบ', d.moved, null, pv.moved) + sec('tc', 'fa-user-pen', 'เปลี่ยนครู', d.teacher, function (x) { return li(x, ' <small class="was">(เดิม ' + esc(x.was || '-') + ')</small>'); }, pv.teacher) + sec('ad', 'fa-plus', 'เพิ่มวิชา', d.added, null, pv.added) + sec('en', 'fa-flag-checkered', 'ตัดออก (ประวัติยังอยู่)', d.ended, null, pv.ended);
+    return h + '</div>';
+  }
   function showPub() {
     var ev = evaluate(), ok = !ev.unplaced && !ev.conflicts;
     var h = '<div class="sb-2col"><div class="card"><h3 style="margin-top:0">' + ic('fa-paper-plane ui-icon') + ' ประกาศใช้ตารางนี้</h3>' +
       '<div class="tt-pubterm"><label>ภาคเรียนที่ <select id="ttT" class="sb-in">' + ['1', '2'].map(function (t) { return '<option' + (D.term === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label><label>ปีการศึกษา <input id="ttY" class="sb-num" style="width:90px" value="' + esc(D.year) + '" maxlength="4" /></label></div>' +
       '<ul class="tt-chk"><li class="' + (ev.unplaced ? 'no' : 'ok') + '">' + ic(ev.unplaced ? 'fa-xmark' : 'fa-check') + ' ลงครบทุกคาบ' + (ev.unplaced ? ' (ยังขาด ' + ev.unplaced + ')' : '') + '</li><li class="' + (ev.conflicts ? 'no' : 'ok') + '">' + ic(ev.conflicts ? 'fa-xmark' : 'fa-check') + ' ไม่มีช่องชน' + (ev.conflicts ? ' (' + ev.conflicts + ')' : '') + '</li><li class="' + (B.enabled ? 'ok' : 'no') + '">' + ic(B.enabled ? 'fa-check' : 'fa-xmark') + ' เปิดระบบจัดตารางเรียนแล้ว</li></ul>' +
-      '<p class="cb-mut" style="font-size:.86rem">ประกาศ = ส่งตารางทุกห้องให้เว็บเช็คชื่อ (แทนตารางเดิมของภาคเรียนนั้น) · ทำได้เฉพาะภาคเรียนที่ยังไม่เริ่มเช็คชื่อ · เว็บเช็คชื่อเก็บตารางเดิมสำรองไว้ 1 ชุด</p>' +
+      // 2.37.0: เปลี่ยนตารางกลางภาคเรียน — เลือกวันที่เริ่มใช้ (ก่อนวันนั้นใช้ตารางเดิม · ประวัติเช็คชื่อต่อเนื่อง)
+      '<div class="tt-eff"><label for="ttEff"><b>วันที่เริ่มใช้ตารางนี้</b></label><input type="date" id="ttEff" class="sb-in" min="' + esc(todayYmd()) + '" />' +
+        '<small>ภาคเรียนที่เช็คชื่อแล้ว ต้องเลือกวันที่เริ่มใช้ — ก่อนวันนั้นใช้ตารางเดิม · วิชาเดิมประวัติเช็คชื่อต่อเนื่อง · วิชาที่ตัดออกยังดูประวัติได้ · ภาคเรียนที่ยังไม่เริ่มเช็คชื่อ เว้นว่างได้ (แทนตารางเดิมทั้งหมด)</small></div>' +
+      '<p class="cb-mut" style="font-size:.86rem">ประกาศ = ส่งตารางทุกห้องให้เว็บเช็คชื่อ · กดแล้วจะสรุปให้ดูก่อนว่าเปลี่ยนอะไรบ้าง · เว็บเช็คชื่อเก็บตารางเดิมสำรองไว้ 1 ชุด · ประกาศซ้ำได้ (ก่อนถึงวันเริ่มใช้ = เลือกวันใหม่ได้)</p>' +
       '<label class="tt-ck" style="margin-bottom:12px"><input type="checkbox" id="ttRc" /> อัปเดตจำนวนห้องในเว็บเช็คชื่อเป็น ' + rooms().length + ' ห้องด้วย (มีผลทันทีทุกภาคเรียน — ติ๊กเมื่อจำนวนห้องเปลี่ยนจริง)</label><br>' +
       '<button type="button" class="btn btn-success" data-tt-pub' + (ok && B.enabled && B.isSuper ? '' : ' disabled') + '>' + ic('fa-paper-plane') + ' ประกาศใช้</button>' + (!B.isSuper ? '<p class="cb-mut" style="font-size:.84rem">ประกาศใช้ได้เฉพาะผู้ดูแลระบบสูงสุด</p>' : '') + (META && META.publishedAt ? '<p class="cb-mut">ประกาศล่าสุด ' + esc(formatDateTimeThai(META.publishedAt)) + '</p>' : '') +
       '<h3>' + ic('fa-print ui-icon') + ' พิมพ์</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-sm" data-tt-print="room">' + ic('fa-door-open') + ' ตารางเรียนทุกห้อง</button><button type="button" class="btn btn-secondary btn-sm" data-tt-print="teacher">' + ic('fa-chalkboard-user') + ' ตารางสอนครูทุกคน</button></div></div>';
@@ -567,8 +645,8 @@
       if (rd.ok) { B.drafts = rd.data.drafts; META = null; D = null; dirty = false; if (B.drafts.length) openDraft(B.drafts[0].id); else { paintDraftBar(); renderEmpty(); } }
       return;
     }
-    if (!D) return;
     if ((t = e.target.closest('[data-tt-tab]'))) { st.tab = t.getAttribute('data-tt-tab'); st.sel = null; show(); return; }
+    if (!D) return;
     if (st.tab === 'load') {
       if (e.target.closest('[data-tt-addc]')) { D.courses.push({ id: uid(), room: st.loadRoom, code: '', name: 'วิชาใหม่', n: 1, split: [1], t: [], comp: '', calc: false, group: '', fx: '' }); setDirty(true); showLoad(); return; }
       if ((t = e.target.closest('[data-tt-rmc]'))) { var id = t.getAttribute('data-tt-rmc'); D.courses = D.courses.filter(function (c) { return c.id !== id; }); delete D.place[id]; setDirty(true); showLoad(); return; }
@@ -619,9 +697,14 @@
         if (dirty && !(await saveDraft(false))) return;
         var term = document.getElementById('ttT').value, year = document.getElementById('ttY').value.trim();
         if (!/^\d{4}$/.test(year)) { showToast('ปีการศึกษาไม่ถูกต้อง', true); return; }
-        var rc = document.getElementById('ttRc').checked;
-        if (!(await askConfirm('ประกาศใช้ตาราง <b>' + esc(META.name) + '</b> ภาคเรียนที่ ' + term + '/' + year + '<br>เว็บเช็คชื่อจะใช้ตารางนี้แทนตารางเดิมของภาคเรียนนั้น (' + D.courses.length + ' รายวิชา · ' + rooms().length + ' ห้อง)', 'ประกาศใช้'))) return;
-        var rp = await withProgress('กำลังส่งตารางให้เว็บเช็คชื่อ', function () { return apiCall('ttPublish', { id: META.id, term: term, year: year, subjects: pubSubjects(), roomCounts: rc ? D.grades : null }); }, { successLabel: 'ประกาศใช้แล้ว' });
+        var rc = document.getElementById('ttRc').checked, eff = document.getElementById('ttEff').value;
+        if (eff && eff < todayYmd()) { showToast('วันที่เริ่มใช้ต้องเป็นวันนี้หรือหลังจากนี้', true); return; }
+        var payload = { id: META.id, term: term, year: year, subjects: pubSubjects(), roomCounts: rc ? D.grades : null, effDate: eff };
+        var pv; // 2.37.0: สรุปการเปลี่ยนแปลงก่อนประกาศ
+        try { var pb = e.target.closest('[data-tt-pub]'); pb.disabled = true; try { pv = (await apiCall('ttPublish', Object.assign({ dry: true }, payload))).preview; } finally { pb.disabled = false; } }
+        catch (err) { showToast(err.message, true); if (/วันที่เริ่มใช้/.test(err.message)) { var ef = document.getElementById('ttEff'); if (ef) { ef.focus(); ef.classList.add('tt-need'); } } return; }
+        if (!(await pubConfirm(pubPreviewHtml(pv, term, year)))) return;
+        var rp = await withProgress('กำลังส่งตารางให้เว็บเช็คชื่อ', function () { return apiCall('ttPublish', payload); }, { successLabel: pv.mode === 'dated' ? 'ประกาศแล้ว — เริ่มใช้ ' + formatDateThai(pv.effDate) : 'ประกาศใช้แล้ว' });
         if (rp.ok) { B.drafts = rp.data.drafts; META.publishedAt = new Date().toISOString(); show(); }
       }
     }

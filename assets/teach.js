@@ -201,6 +201,13 @@
     var g = (/^m(\d)_/.exec(sj.roomId) || [])[1] || '', lab = plabel(p);
     return (list || []).filter(function (b) { if (b.date !== ds) return false; if (b.kind === 'holiday') return true; var ok = (!b.grades || !b.grades.length) && (!b.rooms || !b.rooms.length) || (b.grades || []).indexOf(g) !== -1 || (b.rooms || []).indexOf(sj.roomId) !== -1; return ok && (!b.periods || b.periods.indexOf(lab) !== -1 || b.periods.indexOf(String(p)) !== -1); })[0] || null;
   }
+  // 2.37.0: เปลี่ยนตารางกลางภาคเรียน — คาบของวันที่ ds (hist = ช่วงก่อนหน้า · from = เริ่มสอน · until = สิ้นสุด · last = ตารางล่าสุด)
+  function schedOnDay(sj, ds) {
+    if (!sj.hist && !sj.from && !sj.until) return sj.schedules || [];
+    if ((sj.from && ds < sj.from) || (sj.until && ds > sj.until)) return [];
+    for (var i = 0; i < (sj.hist || []).length; i++) if (ds <= sj.hist[i].to) return sj.hist[i].schedules || [];
+    return sj.last || sj.schedules || [];
+  }
   function leaveOf(L, ds, p) { return (L || []).filter(function (l) { return l.date === ds && (!l.periods || !l.periods.length || l.periods.indexOf(Number(p)) !== -1); })[0] || null; }
   function buildOccs(sj, recOf, hols, blocks, from, to, allowed, leaves) {
     var out = [], d = dP(from), end = dP(to);
@@ -209,7 +216,7 @@
       var eff = h && h.type === 'makeup' && h.useDayOfWeek ? +h.useDayOfWeek : dow;
       if (dow >= 6 && !(h && h.type === 'makeup')) continue;
       var fullOff = h && (!h.type || h.type === 'holiday') && (!h.duration || h.duration === 'full');
-      sj.schedules.forEach(function (sc) {
+      schedOnDay(sj, ds).forEach(function (sc) {
         if (sc.day !== eff) return;
         var key = ds + '|' + sc.period, rec = recOf(key), b = blockIn(blocks, sj, ds, sc.period);
         var half = h && (!h.type || h.type === 'holiday') ? h.duration : '';
