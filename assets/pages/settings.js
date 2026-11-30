@@ -1010,7 +1010,37 @@
     // เจ้าหน้าที่ฝ่ายวิชาการ (staff): ล็อกไว้ที่ฝ่ายตัวเอง (session.department) เปลี่ยนฝ่ายไม่ได้ — ถ้ายังไม่ได้ตั้งฝ่ายให้ตัวเอง
     // (department ว่าง) จะปิดฟอร์มไว้พร้อมข้อความแจ้งให้ติดต่อ Super Admin (ตรงกับสิทธิ์จริงฝั่ง Worker — requireDepartmentManager)
     // Super Admin: เลือกฝ่ายจากดรอปดาวน์ได้ทุกฝ่าย เปลี่ยนฝ่ายแล้วโหลดชื่อผู้ลงนามของฝ่ายนั้นมาแสดงใหม่ทันที
+    // 2.38.0: เลือกชื่อจากรายชื่อในระบบ (ยังพิมพ์เองได้) + ปุ่มใส่ตำแหน่งตามตัวอย่างของกลุ่มที่เลือก
+    var DSG = { people: null };
+    async function dsgLoadPeople() {
+      if (!DSG.people) { try { DSG.people = (await apiCall('deptSignerPeople', {})).people || []; } catch (e) { DSG.people = []; } }
+      var ex = DSG.people.filter(function (p) { return p.exec; }), ot = DSG.people.filter(function (p) { return !p.exec; });
+      var og = function (lab, arr) { return arr.length ? '<optgroup label="' + lab + '">' + arr.map(function (p) { return '<option value="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</option>'; }).join('') + '</optgroup>' : ''; };
+      document.querySelectorAll('#deptSignersForm .dsg-pick').forEach(function (sel) {
+        var dep = /Deputy/.test(sel.getAttribute('data-dsg-for'));
+        sel.innerHTML = '<option value="">+ เลือกจากรายชื่อในระบบ</option>' + (dep ? og('ผู้บริหาร', ex) + og('ครูและบุคลากร', ot) : og('ครูและบุคลากร', ot) + og('ผู้บริหาร', ex));
+        sel.hidden = !DSG.people.length;
+      });
+    }
+    function dsgPaintSug(dept) {
+      var lab = dept ? groupLabel(dept) : '';
+      var one = function (k, txt) {
+        var box = document.querySelector('#deptSignersForm [data-dsg-sug="' + k + '"]'); if (!box) return;
+        box.innerHTML = lab ? '<button type="button" class="dsg-chip" data-dsg-put="' + k + '" data-dsg-val="' + escapeHtml(txt) + '"><i class="fa-solid fa-paste" aria-hidden="true"></i> ใส่ตามตัวอย่าง: ' + escapeHtml(txt) + '</button>' : '';
+      };
+      one('head', 'หัวหน้า' + lab); one('deputy', 'รองผู้อำนวยการ' + lab);
+    }
+    document.getElementById('deptSignersForm').addEventListener('change', function (e) {
+      var sel = e.target.closest('.dsg-pick'); if (!sel || !sel.value) return;
+      var inp = document.getElementById(sel.getAttribute('data-dsg-for')); if (inp && !inp.disabled) inp.value = sel.value; sel.value = '';
+    });
+    document.getElementById('deptSignersForm').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-dsg-put]'); if (!b) return;
+      var inp = document.getElementById(b.getAttribute('data-dsg-put') === 'head' ? 'setDeptHeadPosition' : 'setDeptDeputyPosition');
+      if (inp && !inp.disabled) { inp.value = b.getAttribute('data-dsg-val'); inp.focus(); }
+    });
     function fillDeptSignersFields(dept, s) {
+      dsgPaintSug(dept); dsgLoadPeople();
       var signer = (s.departmentSigners && s.departmentSigners[dept]) || {};
       document.getElementById('setDeptHeadName').value = signer.headName || '';
       document.getElementById('setDeptHeadPosition').value = signer.headPosition || '';
@@ -1018,7 +1048,7 @@
       document.getElementById('setDeptDeputyPosition').value = signer.deputyPosition || '';
     }
     function setDeptSignersFormDisabled(disabled) {
-      document.querySelectorAll('#deptSignersForm input, #deptSignersForm button[type="submit"]').forEach(function (el) { el.disabled = disabled; });
+      document.querySelectorAll('#deptSignersForm input, #deptSignersForm select.dsg-pick, #deptSignersForm button[type="submit"], #deptSignersForm .dsg-chip').forEach(function (el) { el.disabled = disabled; });
     }
     async function loadDeptSigners() {
       var s = await getSiteSettings();

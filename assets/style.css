@@ -5892,3 +5892,10 @@ body.login-page .login-wrap { justify-content: center; }
 .st-th label span { flex: 1; }
 @media (max-width: 560px) { .st-rc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+
+/* 2.38.0: ชื่อผู้ลงนามตามกลุ่มบริหารงาน — เลือกจากรายชื่อในระบบ + ใส่ตำแหน่งตามตัวอย่าง */
+#deptSignersForm .dsg-pick { margin-top: 6px; width: 100%; font-size: .88rem; color: var(--text-muted, #64748b); }
+#deptSignersForm .dsg-sug { margin-top: 6px; }
+#deptSignersForm .dsg-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px dashed var(--border, #cbd5e1); background: transparent; color: var(--primary, #2563eb); font: inherit; font-size: .84rem; cursor: pointer; text-align: left; white-space: normal; }
+#deptSignersForm .dsg-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--primary, #2563eb) 8%, transparent); border-style: solid; }
+#deptSignersForm .dsg-chip:disabled { opacity: .5; cursor: default; }
