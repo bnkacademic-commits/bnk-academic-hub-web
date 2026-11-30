@@ -78,9 +78,9 @@
     setDirty(false); show();
   }
   function renderEmpty() {
-    if (st.tab === 'term') { show(); return; }
+    if (st.tab === 'term' || st.tab === 'cat') { show(); return; }
     tabsEl.innerHTML = '';
-    body.innerHTML = '<div class="card sb-empty" style="padding:30px">' + ic('fa-table-cells-large') + '<p style="margin-bottom:14px">ยังไม่มีฉบับร่าง</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-tt-new="import">' + ic('fa-file-import') + ' สร้างจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-ghost" data-tt-tab="term">' + ic('fa-calendar-days') + ' ตั้งค่าภาคเรียน</button><button type="button" class="btn btn-secondary" data-tt-new="blank">' + ic('fa-plus') + ' สร้างฉบับร่างว่าง</button></div></div>';
+    body.innerHTML = '<div class="card sb-empty" style="padding:30px">' + ic('fa-table-cells-large') + '<p style="margin-bottom:14px">ยังไม่มีฉบับร่าง</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn btn-primary" data-tt-new="import">' + ic('fa-file-import') + ' สร้างจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-ghost" data-tt-tab="term">' + ic('fa-calendar-days') + ' ตั้งค่าภาคเรียน</button><button type="button" class="btn btn-ghost" data-tt-tab="cat">' + ic('fa-book') + ' คลังรายวิชา</button><button type="button" class="btn btn-secondary" data-tt-new="blank">' + ic('fa-plus') + ' สร้างฉบับร่างว่าง</button></div></div>';
   }
   function paintDraftBar() {
     if (!B) return;
@@ -89,11 +89,11 @@
       '<span class="sb-sp"></span>' + (META ? '<button type="button" class="btn btn-ghost btn-sm" data-tt-ren>' + ic('fa-i-cursor') + ' เปลี่ยนชื่อ</button><button type="button" class="btn btn-ghost btn-sm" data-tt-dup>' + ic('fa-copy') + ' บันทึกเป็นฉบับใหม่</button><button type="button" class="btn btn-ghost btn-sm" data-tt-del>' + ic('fa-trash') + ' ลบ</button>' : '') +
       '<button type="button" class="btn btn-secondary btn-sm" data-tt-newmenu>' + ic('fa-plus') + ' ฉบับใหม่</button>' + (META ? '<button type="button" class="btn btn-success btn-sm" data-tt-save' + (dirty ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก</button>' : '') + '</div>';
   }
-  function tabList() { if (!D) return [['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['load', 'fa-list-check', 'ภาระงานสอน'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['grid', 'fa-table-cells', 'จัดตาราง'], ['pub', 'fa-paper-plane', 'ประกาศใช้'], ['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; }
+  function tabList() { if (!D) return [['cat', 'fa-book', 'คลังรายวิชา'], ['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['load', 'fa-list-check', 'ภาระงานสอน'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['grid', 'fa-table-cells', 'จัดตาราง'], ['pub', 'fa-paper-plane', 'ประกาศใช้'], ['cat', 'fa-book', 'คลังรายวิชา'], ['term', 'fa-calendar-days', 'ภาคเรียน (เว็บเช็คชื่อ)']]; }
   function show() {
     paintDraftBar();
     tabsEl.innerHTML = tabList().map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-tt-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
-    ({ rooms: showRooms, frame: showFrame, load: showLoad, rule: showRule, grid: showGrid, pub: showPub, term: showTerm })[st.tab]();
+    ({ rooms: showRooms, frame: showFrame, load: showLoad, rule: showRule, grid: showGrid, pub: showPub, term: showTerm, cat: showCat })[st.tab]();
   }
 
   // ---------- นำเข้าจากเว็บเช็คชื่อ ----------
@@ -125,16 +125,23 @@
   }
   async function newDraft(kind) {
     if (dirty && !(await askConfirm('ฉบับร่างนี้ยังไม่ได้บันทึก — สร้างฉบับใหม่เลยไหม?', 'สร้างฉบับใหม่'))) return;
-    var nt = nextTerm(B.term), d;
-    if (kind === 'import') {
+    var nt = nextTerm(B.term), d, srcT = null;
+    if (kind === 'prev') { // 2.38.0: ตั้งต้นจากตารางของภาคเรียนอื่นในเว็บเช็คชื่อ (วิชาเดิม ๆ แก้นิดเดียว)
+      srcT = await askSrcTerm(nt); if (!srcT) return;
+      var rp = await withProgress('กำลังดึงตารางภาคเรียนที่ ' + srcT.term + '/' + srcT.year, function () { return apiCall('ttImport', { term: srcT.term, year: srcT.year }); }, { successLabel: 'ดึงข้อมูลแล้ว' });
+      if (!rp.ok) return;
+      if (!(rp.data.subjects || []).length) { showToast('ภาคเรียนที่ ' + srcT.term + '/' + srcT.year + ' ไม่มีวิชาในเว็บเช็คชื่อ', true); return; }
+      d = fromImport(rp.data, nt); d.courses.forEach(function (c) { delete c.src; }); // วิชาของภาคเรียนอื่น = วิชาใหม่ของภาคเรียนเป้าหมาย
+    } else if (kind === 'import') {
       var r = await withProgress('กำลังดึงตารางปัจจุบันจากเว็บเช็คชื่อ', function () { return apiCall('ttImport', {}); }, { successLabel: 'ดึงข้อมูลแล้ว' });
       if (!r.ok) return;
       d = fromImport(r.data, nt);
     } else d = defaults(nt);
-    var name = 'ตารางเรียน ' + nt.term + '/' + (nt.year || '') + (kind === 'import' ? ' (ตั้งต้นจากตารางเดิม)' : '');
+    var name = 'ตารางเรียน ' + nt.term + '/' + (nt.year || '') + (kind === 'import' ? ' (ตั้งต้นจากตารางเดิม)' : kind === 'prev' ? ' (ตั้งต้นจาก ' + srcT.term + '/' + srcT.year + ')' : '');
     D = d; META = null; dirty = true;
     await saveDraft(false, name);
     st.room = rooms()[0]; st.loadRoom = st.room; st.tab = kind === 'import' ? 'grid' : 'load'; show();
+    if (kind === 'prev') showToast('ตรวจครูผู้สอน / วิชาที่เพิ่มหรือตัดออก ในแท็บภาระงานสอน แล้วจัดตารางใหม่ได้');
   }
   async function saveDraft(asNew, name) {
     var ev = evaluate();
@@ -172,7 +179,7 @@
     var R = rooms(); if (R.indexOf(st.loadRoom) === -1) st.loadRoom = R[0];
     var cs = D.courses.filter(function (c) { return c.room === st.loadRoom; });
     var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-list-check ui-icon') + ' ภาระงานสอน</h3><select id="ttLoadRoom" class="sb-in">' + R.map(function (r) { var n = D.courses.filter(function (c) { return c.room === r; }).reduce(function (a, c) { return a + (+c.n || 0); }, 0); return '<option value="' + r + '"' + (r === st.loadRoom ? ' selected' : '') + '>' + roomName(r) + ' (' + n + ' คาบ)</option>'; }).join('') + '</select><span class="sb-sp"></span>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-tt-copyroom>' + ic('fa-copy') + ' คัดลอกไปห้องอื่นในระดับเดียวกัน</button><button type="button" class="btn btn-secondary btn-sm" data-tt-addc>' + ic('fa-plus') + ' เพิ่มวิชา</button></div>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-tt-copyroom>' + ic('fa-copy') + ' คัดลอกไปห้องอื่นในระดับเดียวกัน</button><button type="button" class="btn btn-secondary btn-sm" data-tt-addcat>' + ic('fa-book') + ' เพิ่มจากคลังรายวิชา</button><button type="button" class="btn btn-secondary btn-sm" data-tt-addc>' + ic('fa-plus') + ' เพิ่มวิชา</button></div>' +
       '<div class="sb-tw"><table class="sb-tb tt-load"><thead><tr><th>รหัส</th><th>ชื่อวิชา</th><th class="c">คาบ/สัปดาห์</th><th>แบ่งคาบ</th><th>ครูผู้สอน</th><th>ครูร่วม</th><th>ห้องคอม</th><th class="c">คำนวณ</th><th>คาบพิเศษ</th><th></th></tr></thead><tbody>' +
       cs.map(function (c) {
         var bad = c.split.reduce(function (a, x) { return a + x; }, 0) !== +c.n;
@@ -507,6 +514,124 @@
     else { if (!D.place[c.id]) D.place[c.id] = []; D.place[c.id][i] = { d: d, p: p, len: c.split[i] }; }
     st.sel = null; setDirty(true); showGrid();
   }
+  // ---------- 2.38.0: เลือกภาคเรียนต้นทาง ----------
+  function askSrcTerm(nt) {
+    return new Promise(function (res) {
+      var y0 = String((+nt.year || (+((B.term || {}).year) || 2569)) - 1), t0 = nt.term || '1';
+      var m = document.createElement('div'); m.className = 'modal-backdrop';
+      m.innerHTML = '<div class="modal-box" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-clock-rotate-left') + ' ตั้งต้นจากภาคเรียนอื่น</h3><p class="cb-mut">ดึงวิชา · ครูผู้สอน · คาบเดิม จากตารางในเว็บเช็คชื่อของภาคเรียนที่เลือก มาเป็นฉบับร่างของภาคเรียนที่ ' + esc(nt.term + '/' + (nt.year || '')) + ' — แก้เฉพาะที่เปลี่ยนแล้วจัดใหม่ได้</p>' +
+        '<div class="tm-row"><label>ภาคเรียนที่ <select id="srcT" class="sb-in">' + ['1', '2', '3'].map(function (t) { return '<option' + (t === t0 ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label><label>ปีการศึกษา <input id="srcY" class="sb-num" style="width:90px" maxlength="4" value="' + esc(y0) + '" /></label></div>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-success" data-ok>' + ic('fa-file-import') + ' ดึงตาราง</button></div></div>';
+      document.body.appendChild(m); showModalEl(m);
+      var done = function (v) { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); };
+      m.addEventListener('click', function (e) {
+        if (e.target.closest('[data-x]')) { done(null); return; }
+        if (e.target.closest('[data-ok]')) { var y = document.getElementById('srcY').value.trim(); if (!/^\d{4}$/.test(y)) { showToast('ปีการศึกษาไม่ถูกต้อง', true); return; } done({ term: document.getElementById('srcT').value, year: y }); }
+      });
+    });
+  }
+  // ---------- 2.38.0: แท็บ คลังรายวิชา (ใช้ซ้ำทุกปี — เพิ่มเข้าฉบับร่างได้จากแท็บภาระงานสอน) ----------
+  var CAT = null, catDel = {}, catDirty = {}, catF = { q: '', g: '', t: '' };
+  var CAT_FX = [['', 'วิชาปกติ'], ['club', 'ชุมนุม'], ['dev', 'พัฒนาผู้เรียน'], ['moral', 'คุณธรรม'], ['social', 'เพื่อสังคม'], ['hr', 'โฮมรูม']];
+  var CAT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
+  async function catLoad() { var r = await apiCall('ttCourses', {}); CAT = r.courses || []; catDel = {}; catDirty = {}; }
+  function catHasDirty() { return Object.keys(catDirty).length || Object.keys(catDel).length; }
+  function catGuessGroup(code) { var c = String(code || '').charAt(0); return { 'ท': 'ภาษาไทย', 'ค': 'คณิตศาสตร์', 'ว': 'วิทยาศาสตร์และเทคโนโลยี', 'ส': 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'พ': 'สุขศึกษาและพลศึกษา', 'ศ': 'ศิลปะ', 'ง': 'การงานอาชีพ', 'อ': 'ภาษาต่างประเทศ', 'จ': 'ภาษาต่างประเทศ', 'ญ': 'ภาษาต่างประเทศ', 'ก': 'ภาษาต่างประเทศ' }[c] || ''; }
+  function catKey(c) { return (c.code ? 'c:' + c.code : 'n:' + c.name) + '|' + c.grade; }
+  async function showCat() {
+    if (!CAT) { body.innerHTML = '<div class="loading">กำลังโหลดคลังรายวิชา...</div>'; try { await catLoad(); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; } }
+    if (st.tab !== 'cat') return;
+    var q = catF.q.trim().toLowerCase();
+    var L = CAT.filter(function (c) { return !catDel[c.id] && (!catF.g || String(c.grade) === catF.g) && (!catF.t || c.term === catF.t || (catF.t !== '' && !c.term)) && (!q || (c.code + ' ' + c.name).toLowerCase().indexOf(q) !== -1); });
+    var sel = function (attr, opts, v) { return '<select class="sb-in" ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; };
+    var GR = [['0', 'ทุกระดับ']].concat([1, 2, 3, 4, 5, 6].map(function (g) { return [String(g), 'ม.' + g]; })), TR = [['', 'ทั้งสองภาค'], ['1', 'ภาค 1'], ['2', 'ภาค 2'], ['3', 'ฤดูร้อน']];
+    var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-book ui-icon') + ' คลังรายวิชา <small class="cb-mut">' + CAT.length + ' วิชา</small></h3>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-cat-imp>' + ic('fa-file-import') + ' ดึงจากเว็บเช็คชื่อ</button>' + (D ? '<button type="button" class="btn btn-ghost btn-sm" data-cat-fromd>' + ic('fa-file-pen') + ' ดึงจากฉบับร่างนี้</button>' : '') +
+      '<button type="button" class="btn btn-secondary btn-sm" data-cat-add>' + ic('fa-plus') + ' เพิ่มวิชา</button><button type="button" class="btn btn-success btn-sm" data-cat-save' + (catHasDirty() ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก' + (catHasDirty() ? ' (' + (Object.keys(catDirty).length + Object.keys(catDel).length) + ')' : '') + '</button></div>' +
+      '<p class="cb-mut" style="margin:6px 0 10px">เก็บวิชาไว้ใช้ซ้ำทุกปี — ปีใหม่มีวิชาเพิ่ม / ตัด แก้ที่นี่นิดเดียว แล้วไปแท็บ "ภาระงานสอน" กด "เพิ่มจากคลังรายวิชา" · ปิด "ใช้อยู่" = ยังเก็บไว้แต่ไม่แสดงตอนเพิ่ม</p>' +
+      '<div class="tm-row" style="margin-bottom:10px"><input type="search" id="catQ" class="sb-in" placeholder="ค้นหารหัส / ชื่อวิชา" value="' + esc(catF.q) + '" style="min-width:200px" />' + sel('id="catG"', [['', 'ทุกระดับชั้น']].concat(GR.slice(1)), catF.g) + sel('id="catT"', [['', 'ทุกภาคเรียน'], ['1', 'ภาค 1'], ['2', 'ภาค 2'], ['3', 'ฤดูร้อน']], catF.t) + '<span class="cb-mut">แสดง ' + L.length + '</span></div>' +
+      '<div class="sb-tw"><table class="sb-tb tt-cat"><thead><tr><th>รหัส</th><th>ชื่อวิชา</th><th>ระดับ</th><th>ภาคเรียน</th><th class="c">คาบ/สัปดาห์</th><th class="c">หน่วยกิต</th><th>กลุ่มสาระ</th><th>ชนิด</th><th class="c">ใช้อยู่</th><th></th></tr></thead><tbody>' +
+      L.map(function (c) {
+        return '<tr data-cid="' + esc(c.id) + '"' + (c.active ? '' : ' class="tt-cat-off"') + (catDirty[c.id] ? ' data-dirty="1"' : '') + '><td><input class="sb-in tt-code" data-cf="code" value="' + esc(c.code) + '" maxlength="30" /></td><td><input class="sb-in tt-nm" data-cf="name" value="' + esc(c.name) + '" maxlength="120" /></td>' +
+          '<td>' + sel('data-cf="grade"', GR, c.grade) + '</td><td>' + sel('data-cf="term"', TR, c.term) + '</td><td class="c"><input type="number" class="sb-num" data-cf="n" min="1" max="10" value="' + c.n + '" /></td><td class="c"><input type="number" class="sb-num" data-cf="credits" min="0" max="20" step="0.5" value="' + c.credits + '" /></td>' +
+          '<td>' + sel('data-cf="group"', [['', '—']].concat(CAT_GROUPS.map(function (g) { return [g, g]; })), c.group) + '</td><td>' + sel('data-cf="fx"', CAT_FX, c.fx) + '</td><td class="c"><input type="checkbox" data-cf="active"' + (c.active ? ' checked' : '') + ' /></td>' +
+          '<td><button type="button" class="btn btn-ghost btn-sm tm-del" data-cat-del="' + esc(c.id) + '" title="ลบ">' + ic('fa-trash-can') + '</button></td></tr>';
+      }).join('') + (L.length ? '' : '<tr><td colspan="10" class="cb-mut">' + (CAT.length ? 'ไม่พบวิชาตามตัวกรอง' : 'ยังไม่มีวิชา — กด "ดึงจากเว็บเช็คชื่อ" เพื่อเริ่มจากวิชาที่สอนอยู่') + '</td></tr>') + '</tbody></table></div></div>';
+    body.innerHTML = h;
+  }
+  function catAddList(list) { // เพิ่มวิชาที่ยังไม่มี (เทียบรหัส · ไม่มีรหัส = ชื่อ + ระดับ)
+    var have = {}; CAT.forEach(function (c) { have[catKey(c)] = c; }); var n = 0;
+    list.forEach(function (c) { var k = catKey(c); if (have[k]) { var o = have[k]; if (o.term && c.term && o.term !== c.term) { o.term = ''; catDirty[o.id] = 1; } return; } c.id = c.id || uid(); have[k] = c; CAT.push(c); catDirty[c.id] = 1; n++; });
+    return n;
+  }
+  function catFromSubjects(subs, term) {
+    var o = []; (subs || []).forEach(function (s) {
+      var g = +((/^m(\d)_/.exec(s.roomId || '') || [])[1] || 0), segs = splitFromSched(s.schedules || []), n = segs.reduce(function (a, x) { return a + x.len; }, 0);
+      o.push({ code: String(s.code || '').trim(), name: String(s.name || '').trim(), grade: g, term: String(term || ''), n: n || 1, credits: +s.credits || 0, group: catGuessGroup(s.code), fx: fxGuess(s.name), active: true, note: '' });
+    });
+    return o.filter(function (c) { return c.name; });
+  }
+  async function catSave() {
+    var up = CAT.filter(function (c) { return catDirty[c.id] && !catDel[c.id]; }), del = Object.keys(catDel);
+    if (up.some(function (c) { return !String(c.name).trim(); })) { showToast('มีวิชาที่ยังไม่มีชื่อ', true); return; }
+    var r = await withProgress('กำลังบันทึกคลังรายวิชา', function () { return apiCall('ttCourseSave', { upsert: up, del: del }); }, { successLabel: 'บันทึกแล้ว' });
+    if (r.ok) { CAT = r.data.courses || []; catDel = {}; catDirty = {}; showCat(); }
+  }
+  body.addEventListener('input', function (e) {
+    if (st.tab !== 'cat' || !CAT) return;
+    if (e.target.id === 'catQ') { catF.q = e.target.value; var pos = e.target.selectionStart; showCat(); var q2 = document.getElementById('catQ'); if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (x) { } } return; }
+  });
+  body.addEventListener('change', function (e) {
+    if (st.tab !== 'cat' || !CAT) return;
+    var t = e.target;
+    if (t.id === 'catG') { catF.g = t.value; showCat(); return; }
+    if (t.id === 'catT') { catF.t = t.value; showCat(); return; }
+    var tr = t.closest('tr[data-cid]'), f = t.getAttribute('data-cf'); if (!tr || !f) return;
+    var c = CAT.filter(function (x) { return x.id === tr.getAttribute('data-cid'); })[0]; if (!c) return;
+    c[f] = f === 'active' ? t.checked : (f === 'grade' || f === 'n') ? +t.value : f === 'credits' ? +t.value || 0 : String(t.value).trim();
+    if (f === 'code' && !c.group) c.group = catGuessGroup(c.code);
+    catDirty[c.id] = 1; tr.setAttribute('data-dirty', '1'); tr.classList.toggle('tt-cat-off', !c.active);
+    var sb = body.querySelector('[data-cat-save]'); if (sb) { sb.disabled = false; sb.innerHTML = ic('fa-floppy-disk') + ' บันทึก (' + (Object.keys(catDirty).length + Object.keys(catDel).length) + ')'; }
+  });
+  body.addEventListener('click', async function (e) {
+    if (st.tab !== 'cat' || !CAT) return;
+    var t;
+    if (e.target.closest('[data-cat-save]')) { catSave(); return; }
+    if (e.target.closest('[data-cat-add]')) { var nc = { id: uid(), code: '', name: 'วิชาใหม่', grade: +catF.g || 0, term: catF.t, n: 1, credits: 0, group: '', fx: '', active: true, note: '' }; CAT.unshift(nc); catDirty[nc.id] = 1; catF.q = ''; showCat(); return; }
+    if ((t = e.target.closest('[data-cat-del]'))) { var id = t.getAttribute('data-cat-del'), c = CAT.filter(function (x) { return x.id === id; })[0]; if (!(await askConfirm('ลบวิชา <b>' + esc((c.code ? c.code + ' ' : '') + c.name) + '</b> ออกจากคลัง? (กดบันทึกจึงมีผล)', 'ลบวิชา'))) return; catDel[id] = 1; delete catDirty[id]; showCat(); return; }
+    if (e.target.closest('[data-cat-fromd]') && D) { var n0 = catAddList(catFromSubjects(D.courses.filter(function (c) { return !c.fx || c.fx; }).map(function (c) { var sc = []; c.split.forEach(function (x, i) { for (var k = 0; k < x; k++) sc.push({ day: 1, period: i * 2 + k + 1 }); }); return { code: c.code, name: c.name, roomId: c.room, credits: c.cr, schedules: sc }; }), D.term)); showToast(n0 ? 'เพิ่ม ' + n0 + ' วิชา — กดบันทึก' : 'ไม่มีวิชาใหม่'); showCat(); return; }
+    if (e.target.closest('[data-cat-imp]')) {
+      var src = await askSrcTerm({ term: (B.term || {}).term || '1', year: String((+((B.term || {}).year) || 2569) + 1) }); if (!src) return;
+      var r = await withProgress('กำลังดึงวิชาจากเว็บเช็คชื่อ', function () { return apiCall('ttImport', { term: src.term, year: src.year }); }, { successLabel: 'ดึงข้อมูลแล้ว' });
+      if (!r.ok) return;
+      var n1 = catAddList(catFromSubjects(r.data.subjects, src.term)); showToast(n1 ? 'เพิ่ม ' + n1 + ' วิชาจากภาคเรียนที่ ' + src.term + '/' + src.year + ' — ตรวจแล้วกดบันทึก' : 'ไม่มีวิชาใหม่ (มีในคลังครบแล้ว)'); showCat(); return;
+    }
+  });
+  // เพิ่มจากคลังรายวิชาเข้าห้องที่เลือก (แท็บภาระงานสอน)
+  async function pickFromCat() {
+    if (!CAT) { try { await catLoad(); } catch (e) { showToast(e.message, true); return; } }
+    var room = st.loadRoom, g = +((/^m(\d)_/.exec(room) || [])[1] || 0), have = {};
+    D.courses.filter(function (c) { return c.room === room; }).forEach(function (c) { have[(c.code || '') + '|' + c.name] = 1; });
+    var L = CAT.filter(function (c) { return c.active && (!c.grade || c.grade === g) && (!c.term || c.term === String(D.term)); });
+    var m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box modal-box-wide" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-book') + ' เพิ่มจากคลังรายวิชา — ' + esc(roomName(room)) + '</h3>' +
+      (L.length ? '<p class="cb-mut">วิชาของ ม.' + g + ' ภาคเรียนที่ ' + esc(D.term) + ' · วิชาที่มีในห้องนี้แล้วไม่ต้องเลือก</p><div class="tt-catpick">' + L.map(function (c) { var dup = have[(c.code || '') + '|' + c.name]; return '<label class="tt-catit' + (dup ? ' dup' : '') + '"><input type="checkbox" data-pk="' + esc(c.id) + '"' + (dup ? ' disabled' : ' checked') + ' /><span><b>' + esc((c.code ? c.code + ' ' : '') + c.name) + '</b><small>' + c.n + ' คาบ/สัปดาห์ · ' + c.credits + ' นก.' + (c.fx ? ' · กิจกรรม' : '') + (dup ? ' · มีแล้ว' : '') + '</small></span></label>'; }).join('') + '</div>' +
+        '<label class="tt-ck" style="margin-top:10px"><input type="checkbox" id="pkAll" /> เพิ่มให้ทุกห้องของ ม.' + g + ' ด้วย (ห้องที่มีวิชานั้นแล้วข้าม)</label>' : '<p class="cb-mut">ยังไม่มีวิชาของ ม.' + g + ' ภาคเรียนที่ ' + esc(D.term) + ' ในคลัง — เพิ่มได้ที่แท็บคลังรายวิชา</p>') +
+      '<div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button>' + (L.length ? '<button type="button" class="btn btn-success" data-ok>' + ic('fa-plus') + ' เพิ่มวิชาที่เลือก</button>' : '') + '</div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
+    m.addEventListener('click', function (e) {
+      if (e.target.closest('[data-x]')) { close(); return; }
+      if (!e.target.closest('[data-ok]')) return;
+      var ids = Array.prototype.map.call(m.querySelectorAll('[data-pk]:checked'), function (x) { return x.getAttribute('data-pk'); });
+      var all = m.querySelector('#pkAll') && m.querySelector('#pkAll').checked, targets = all ? rooms().filter(function (r) { return r.indexOf('m' + g + '_') === 0; }) : [room], n = 0;
+      targets.forEach(function (r) {
+        var hv = {}; D.courses.filter(function (c) { return c.room === r; }).forEach(function (c) { hv[(c.code || '') + '|' + c.name] = 1; });
+        ids.forEach(function (id) { var c = CAT.filter(function (x) { return x.id === id; })[0]; if (!c || hv[(c.code || '') + '|' + c.name]) return; D.courses.push({ id: uid(), room: r, code: c.code, name: c.name, n: c.n, split: defSplit(c.n), t: [], comp: /คอมพิวเตอร์|วิทยาการคำนวณ|computer/i.test(c.name) && !c.fx ? 'any' : '', calc: !c.fx && c.group === 'คณิตศาสตร์', group: c.group || '', fx: c.fx || '', cr: c.credits }); n++; });
+      });
+      close(); if (n) { setDirty(true); showLoad(); showToast('เพิ่ม ' + n + ' วิชา — เลือกครูผู้สอนแล้วบันทึก'); } else showToast('ไม่มีวิชาที่เพิ่ม');
+    });
+  }
   // ---------- 2.37.0: แท็บ ภาคเรียน (ตั้งค่าภาคเรียนของเว็บเช็คชื่อ — แก้ที่นี่ที่เดียว) ----------
   var TM = null, tmYear = '';
   var TM_ST = [['open', 'fa-wifi', 'เปิดใช้งาน', 'เช็คชื่อได้ปกติ'], ['maintenance', 'fa-screwdriver-wrench', 'ปิดปรับปรุงชั่วคราว', 'ดูได้ แต่เช็คชื่อไม่ได้'], ['not_opened', 'fa-power-off', 'ยังไม่เปิดใช้งาน', 'ผู้ใช้ทั่วไปเข้าไม่ได้'], ['locked', 'fa-box-archive', 'ล็อคข้อมูล', 'จบภาคแล้ว ดูย้อนหลังได้']];
@@ -631,7 +756,7 @@
     if ((t = e.target.closest('[data-tt-new]'))) { newDraft(t.getAttribute('data-tt-new')); return; }
     if (e.target.closest('[data-tt-newmenu]')) {
       var m = document.createElement('div'); m.className = 'modal-backdrop'; m.hidden = true;
-      m.innerHTML = '<div class="modal-box" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-plus') + ' ฉบับร่างใหม่</h3><div style="display:flex;flex-direction:column;gap:10px"><button type="button" class="btn btn-primary" data-k="import">' + ic('fa-file-import') + ' ตั้งต้นจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-secondary" data-k="blank">' + ic('fa-plus') + ' ฉบับร่างว่าง</button></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-x>ยกเลิก</button></div></div>';
+      m.innerHTML = '<div class="modal-box" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-plus') + ' ฉบับร่างใหม่</h3><div style="display:flex;flex-direction:column;gap:10px"><button type="button" class="btn btn-primary" data-k="import">' + ic('fa-file-import') + ' ตั้งต้นจากตารางปัจจุบัน (เว็บเช็คชื่อ)</button><button type="button" class="btn btn-secondary" data-k="prev">' + ic('fa-clock-rotate-left') + ' ตั้งต้นจากภาคเรียนอื่น (เช่น ภาคเดียวกันปีก่อน)</button><button type="button" class="btn btn-secondary" data-k="blank">' + ic('fa-plus') + ' ฉบับร่างว่าง</button></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-x>ยกเลิก</button></div></div>';
       document.body.appendChild(m); showModalEl(m);
       m.addEventListener('click', function (ev2) { var k = ev2.target.closest('[data-k]'); if (ev2.target.closest('[data-x]') || k) { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); } if (k) newDraft(k.getAttribute('data-k')); });
       return;
@@ -648,6 +773,7 @@
     if ((t = e.target.closest('[data-tt-tab]'))) { st.tab = t.getAttribute('data-tt-tab'); st.sel = null; show(); return; }
     if (!D) return;
     if (st.tab === 'load') {
+      if (e.target.closest('[data-tt-addcat]')) { pickFromCat(); return; }
       if (e.target.closest('[data-tt-addc]')) { D.courses.push({ id: uid(), room: st.loadRoom, code: '', name: 'วิชาใหม่', n: 1, split: [1], t: [], comp: '', calc: false, group: '', fx: '' }); setDirty(true); showLoad(); return; }
       if ((t = e.target.closest('[data-tt-rmc]'))) { var id = t.getAttribute('data-tt-rmc'); D.courses = D.courses.filter(function (c) { return c.id !== id; }); delete D.place[id]; setDirty(true); showLoad(); return; }
       if (e.target.closest('[data-tt-addx]')) { var xn = document.getElementById('ttXn').value.trim(); if (xn && D.extra.indexOf(xn) === -1) { D.extra.push(xn); setDirty(true); showLoad(); } return; }

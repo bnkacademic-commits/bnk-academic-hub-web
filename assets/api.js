@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.37.1';
-var APP_VERSION = '2.37.1.301126';
+var WORKER_MIN_VERSION = '2.38.0';
+var APP_VERSION = '2.38.0.301126';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -304,7 +304,7 @@ function syncSessionFlags(u) {
   if (!u) return;
   var s = getSession(); if (!s || s.id !== u.id) return;
   var before = (s.respCount > 0) + '|' + !!s.isSysAdmin;
-  s.respCount = u.respCount || 0; s.isSysAdmin = !!u.isSysAdmin; s.care = u.care || ''; s.leave = u.leave || ''; s.leaveOn = !!u.leaveOn; s.rt = u.rt || ''; s.sub = u.sub || ''; s.tt = u.tt || ''; // 2.03.0: กิจการนักเรียน · 2.16.0: แจ้งลา / ไปราชการ
+  s.respCount = u.respCount || 0; s.isSysAdmin = !!u.isSysAdmin; s.care = u.care || ''; s.leave = u.leave || ''; s.leaveOn = !!u.leaveOn; s.rt = u.rt || ''; s.sub = u.sub || ''; s.tt = u.tt || ''; s.stu = u.stu || ''; // 2.03.0: กิจการนักเรียน · 2.16.0: แจ้งลา / ไปราชการ
   s.memo = !!u.memo; // 2.33.0: บันทึกข้อความ (เปิดให้เฉพาะผู้ที่เลือก / ครูทุกคน)
   if (u.role === 'intern' || s.role === 'intern') { s.role = u.role; s.intern = u.intern || null; s.mentorId = u.mentorId || ''; } // 2.02.0: สิทธิ์ที่ครูพี่เลี้ยงเปิด-ปิด
   updateCachedSessionUser(s);
@@ -946,7 +946,7 @@ var ICON_FA = {
   edit: 'fa-pen', plus: 'fa-plus', link: 'fa-link', checklist: 'fa-list-check', upload: 'fa-cloud-arrow-up',
   image: 'fa-image', key: 'fa-key', logout: 'fa-right-from-bracket', history: 'fa-clock-rotate-left',
   sun: 'fa-sun', palette: 'fa-palette', layout: 'fa-table-cells-large', pin: 'fa-thumbtack', clock: 'fa-clock',
-  file: 'fa-file-lines', directory: 'fa-address-book', orders: 'fa-file-signature', certs: 'fa-award', gallery: 'fa-images', schoolcal: 'fa-calendar-week', guide: 'fa-graduation-cap', interns: 'fa-user-graduate', supervision: 'fa-chalkboard-user', teach: 'fa-book-open-reader', club: 'fa-people-group', care: 'fa-user-clock', leave: 'fa-plane-departure', reqtime: 'fa-person-running', substitute: 'fa-people-arrows', timetable: 'fa-table-cells-large'
+  students: 'fa-id-card', file: 'fa-file-lines', directory: 'fa-address-book', orders: 'fa-file-signature', certs: 'fa-award', gallery: 'fa-images', schoolcal: 'fa-calendar-week', guide: 'fa-graduation-cap', interns: 'fa-user-graduate', supervision: 'fa-chalkboard-user', teach: 'fa-book-open-reader', club: 'fa-people-group', care: 'fa-user-clock', leave: 'fa-plane-departure', reqtime: 'fa-person-running', substitute: 'fa-people-arrows', timetable: 'fa-table-cells-large'
 };
 function icon(name, size) {
   var s = size || 16;
@@ -1990,6 +1990,7 @@ var NAV_SLOTS = [
   { slot: 'leave', label: 'แจ้งลา / ไปราชการ', icon: 'leave', who: ['teacher', 'staff', 'exec', 'super'] }, // 2.16.0
   { slot: 'substitute', label: 'สอนแทน', icon: 'substitute', who: ['teacher', 'staff', 'super'] }, // 2.19.0 (ปิดอยู่ = เฉพาะแอดมินระบบ)
   { slot: 'timetable', label: 'จัดตารางเรียน', icon: 'timetable', who: ['teacher', 'staff', 'super'] }, // 2.20.0 (ปิดอยู่ = เฉพาะแอดมินระบบ)
+  { slot: 'students', label: 'ข้อมูลนักเรียน', icon: 'students', who: ['teacher', 'staff', 'exec', 'super'] }, // 2.38.0 (ผู้ดูแลข้อมูลนักเรียน)
   { slot: 'club', label: 'ชุมนุม', icon: 'club', who: ['teacher', 'staff', 'exec', 'super'] }, // 1.99 · 2.09.0: ผู้บริหารดูครูที่ยังไม่เปิดชุมนุม
   { slot: 'guide', label: 'แนะแนว', icon: 'guide', who: ['teacher', 'staff', 'exec', 'super'] }, // 2.09.0 (เฉพาะผู้ดูแล/ผู้บริหาร/ครูที่ปรึกษา ม.6 ที่เปิดสิทธิ์)
   { slot: 'interns', label: 'นักศึกษาฝึกสอน', icon: 'interns', who: ['teacher', 'staff', 'exec', 'super'] }, // 2.11.0 (เฉพาะช่วงที่มีนักศึกษาฝึกสอน)
@@ -2067,6 +2068,7 @@ function navLinksFor(session) {
   if (session) links.push({ href: 'club.html', label: 'ชุมนุม', key: 'club', icon: 'club' }); // 1.99 · 2.09.0: ผู้บริหารเห็นด้วย (แท็บครูที่ยังไม่เปิดชุมนุม)
   if (session && session.sub) links.push({ href: 'substitute.html', label: 'สอนแทน', key: 'substitute', icon: 'substitute' }); // 2.19.0
   if (session && session.tt) links.push({ href: 'timetable.html', label: 'จัดตารางเรียน', key: 'timetable', icon: 'timetable' }); // 2.20.0
+  if (session && session.stu) links.push({ href: 'students.html', label: 'ข้อมูลนักเรียน', key: 'students', icon: 'students' }); // 2.38.0: ผู้ดูแลข้อมูลนักเรียน (แยกจากผู้จัดตาราง)
   if (session && session.guide) links.push({ href: 'guidance.html', label: 'แนะแนว', key: 'guide', icon: 'guide' }); // 2.09.0
   if (session && session.interns) links.push({ href: 'interns.html', label: 'นักศึกษาฝึกสอน', key: 'interns', icon: 'interns' }); // 2.11.0
   if (session && (session.care || (isAdmin && !session.hasHub))) links.push({ href: 'care.html', label: 'กิจการนักเรียน', key: 'care', icon: 'care' }); // 2.03.0: ผู้ดูแลกิจการนักเรียน (BNK Care Center)
@@ -3347,7 +3349,7 @@ var SRCH_SYN = { 'ลา': 'แจ้งลา ไปราชการ ลา�
   'เช็คชื่อ': 'วิชาที่สอน เช็คชื่อ', 'ขาด': 'วิชาที่สอน กิจการนักเรียน โดด', 'โดด': 'กิจการนักเรียน โดด', 'มาสาย': 'กิจการนักเรียน', 'สาย': 'กิจการนักเรียน มาสาย', 'พฤติกรรม': 'กิจการนักเรียน', 'ศึกษาต่อ': 'แนะแนว', 'มหาลัย': 'แนะแนว', 'มหาวิทยาลัย': 'แนะแนว',
   'ส่งงาน': 'ส่งผลงาน', 'ผลงาน': 'ส่งผลงาน หน้าผลงานของฉัน', 'อัปโหลด': 'ส่งผลงาน', 'คำสั่ง': 'คลังคำสั่ง', 'เกียรติ': 'คลังเกียรติบัตร', 'ประชุม': 'ปฏิทินโรงเรียน ประกาศ', 'ปฏิทิน': 'ปฏิทินโรงเรียน', 'วันหยุด': 'ปฏิทินโรงเรียน',
   'รหัส': 'รหัสผ่าน', 'password': 'รหัสผ่าน', 'โปรไฟล์': 'รูปโปรไฟล์', 'ครู': 'ทำเนียบบุคลากร', 'บุคลากร': 'ทำเนียบบุคลากร', 'โทร': 'ทำเนียบบุคลากร', 'ฝึกสอน': 'นักศึกษาฝึกสอน', 'นิเทศ': 'นิเทศการสอน', 'บันทึกข้อความ': 'จัดทำบันทึกข้อความ', 'แอป': 'ติดตั้งแอป', 'มือถือ': 'ติดตั้งแอป ใช้งานบนมือถือ' };
-var SRCH_SLOT_KW = { teach: 'เช็คชื่อ ตารางสอน คาบ ปพ ผลการเรียน', club: 'ชุมนุม กิจกรรมพัฒนาผู้เรียน', schoolcal: 'ปฏิทิน วันหยุด กิจกรรมโรงเรียน', guide: 'แนะแนว ศึกษาต่อ ม.6', care: 'มาสาย พฤติกรรม คะแนนพฤติกรรม โดดเรียน', leave: 'ลาป่วย ลากิจ ไปราชการ ใบลา อนุมัติการลา', reqtime: 'ขอเวลาเรียน ร่วมกิจกรรม ซ้อมแข่ง', substitute: 'สอนแทน จัดครูสอนแทน สั่งงานนักเรียน ลา', timetable: 'จัดตาราง ตารางเรียน ตารางสอน คาบ', interns: 'ฝึกสอน ครูพี่เลี้ยง',
+var SRCH_SLOT_KW = { students: 'นักเรียน รายชื่อ เลื่อนชั้น ขึ้นชั้น นำเข้า ครูที่ปรึกษา ห้องเรียน', teach: 'เช็คชื่อ ตารางสอน คาบ ปพ ผลการเรียน', club: 'ชุมนุม กิจกรรมพัฒนาผู้เรียน', schoolcal: 'ปฏิทิน วันหยุด กิจกรรมโรงเรียน', guide: 'แนะแนว ศึกษาต่อ ม.6', care: 'มาสาย พฤติกรรม คะแนนพฤติกรรม โดดเรียน', leave: 'ลาป่วย ลากิจ ไปราชการ ใบลา อนุมัติการลา', reqtime: 'ขอเวลาเรียน ร่วมกิจกรรม ซ้อมแข่ง', substitute: 'สอนแทน จัดครูสอนแทน สั่งงานนักเรียน ลา', timetable: 'จัดตาราง ตารางเรียน ตารางสอน คาบ', interns: 'ฝึกสอน ครูพี่เลี้ยง',
   supervision: 'นิเทศ', summary: 'สรุป ส่งงาน ติดตามงาน', announce: 'ประกาศ แจ้ง ปฏิทินส่งงาน', orders: 'คำสั่ง แต่งตั้ง', certs: 'เกียรติบัตร cert รางวัล', gallery: 'รูป ภาพ อัลบั้ม', directory: 'ครู บุคลากร รายชื่อ เบอร์', memo: 'บันทึกข้อความ หนังสือ', settings: 'ตั้งค่า', home: 'หน้าแรก dashboard' };
 var SRCH_SUGGEST = ['แจ้งลา / ไปราชการ', 'ส่งผลงาน', 'เช็คชื่อย้อนหลัง', 'เกียรติบัตร', 'ลืมรหัสผ่าน', 'ติดตั้งแอปบนมือถือ'];
 var SRCH_G = { menu: 'เมนู', act: 'ทางลัด', man: 'คู่มือ / วิธีใช้', ann: 'ประกาศ', ord: 'คำสั่ง', cert: 'เกียรติบัตร', alb: 'อัลบั้ม', ppl: 'บุคลากร' };
@@ -4372,8 +4374,9 @@ var BackNav = (function () {
 // settings.homeMenu = { on, groups: [{ n: ชื่อกลุ่ม, c: สี, i: ไอคอน, items: ['slot' | { n, u, c } (ลิงก์ภายนอก)] }] } · ว่าง = กลุ่มเริ่มต้น
 // ปุ่มเมนูในเว็บเห็นเฉพาะคนที่มีสิทธิ์ (ตามเมนูข้างของบัญชีนั้น) · กลุ่มที่ไม่เหลือปุ่ม = ซ่อน
 var HOME_MENU_DEFAULT = [
-  { n: 'งานประจำวัน', c: '#2563eb', i: 'sun', items: ['teach', 'leave', 'substitute', 'timetable', 'club', 'memo', 'schoolcal'] },
-  { n: 'งานดูแลนักเรียน', c: '#db2777', i: 'children', items: ['reqtime', 'guide', 'care', 'interns'] },
+  { n: 'งานประจำวัน', c: '#2563eb', i: 'sun', items: ['teach', 'leave', 'substitute', 'club', 'memo', 'schoolcal'] },
+  { n: 'งานดูแลนักเรียน', c: '#db2777', i: 'children', items: ['reqtime', 'guide', 'care'] },
+  { n: 'งานจัดการข้อมูล', c: '#7c3aed', i: 'folder-open', items: ['timetable', 'students', 'interns'] }, // 2.38.0: หน้าที่ใช้เป็นช่วง (ต้นภาค / ต้นปี)
   { n: 'ติดตาม / ประเมิน', c: '#059669', i: 'chart-line', items: ['supervision', 'summary', 'announce'] },
   { n: 'คลังและค้นหา', c: '#d97706', i: 'box-archive', items: ['orders', 'certs', 'gallery', 'directory'] }
 ];

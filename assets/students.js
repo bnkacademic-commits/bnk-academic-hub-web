@@ -1,0 +1,293 @@
+/* ข้อมูลนักเรียน (2.38.0) — หน้า students.html
+ * ข้อมูลอยู่ที่เว็บเช็คชื่อ (Care Center / ชุมนุม / แนะแนว ใช้ชุดเดียวกัน) · แก้จากที่นี่ที่เดียว (เว็บเช็คชื่อดูได้อย่างเดียว)
+ * แท็บ: รายชื่อ (รายห้อง) · นำเข้า (Excel / วางจาก Excel) · เลื่อนชั้น · ห้องและครูที่ปรึกษา
+ * ใช้ได้: ผู้ดูแลระบบสูงสุด + ผู้ดูแลข้อมูลนักเรียน (ตั้งค่าระบบ › จัดการผู้ดูแล) — จัดการ = แก้ได้ · ดูผล = ดูอย่างเดียว (D.role 'v') */
+(function () {
+  var session = requireLogin();
+  if (!session) return;
+  mountChrome('students'); if (typeof mountFooter === 'function') mountFooter();
+  var body = document.getElementById('stBody'), tabsEl = document.getElementById('stTabs'), barEl = document.getElementById('stBar');
+  var D = null, st = { tab: 'list', year: '', term: '', room: '' }, ed = { rows: null, del: {}, dirty: false }, IMP = { rows: [], scope: 'rooms', missing: 'keep', pv: null }, PR = { from: '', to: '', m3: 'grad', pv: null }, RS = null;
+  var STS = [['active', 'ปกติ'], ['hidden', 'ไม่ขึ้นหน้าเช็คชื่อ'], ['resigned', 'ย้ายออก']];
+  function esc(s) { return escapeHtml(s == null ? '' : String(s)); }
+  function ic(n) { return '<i class="fa-solid ' + n + '" aria-hidden="true"></i>'; }
+  function err(m) { return '<div class="error-box">' + esc(m) + '</div>'; }
+  function rn(r) { var m = /m(\d)_(\d+)/.exec(r || ''); return m ? 'ม.' + m[1] + '/' + m[2] : r; }
+  function uid() { return 'n' + Math.random().toString(36).slice(2, 9); }
+  function sel(attr, opts, v) { return '<select class="sb-in" ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+  window.addEventListener('beforeunload', function (e) { if (ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  if (window.BackNav) BackNav.dirty(function () { return ed.dirty; }, 'รายชื่อที่แก้ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?');
+
+  async function load(year, term) {
+    body.innerHTML = '<div class="loading">กำลังโหลดข้อมูลนักเรียน...</div>';
+    try { D = await apiCall('stuGet', { year: year || '', term: term || '' }); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; tabsEl.innerHTML = ''; barEl.innerHTML = ''; return; }
+    st.year = D.year; st.term = D.term; if (D.rooms.indexOf(st.room) === -1) st.room = D.rooms[0] || '';
+    ed = { rows: null, del: {}, dirty: false }; RS = null; IMP.pv = null; PR.pv = null;
+    show();
+  }
+  function paintBar() {
+    var ys = D.years.map(function (y) { return [y.year, 'ปีการศึกษา ' + y.year + (y.status === 'archived' ? ' (จัดเก็บแล้ว)' : '') + (y.year === D.curYear ? ' · ปีปัจจุบัน' : '')]; });
+    barEl.innerHTML = '<div class="card st-bar">' + ic('fa-id-card st-bic') + sel('id="stYear" aria-label="ปีการศึกษา"', ys, st.year) +
+      '<span class="sb-chip gr">' + D.students.filter(function (x) { return x.status !== 'resigned'; }).length + ' คน · ' + D.rooms.length + ' ห้อง</span>' +
+      (D.hubStudents || D.role === 'v' ? '' : '<span class="sb-chip wt">' + ic('fa-circle-info') + ' บันทึกจากที่นี่ครั้งแรกแล้ว เว็บเช็คชื่อจะแก้ส่วนนี้ไม่ได้ (แก้ที่นี่ที่เดียว)</span>') +
+      (D.localEdit ? '<span class="sb-chip wt">' + ic('fa-triangle-exclamation') + ' เว็บเช็คชื่อเปิดแก้ชั่วคราวอยู่</span>' : '') +
+      (D.role === 'v' ? '<span class="sb-chip">' + ic('fa-eye') + ' ดูอย่างเดียว</span>' : '') +
+      '<span class="sb-sp"></span>' + (D.backup && D.isSuper ? '<button type="button" class="btn btn-ghost btn-sm" data-st-restore title="' + esc(D.backup.why) + '">' + ic('fa-rotate-left') + ' ย้อนกลับการแก้ล่าสุด</button>' : '') + '</div>';
+  }
+  function show() {
+    paintBar();
+    var T = [['list', 'fa-users', 'รายชื่อ'], ['import', 'fa-file-import', 'นำเข้า'], ['promote', 'fa-arrow-up-wide-short', 'เลื่อนชั้น'], ['rooms', 'fa-door-open', 'ห้องและครูที่ปรึกษา']];
+    if (D.role === 'v') { T = T.filter(function (x) { return x[0] === 'list' || x[0] === 'rooms'; }); if (st.tab !== 'list' && st.tab !== 'rooms') st.tab = 'list'; } // 2.38.0: ดูอย่างเดียว
+    tabsEl.innerHTML = T.map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-st-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
+    ({ list: showList, import: showImport, promote: showPromote, rooms: showRooms })[st.tab]();
+    roLock();
+  }
+  // ดูอย่างเดียว: ปิดช่องแก้ทั้งหมด (ยกเว้นเลือกห้อง / ภาคเรียน) · ซ่อนปุ่มบันทึก / เพิ่ม / ลบ — เซิร์ฟเวอร์ปฏิเสธการบันทึกอยู่แล้ว
+  function roLock() {
+    if (!D || D.role !== 'v') return;
+    body.querySelectorAll('input, select, textarea').forEach(function (x) { if (!/^(stRoom|rsTerm|stTerm)$/.test(x.id || '')) x.disabled = true; });
+    body.querySelectorAll('[data-st-save], [data-st-add], [data-st-del], [data-st-renum], [data-rs-adv], [data-rs-rc], [data-rs-th]').forEach(function (b) { b.remove(); });
+  }
+
+  // ---------- รายชื่อ (รายห้อง) ----------
+  function roomRows() { if (!ed.rows) ed.rows = D.students.map(function (x) { return Object.assign({}, x); }); return ed.rows; }
+  function showList() {
+    if (!D.rooms.length) { body.innerHTML = '<div class="card">' + err('ยังไม่ได้ตั้งจำนวนห้อง — ไปที่แท็บ "ห้องและครูที่ปรึกษา"') + '</div>'; return; }
+    var all = roomRows(), L = all.filter(function (x) { return x.roomId === st.room && !ed.del[x.id]; }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
+    var nums = {}, dupN = {}; L.forEach(function (x) { if (x.status === 'resigned' || !x.number) return; if (nums[x.number]) dupN[x.number] = 1; nums[x.number] = 1; });
+    var roomOpts = D.rooms.map(function (r) { var n = all.filter(function (x) { return x.roomId === r && !ed.del[x.id] && x.status !== 'resigned'; }).length; return [r, rn(r) + ' (' + n + ')']; });
+    var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-users ui-icon') + ' รายชื่อนักเรียน</h3>' + sel('id="stRoom" aria-label="ห้อง"', roomOpts, st.room) +
+      '<span class="sb-sp"></span><button type="button" class="btn btn-ghost btn-sm" data-st-renum>' + ic('fa-arrow-down-1-9') + ' เรียงเลขที่ใหม่</button><button type="button" class="btn btn-secondary btn-sm" data-st-add>' + ic('fa-user-plus') + ' เพิ่มนักเรียน</button>' +
+      '<button type="button" class="btn btn-success btn-sm" data-st-save' + (ed.dirty ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก</button></div>' +
+      (Object.keys(dupN).length ? '<div class="st-warn">' + ic('fa-triangle-exclamation') + ' เลขที่ซ้ำ: ' + Object.keys(dupN).join(', ') + '</div>' : '') +
+      '<div class="sb-tw"><table class="sb-tb st-tb"><thead><tr><th class="c">เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th>ย้ายห้อง</th><th></th></tr></thead><tbody>' +
+      L.map(function (x) {
+        return '<tr data-sid="' + esc(x.id) + '" class="' + (x.status === 'resigned' ? 'st-off' : x.status === 'hidden' ? 'st-hid' : '') + (x._d ? ' st-dirty' : '') + '"><td class="c"><input class="sb-num st-no' + (dupN[x.number] && x.status !== 'resigned' ? ' bad' : '') + '" data-sf="number" value="' + esc(x.number) + '" inputmode="numeric" maxlength="3" /></td>' +
+          '<td><input class="sb-in st-code" data-sf="code" value="' + esc(x.code) + '" maxlength="20" inputmode="numeric" /></td><td><input class="sb-in st-nm" data-sf="name" value="' + esc(x.name) + '" maxlength="120" /></td>' +
+          '<td>' + sel('data-sf="status"', STS, x.status) + '</td><td>' + sel('data-sf="roomId"', D.rooms.map(function (r) { return [r, rn(r)]; }), x.roomId) + '</td>' +
+          '<td><button type="button" class="btn btn-ghost btn-sm st-del" data-st-del="' + esc(x.id) + '" title="ลบ">' + ic('fa-trash-can') + '</button></td></tr>';
+      }).join('') + (L.length ? '' : '<tr><td colspan="6" class="cb-mut">ยังไม่มีนักเรียนในห้องนี้ — เพิ่มทีละคน หรือนำเข้าจาก Excel</td></tr>') + '</tbody></table></div>' +
+      '<p class="cb-mut sb-leg">สถานะ: ปกติ · ไม่ขึ้นหน้าเช็คชื่อ (ยังอยู่ในรายชื่อ) · ย้ายออก (ไม่นับในห้อง · ประวัติยังอยู่) — นักเรียนที่ออกแล้วแนะนำให้ตั้ง "ย้ายออก" แทนการลบ (ลบ = ชื่อหายจากประวัติการเช็คชื่อ) · ย้ายห้องแล้วกดบันทึก = ไปอยู่ห้องใหม่</p></div>';
+    body.innerHTML = h;
+  }
+  function markDirty() { ed.dirty = true; var b = body.querySelector('[data-st-save]'); if (b) b.disabled = false; }
+  async function saveList() {
+    var all = roomRows(), up = all.filter(function (x) { return x._d && !ed.del[x.id]; }).map(function (x) { return { id: x._new ? '' : x.id, roomId: x.roomId, number: x.number, code: x.code, name: x.name, status: x.status }; });
+    var del = Object.keys(ed.del).filter(function (id) { return !all.some(function (x) { return x.id === id && x._new; }); });
+    if (up.some(function (x) { return !String(x.name).trim(); })) { showToast('มีนักเรียนที่ยังไม่มีชื่อ', true); return; }
+    var r = await withProgress('กำลังบันทึกที่เว็บเช็คชื่อ', function () { return apiCall('stuSave', { year: st.year, upsert: up, del: del }); }, { successLabel: 'บันทึกแล้ว' });
+    if (r.ok) { D.students = r.data.students || []; D.hubStudents = true; ed = { rows: null, del: {}, dirty: false }; show(); }
+  }
+
+  // ---------- นำเข้า (Excel / วาง) ----------
+  // อ่าน .xlsx เอง (zip + XML) — ไม่ต้องโหลดไลบรารีภายนอก (CSP ของเว็บ)
+  async function readXlsx(file) {
+    var buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), td = new TextDecoder();
+    var e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('ไฟล์ไม่ใช่ Excel (.xlsx)');
+    var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), files = {};
+    for (var i = 0; i < n; i++) { var fl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true); files[td.decode(buf.subarray(p + 46, p + 46 + fl))] = { m: dv.getUint16(p + 10, true), cs: dv.getUint32(p + 20, true), lo: dv.getUint32(p + 42, true) }; p += 46 + fl + xl + cl; }
+    async function get(name) {
+      var f = files[name]; if (!f) return null;
+      var s0 = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), data = buf.subarray(s0, s0 + f.cs);
+      if (f.m === 0) return td.decode(data);
+      if (typeof DecompressionStream === 'undefined') throw new Error('เบราว์เซอร์นี้อ่าน Excel ไม่ได้ — ใช้วิธีคัดลอกจาก Excel แล้ววางแทน');
+      return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    }
+    var X = function (t) { return new DOMParser().parseFromString(t, 'application/xml'); };
+    var ss = [], sx = await get('xl/sharedStrings.xml');
+    if (sx) Array.prototype.forEach.call(X(sx).getElementsByTagName('si'), function (si) { ss.push(Array.prototype.map.call(si.getElementsByTagName('t'), function (t) { return t.textContent; }).join('')); });
+    var sheet = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort(function (a, b) { return parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, '')); })[0];
+    if (!sheet) throw new Error('ไม่พบแผ่นงานในไฟล์');
+    var out = [];
+    Array.prototype.forEach.call(X(await get(sheet)).getElementsByTagName('row'), function (row) {
+      var r = [];
+      Array.prototype.forEach.call(row.getElementsByTagName('c'), function (c) {
+        var ref = c.getAttribute('r') || '', col = 0, m = /^([A-Z]+)/.exec(ref); if (m) for (var k = 0; k < m[1].length; k++) col = col * 26 + (m[1].charCodeAt(k) - 64); col = col ? col - 1 : r.length;
+        var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], val = '';
+        if (t === 's') val = ss[+(v && v.textContent)] || ''; else if (t === 'inlineStr') val = Array.prototype.map.call(c.getElementsByTagName('t'), function (x) { return x.textContent; }).join(''); else val = v ? v.textContent : '';
+        r[col] = String(val).trim();
+      });
+      out.push(r.map(function (x) { return x == null ? '' : x; }));
+    });
+    return out;
+  }
+  // หาคอลัมน์จากหัวตาราง: ห้อง (ม.1/2 · 1/2) · เลขที่ · เลขประจำตัว · ชื่อ (หรือ คำนำหน้า + ชื่อ + นามสกุล)
+  function parseRows(grid, defRoom) {
+    grid = grid.filter(function (r) { return r.some(function (x) { return String(x || '').trim(); }); });
+    var hi = grid.findIndex(function (r) { return r.some(function (x) { return /ชื่อ/.test(x || ''); }); }); if (hi === -1) throw new Error('ไม่พบหัวตาราง (ต้องมีคอลัมน์ "ชื่อ")');
+    var H = grid[hi].map(function (x) { return String(x || '').replace(/\s+/g, ''); }), col = function (re) { return H.findIndex(function (x) { return re.test(x); }); };
+    var cR = col(/^(ห้อง|ชั้น|ระดับชั้น|ชั้น\/ห้อง|ห้องเรียน)/), cN = col(/^(เลขที่|ที่)$/), cC = col(/(เลขประจำตัว|รหัสนักเรียน|รหัส)/), cT = col(/^คำนำหน้า/), cF = col(/^(ชื่อ-สกุล|ชื่อ-นามสกุล|ชื่อสกุล|ชื่อ)$/), cL = col(/^(นามสกุล|สกุล)$/);
+    if (cF === -1) cF = col(/ชื่อ/);
+    var rows = [];
+    grid.slice(hi + 1).forEach(function (r) {
+      var name = [cT !== -1 ? r[cT] : '', r[cF] || '', cL !== -1 && cL !== cF ? r[cL] : ''].join(cT !== -1 ? '' : ' ').replace(/\s+/g, ' ').trim();
+      if (cT !== -1) name = (String(r[cT] || '') + String(r[cF] || '') + (cL !== -1 && cL !== cF ? ' ' + (r[cL] || '') : '')).replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      var room = defRoom;
+      if (cR !== -1) { var m = /(\d)\s*\/\s*(\d{1,2})/.exec(String(r[cR] || '')); room = m ? 'm' + m[1] + '_' + (+m[2]) : ''; }
+      rows.push({ roomId: room, number: cN !== -1 ? String(r[cN] || '').replace(/\D/g, '') : '', code: cC !== -1 ? String(r[cC] || '').replace(/\D/g, '') : '', name: name });
+    });
+    return { rows: rows, hasRoom: cR !== -1 };
+  }
+  function showImport() {
+    var h = '<div class="sb-2col"><div class="card"><h3 style="margin-top:0">' + ic('fa-file-import ui-icon') + ' นำเข้ารายชื่อ · ปีการศึกษา ' + esc(st.year) + '</h3>' +
+      '<p class="cb-mut" style="margin-top:-4px">ไฟล์ Excel (.xlsx) หรือคัดลอกจาก Excel มาวาง — ต้องมีหัวตาราง: <b>ห้อง</b> (เช่น ม.1/2) · <b>เลขที่</b> · <b>เลขประจำตัว</b> · <b>ชื่อ-สกุล</b> (หรือ คำนำหน้า / ชื่อ / นามสกุล แยกคอลัมน์) · ไม่มีคอลัมน์ห้อง = ใช้ห้องที่เลือก</p>' +
+      '<div class="tm-row" style="margin-bottom:8px"><label>ห้อง (ถ้าไฟล์ไม่มีคอลัมน์ห้อง) ' + sel('id="impRoom"', D.rooms.map(function (r) { return [r, rn(r)]; }), st.room) + '</label></div>' +
+      '<div class="tm-row" style="margin-bottom:8px"><input type="file" id="impFile" accept=".xlsx" class="sb-in" /><button type="button" class="btn btn-ghost btn-sm" data-imp-tpl>' + ic('fa-download') + ' แบบฟอร์ม Excel</button></div>' +
+      '<textarea id="impPaste" class="sb-in st-paste" rows="6" placeholder="หรือคัดลอกตารางจาก Excel (รวมแถวหัวตาราง) แล้ววางที่นี่"></textarea>' +
+      '<div class="tm-row" style="margin-top:10px"><label>เทียบกับ ' + sel('id="impScope"', [['rooms', 'เฉพาะห้องที่อยู่ในไฟล์'], ['all', 'ทุกห้อง']], IMP.scope) + '</label>' +
+      '<label>นักเรียนเดิมที่ไม่มีในไฟล์ ' + sel('id="impMiss"', [['keep', 'คงไว้เหมือนเดิม'], ['resigned', 'ตั้งเป็น ย้ายออก'], ['hidden', 'ตั้งเป็น ไม่ขึ้นหน้าเช็คชื่อ']], IMP.missing) + '</label></div>' +
+      '<div class="tm-row" style="margin-top:12px"><button type="button" class="btn btn-primary btn-sm" data-imp-check>' + ic('fa-magnifying-glass') + ' ตรวจสอบก่อนนำเข้า</button>' + (IMP.rows.length ? '<span class="cb-mut">อ่านได้ ' + IMP.rows.length + ' คน</span>' : '') + '</div>' +
+      '<p class="cb-mut" style="font-size:.84rem;margin-bottom:0">จับคู่จากเลขประจำตัวก่อน → ไม่มีเลข = เทียบชื่อ (ไม่สนคำนำหน้า / ช่องว่าง) · ไม่พบ = เพิ่มใหม่ · ดูสรุปก่อนบันทึกทุกครั้ง · เว็บเช็คชื่อสำรองรายชื่อก่อนนำเข้าให้</p></div>' +
+      '<div class="card" id="impPv">' + (IMP.pv ? impPvHtml(IMP.pv) : '<h3 style="margin-top:0">' + ic('fa-list-check ui-icon') + ' สรุปก่อนนำเข้า</h3><p class="cb-mut">เลือกไฟล์หรือวางรายชื่อ แล้วกด "ตรวจสอบก่อนนำเข้า"</p>') + '</div></div>';
+    body.innerHTML = h;
+  }
+  function impPvHtml(pv) {
+    var li = function (x, k) { return '<li>' + esc(x.name) + ' <small>' + (k === 'move' ? esc(rn(x.from)) + ' → ' + esc(rn(x.to)) : k === 'missing' ? esc(rn(x.from)) : esc(rn(x.to))) + (x.number ? ' · เลขที่ ' + esc(x.number) : '') + '</small></li>'; };
+    var sec = function (k, cls, t, n) { var a = (pv.lists || {})[k] || []; if (!n) return ''; return '<div class="tt-pv ' + cls + '"><div class="tt-pvh">' + t + ' ' + n + '</div><ul>' + a.slice(0, 15).map(function (x) { return li(x, k); }).join('') + (n > 15 ? '<li class="cb-mut">และอีก ' + (n - 15) + ' คน</li>' : '') + '</ul></div>'; };
+    return '<h3 style="margin-top:0">' + ic('fa-list-check ui-icon') + ' สรุปก่อนนำเข้า</h3><div class="tt-pvn"><span>เพิ่มใหม่ ' + pv.add + '</span><span>ย้ายห้อง ' + pv.move + '</span><span>แก้ข้อมูล ' + pv.update + '</span><span>เหมือนเดิม ' + pv.same + '</span><span>ไม่มีในไฟล์ ' + pv.missing + '</span></div>' +
+      sec('add', 'ad', 'เพิ่มใหม่', pv.add) + sec('move', 'mv', 'ย้ายห้อง', pv.move) + sec('update', 'tc', 'แก้เลขที่ / ชื่อ / เลขประจำตัว', pv.update) + sec('missing', 'en', 'นักเรียนเดิมที่ไม่มีในไฟล์ (' + ({ keep: 'คงไว้', resigned: '→ ย้ายออก', hidden: '→ ไม่ขึ้นหน้าเช็คชื่อ' })[pv.missingAction] + ')', pv.missing) +
+      '<button type="button" class="btn btn-success" data-imp-go' + (pv.add + pv.move + pv.update + (pv.missingAction !== 'keep' ? pv.missing : 0) ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' นำเข้า</button>';
+  }
+  async function impRead() {
+    var f = document.getElementById('impFile').files[0], txt = document.getElementById('impPaste').value, grid;
+    if (f) grid = await readXlsx(f);
+    else if (txt.trim()) grid = txt.split(/\r?\n/).map(function (l) { return l.split('\t'); });
+    else throw new Error('เลือกไฟล์ หรือวางรายชื่อก่อน');
+    var r = parseRows(grid, document.getElementById('impRoom').value);
+    if (!r.rows.length) throw new Error('ไม่พบรายชื่อนักเรียน');
+    var bad = r.rows.filter(function (x) { return !x.roomId; }); if (bad.length) throw new Error('อ่านห้องไม่ได้ ' + bad.length + ' แถว (เช่น ' + bad[0].name + ') — ใส่ห้องแบบ ม.1/2');
+    return r.rows;
+  }
+  function impTemplate() {
+    var rows = []; D.students.filter(function (x) { return x.roomId === st.room && x.status !== 'resigned'; }).sort(function (a, b) { return (+a.number || 0) - (+b.number || 0); }).forEach(function (x) { rows.push([rn(x.roomId), x.number, x.code, x.name]); });
+    if (!rows.length) rows.push([rn(st.room), '1', '12345', 'เด็กชายตัวอย่าง นามสกุล']);
+    downloadBlob(buildXlsx('รายชื่อ', ['ห้อง', 'เลขที่', 'เลขประจำตัว', 'ชื่อ-สกุล'], rows, [10, 8, 14, 34], 'รายชื่อนักเรียน ปีการศึกษา ' + st.year), 'students-' + st.year + '.xlsx');
+  }
+
+  // ---------- เลื่อนชั้น ----------
+  function showPromote() {
+    var ys = D.years.filter(function (y) { return y.status !== 'archived'; }).map(function (y) { return [y.year, y.year]; });
+    if (!PR.from) PR.from = st.year; if (!PR.to) PR.to = String(+PR.from + 1);
+    var h = '<div class="sb-2col"><div class="card"><h3 style="margin-top:0">' + ic('fa-arrow-up-wide-short ui-icon') + ' เลื่อนชั้นเมื่อขึ้นปีการศึกษาใหม่</h3>' +
+      '<p class="cb-mut" style="margin-top:-4px">สร้างรายชื่อของปีใหม่จากปีเดิม (ปีเดิมไม่เปลี่ยน — ประวัติการเช็คชื่อยังอยู่) · ม.1 → ม.2 · ม.2 → ม.3 · ม.4 → ม.5 · ม.5 → ม.6 ห้องเลขเดิม · ม.6 จบ · ไม่รวมนักเรียนที่ย้ายออก</p>' +
+      '<div class="tm-row"><label>จากปี ' + sel('id="prFrom"', ys, PR.from) + '</label><label>ไปปี <input id="prTo" class="sb-num" style="width:90px" maxlength="4" value="' + esc(PR.to) + '" /></label></div>' +
+      '<div class="st-m3"><b>ม.3</b>' + sel('id="prM3"', [['grad', 'จบ ม.3 (ไม่เลื่อน — นำเข้า ม.4 ใหม่ทีหลัง)'], ['m4', 'เรียนต่อ ม.4 ที่นี่ ห้องเลขเดียวกัน (จัดห้องใหม่ภายหลังได้)']], PR.m3) + '</div>' +
+      '<div class="tm-row" style="margin-top:12px"><button type="button" class="btn btn-primary btn-sm" data-pr-check>' + ic('fa-magnifying-glass') + ' ตรวจสอบ</button></div>' +
+      '<p class="cb-mut" style="font-size:.84rem;margin-bottom:0">หลังเลื่อนชั้น: นำเข้า ม.1 (และ ม.4 ใหม่ / ม.4 ที่จัดห้องใหม่) ที่แท็บ "นำเข้า" — ไฟล์ ม.4 ที่มีเลขประจำตัวเดิมของ ม.3 จะจับคู่ให้เอง · ปีปลายทางยังไม่มี = เพิ่มให้เอง (ตั้งเป็นปีที่แสดงได้ที่ จัดตารางเรียน › ภาคเรียน)</p></div>' +
+      '<div class="card">' + (PR.pv ? prPvHtml(PR.pv) : '<h3 style="margin-top:0">' + ic('fa-list-check ui-icon') + ' สรุปก่อนเลื่อนชั้น</h3><p class="cb-mut">เลือกปีแล้วกด "ตรวจสอบ"</p>') + '</div></div>';
+    body.innerHTML = h;
+  }
+  function prPvHtml(pv) {
+    var g = pv.perGrade || {};
+    return '<h3 style="margin-top:0">' + ic('fa-list-check ui-icon') + ' สรุป ' + esc(pv.from) + ' → ' + esc(pv.to) + '</h3><div class="tt-pvn">' + ['m2', 'm3', 'm4', 'm5', 'm6'].map(function (k) { return g[k] ? '<span>ขึ้น ม.' + k[1] + ' · ' + g[k] + ' คน</span>' : ''; }).join('') + '<span>จบ ' + pv.graduating + '</span>' + (pv.dup ? '<span>มีในปีปลายทางแล้ว ' + pv.dup + '</span>' : '') + '</div>' +
+      (pv.skipped ? '<div class="st-warn">' + ic('fa-triangle-exclamation') + ' ข้าม ' + pv.skipped + ' คน — ห้องปลายทางไม่มี (เช่น ' + esc(pv.skippedList[0].name) + ' ' + esc(rn(pv.skippedList[0].from)) + ' → ' + esc(rn(pv.skippedList[0].to)) + ') · เพิ่มจำนวนห้องก่อน หรือนำเข้าเองภายหลัง</div>' : '') +
+      (!pv.toExists ? '<p class="cb-mut">ปีการศึกษา ' + esc(pv.to) + ' ยังไม่มี — จะเพิ่มให้เอง</p>' : '') +
+      '<button type="button" class="btn btn-success" data-pr-go' + (pv.add ? '' : ' disabled') + '>' + ic('fa-arrow-up-wide-short') + ' เลื่อนชั้น ' + pv.add + ' คน</button>' + (pv.add ? '' : '<p class="cb-mut">ไม่มีนักเรียนที่จะเลื่อน (อาจเลื่อนไปแล้ว)</p>');
+  }
+
+  // ---------- ห้องและครูที่ปรึกษา ----------
+  function showRooms() {
+    if (!RS) RS = { rc: Object.assign({}, D.roomCounts), th: Object.assign({}, D.thresholds), adv: JSON.parse(JSON.stringify(D.advisors || {})), staff: Object.assign({}, D.staffs || {}), dirty: {} };
+    var tOpts = [['', '—']].concat(D.teachers.map(function (n) { return [n, n]; }));
+    var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-chalkboard-user ui-icon') + ' ครูที่ปรึกษา / เจ้าหน้าที่ประจำห้อง</h3>' + sel('id="rsTerm" aria-label="ภาคเรียน"', [['1', 'ภาคเรียนที่ 1/' + st.year], ['2', 'ภาคเรียนที่ 2/' + st.year], ['3', 'ภาคฤดูร้อน/' + st.year]], st.term) + '<span class="sb-sp"></span><button type="button" class="btn btn-success btn-sm" data-rs-adv' + (RS.dirty.adv ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึกครูที่ปรึกษา</button></div>' +
+      '<p class="cb-mut" style="margin:6px 0 10px">แยกตามภาคเรียน · ภาคเรียนที่ยังไม่เคยตั้ง = เว็บเช็คชื่อใช้ของภาคก่อนหน้าให้ก่อน · บันทึกแล้วคาบเข้าแถว / เขตพื้นที่ / โฮมรูมของห้องเปลี่ยนเป็นครูที่ปรึกษาใหม่ให้เอง</p>' +
+      '<div class="sb-tw"><table class="sb-tb st-tb"><thead><tr><th>ห้อง</th><th>ครูที่ปรึกษาคนที่ 1</th><th>ครูที่ปรึกษาคนที่ 2</th><th>เจ้าหน้าที่ / นายทะเบียน</th></tr></thead><tbody>' +
+      D.rooms.map(function (r) { var a = RS.adv[r] || ['', '']; return '<tr data-rr="' + r + '"><td><b>' + rn(r) + '</b></td><td>' + sel('data-av="0"', tOpts, a[0] || '') + '</td><td>' + sel('data-av="1"', tOpts, a[1] || '') + '</td><td><input class="sb-in" data-stf value="' + esc(RS.staff[r] || '') + '" maxlength="100" /></td></tr>'; }).join('') + '</tbody></table></div></div>';
+    h += '<div class="sb-2col" style="margin-top:16px"><div class="card"><h3 style="margin-top:0">' + ic('fa-door-open ui-icon') + ' จำนวนห้องต่อระดับชั้น</h3>' + (D.isSuper ? '' : '<p class="cb-mut">เฉพาะผู้ดูแลระบบสูงสุด</p>') + '<div class="st-rc">' +
+      [1, 2, 3, 4, 5, 6].map(function (g) { return '<label><span>ม.' + g + '</span><input type="number" class="sb-num" min="0" max="20" data-rc="m' + g + '" value="' + (+RS.rc['m' + g] || 0) + '"' + (D.isSuper ? '' : ' disabled') + ' /> ห้อง</label>'; }).join('') + '</div>' +
+      (D.isSuper ? '<button type="button" class="btn btn-success btn-sm" data-rs-rc' + (RS.dirty.rc ? '' : ' disabled') + ' style="margin-top:10px">' + ic('fa-floppy-disk') + ' บันทึกจำนวนห้อง</button>' : '') + '<p class="cb-mut" style="font-size:.84rem;margin-bottom:0">มีผลทุกภาคเรียน · ลดจำนวนห้อง = ห้องที่เกินจะไม่แสดง (ข้อมูลยังอยู่)</p></div>' +
+      '<div class="card"><h3 style="margin-top:0">' + ic('fa-bell ui-icon') + ' เกณฑ์ติดตามนักเรียน (เว็บเช็คชื่อ)</h3><div class="st-th">' +
+      [['late', 'มาสาย (วัน / เดือน)'], ['absent', 'ขาดเรียน (วัน / เดือน)'], ['incompletePeriods', 'เข้าเรียนไม่ครบ (คาบ / วัน)'], ['incompleteDays', 'เข้าเรียนไม่ครบ (จำนวนวัน)'], ['leaveOverride', 'ลาป่วย / ลากิจ ชนะสาย (คาบ)']].map(function (x) { return '<label><span>' + x[1] + '</span><input type="number" class="sb-num" min="1" max="60" data-th="' + x[0] + '" value="' + (+RS.th[x[0]] || 0) + '" /></label>'; }).join('') + '</div>' +
+      '<button type="button" class="btn btn-success btn-sm" data-rs-th' + (RS.dirty.th ? '' : ' disabled') + ' style="margin-top:10px">' + ic('fa-floppy-disk') + ' บันทึกเกณฑ์</button></div></div>';
+    body.innerHTML = h;
+  }
+  async function rsSave(kind) {
+    var p = {};
+    if (kind === 'rc') p.roomCounts = RS.rc;
+    if (kind === 'th') p.thresholds = RS.th;
+    if (kind === 'adv') p.adv = { key: st.term + '_' + st.year, map: RS.adv, staff: RS.staff };
+    var r = await withProgress('กำลังบันทึกที่เว็บเช็คชื่อ', function () { return apiCall('stuRoomSave', p); }, { successLabel: 'บันทึกแล้ว' });
+    if (r.ok) { var keep = st.tab; await load(st.year, st.term); st.tab = keep; show(); }
+  }
+
+  // ---------- เหตุการณ์ ----------
+  tabsEl.addEventListener('click', async function (e) { var b = e.target.closest('[data-st-tab]'); if (!b) return; st.tab = b.getAttribute('data-st-tab'); show(); });
+  barEl.addEventListener('change', async function (e) {
+    if (e.target.id !== 'stYear') return;
+    if (ed.dirty && !(await askConfirm('รายชื่อที่แก้ยังไม่ได้บันทึก — เปลี่ยนปีเลยไหม?', 'เปลี่ยนปีการศึกษา'))) { e.target.value = st.year; return; }
+    PR.from = ''; PR.to = ''; load(e.target.value, '');
+  });
+  barEl.addEventListener('click', async function (e) {
+    if (!e.target.closest('[data-st-restore]')) return;
+    if (!(await askConfirm('ย้อนกลับไปก่อน "<b>' + esc(D.backup.why) + '</b>" (' + esc(formatDateTimeThai(D.backup.at)) + ')?<br>รายชื่อนักเรียน · ห้อง · ครูที่ปรึกษา · เกณฑ์ จะกลับเป็นแบบก่อนการแก้ครั้งนั้น', 'ย้อนกลับ'))) return;
+    var r = await withProgress('กำลังย้อนกลับ', function () { return apiCall('stuRestore', {}); }, { successLabel: 'ย้อนกลับแล้ว' });
+    if (r.ok) load(st.year, st.term);
+  });
+  body.addEventListener('change', async function (e) {
+    var t = e.target;
+    if (st.tab === 'list') {
+      if (t.id === 'stRoom') { st.room = t.value; showList(); roLock(); return; }
+      var tr = t.closest('tr[data-sid]'), f = t.getAttribute('data-sf'); if (!tr || !f) return;
+      var x = roomRows().filter(function (y) { return y.id === tr.getAttribute('data-sid'); })[0]; if (!x) return;
+      x[f] = f === 'number' ? String(t.value).replace(/\D/g, '') : f === 'code' ? String(t.value).replace(/\s+/g, '') : t.value; x._d = true; markDirty();
+      if (f === 'roomId' || f === 'status' || f === 'number') showList(); else tr.classList.add('st-dirty');
+      return;
+    }
+    if (st.tab === 'import') { if (t.id === 'impScope') IMP.scope = t.value; if (t.id === 'impMiss') IMP.missing = t.value; if (t.id === 'impRoom') st.room = t.value; IMP.pv = null; var pvb = document.getElementById('impPv'); if (pvb && t.id !== 'impFile') pvb.innerHTML = '<h3 style="margin-top:0">' + ic('fa-list-check ui-icon') + ' สรุปก่อนนำเข้า</h3><p class="cb-mut">กด "ตรวจสอบก่อนนำเข้า" อีกครั้ง</p>'; return; }
+    if (st.tab === 'promote') { if (t.id === 'prFrom') PR.from = t.value; if (t.id === 'prM3') PR.m3 = t.value; PR.pv = null; return; }
+    if (st.tab === 'rooms') {
+      if (t.id === 'rsTerm') { if (RS.dirty.adv && !(await askConfirm('ครูที่ปรึกษาที่แก้ยังไม่ได้บันทึก — เปลี่ยนภาคเรียนเลยไหม?', 'เปลี่ยนภาคเรียน'))) { t.value = st.term; return; } var k = st.tab; await load(st.year, t.value); st.tab = k; show(); return; }
+      var rr = t.closest('tr[data-rr]');
+      if (rr && t.hasAttribute('data-av')) { var r0 = rr.getAttribute('data-rr'), a = RS.adv[r0] = (RS.adv[r0] || ['', '']).slice(); a[+t.getAttribute('data-av')] = t.value; RS.dirty.adv = 1; }
+      else if (rr && t.hasAttribute('data-stf')) { RS.staff[rr.getAttribute('data-rr')] = t.value.trim(); RS.dirty.adv = 1; }
+      else if (t.hasAttribute('data-rc')) { RS.rc[t.getAttribute('data-rc')] = Math.max(0, Math.min(20, +t.value || 0)); RS.dirty.rc = 1; }
+      else if (t.hasAttribute('data-th')) { RS.th[t.getAttribute('data-th')] = Math.max(1, Math.min(60, +t.value || 1)); RS.dirty.th = 1; }
+      ['adv', 'rc', 'th'].forEach(function (k) { var b = body.querySelector('[data-rs-' + k + ']'); if (b && RS.dirty[k]) b.disabled = false; });
+    }
+  });
+  body.addEventListener('input', function (e) { if (st.tab === 'promote' && e.target.id === 'prTo') { PR.to = e.target.value.trim(); PR.pv = null; } });
+  body.addEventListener('click', async function (e) {
+    var t;
+    if (st.tab === 'list') {
+      if (e.target.closest('[data-st-save]')) { saveList(); return; }
+      if (e.target.closest('[data-st-add]')) { var L = roomRows().filter(function (x) { return x.roomId === st.room && x.status !== 'resigned'; }), mx = L.reduce(function (a, x) { return Math.max(a, +x.number || 0); }, 0); roomRows().push({ id: uid(), _new: true, _d: true, roomId: st.room, number: String(mx + 1), code: '', name: '', status: 'active' }); markDirty(); showList(); var ins = body.querySelectorAll('.st-nm'); if (ins.length) ins[ins.length - 1].focus(); return; }
+      if ((t = e.target.closest('[data-st-del]'))) { var id = t.getAttribute('data-st-del'), x = roomRows().filter(function (y) { return y.id === id; })[0]; if (!x._new && !(await askConfirm('ลบ <b>' + esc(x.name) + '</b>?<br>ลบแล้วชื่อหายจากประวัติการเช็คชื่อ — นักเรียนที่ออกแล้วแนะนำให้ตั้งสถานะ "ย้ายออก" แทน', 'ลบนักเรียน'))) return; ed.del[id] = 1; markDirty(); showList(); return; }
+      if (e.target.closest('[data-st-renum]')) { if (!(await askConfirm('เรียงเลขที่ของห้อง ' + rn(st.room) + ' ใหม่เป็น 1, 2, 3, ... ตามลำดับที่เห็นอยู่ (ไม่นับคนที่ย้ายออก)?', 'เรียงเลขที่ใหม่'))) return; var LL = roomRows().filter(function (x) { return x.roomId === st.room && !ed.del[x.id] && x.status !== 'resigned'; }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); }); LL.forEach(function (x, i) { if (x.number !== String(i + 1)) { x.number = String(i + 1); x._d = true; } }); markDirty(); showList(); return; }
+    }
+    if (st.tab === 'import') {
+      if (e.target.closest('[data-imp-tpl]')) { impTemplate(); return; }
+      if (e.target.closest('[data-imp-check]')) {
+        try { IMP.rows = await impRead(); } catch (er) { showToast(er.message, true); return; }
+        try { IMP.pv = await apiCall('stuImport', { year: st.year, rows: IMP.rows, scope: IMP.scope, missing: IMP.missing, dry: true }); } catch (er2) { showToast(er2.message, true); return; }
+        document.getElementById('impPv').innerHTML = impPvHtml(IMP.pv); return;
+      }
+      if (e.target.closest('[data-imp-go]')) {
+        if (!(await askConfirm('นำเข้ารายชื่อปีการศึกษา ' + esc(st.year) + '? (เพิ่ม ' + IMP.pv.add + ' · ย้ายห้อง ' + IMP.pv.move + ' · แก้ ' + IMP.pv.update + ')', 'นำเข้า'))) return;
+        var r = await withProgress('กำลังนำเข้าที่เว็บเช็คชื่อ', function () { return apiCall('stuImport', { year: st.year, rows: IMP.rows, scope: IMP.scope, missing: IMP.missing }); }, { successLabel: 'นำเข้าแล้ว' });
+        if (r.ok) { IMP = { rows: [], scope: IMP.scope, missing: IMP.missing, pv: null }; await load(st.year, st.term); st.tab = 'list'; show(); }
+        return;
+      }
+    }
+    if (st.tab === 'promote') {
+      if (e.target.closest('[data-pr-check]')) {
+        PR.from = document.getElementById('prFrom').value; PR.to = document.getElementById('prTo').value.trim(); PR.m3 = document.getElementById('prM3').value;
+        if (!/^\d{4}$/.test(PR.to) || PR.to === PR.from) { showToast('ปีปลายทางไม่ถูกต้อง', true); return; }
+        try { PR.pv = await apiCall('stuPromote', { from: PR.from, to: PR.to, m3: PR.m3, dry: true }); } catch (er3) { showToast(er3.message, true); return; }
+        showPromote(); return;
+      }
+      if (e.target.closest('[data-pr-go]')) {
+        if (!(await askConfirm('เลื่อนชั้นนักเรียน ' + PR.pv.add + ' คน จากปี ' + esc(PR.from) + ' ไปปี ' + esc(PR.to) + '?', 'เลื่อนชั้น'))) return;
+        var rp = await withProgress('กำลังเลื่อนชั้นที่เว็บเช็คชื่อ', function () { return apiCall('stuPromote', { from: PR.from, to: PR.to, m3: PR.m3 }); }, { successLabel: 'เลื่อนชั้นแล้ว' });
+        if (rp.ok) { var to = PR.to; PR = { from: '', to: '', m3: PR.m3, pv: null }; await load(to, ''); st.tab = 'list'; show(); }
+        return;
+      }
+    }
+    if (st.tab === 'rooms') {
+      if (e.target.closest('[data-rs-adv]')) { rsSave('adv'); return; }
+      if (e.target.closest('[data-rs-rc]')) { if (await askConfirm('บันทึกจำนวนห้อง? (มีผลทุกภาคเรียน)', 'จำนวนห้อง')) rsSave('rc'); return; }
+      if (e.target.closest('[data-rs-th]')) { rsSave('th'); return; }
+    }
+  });
+  load('', '');
+})();

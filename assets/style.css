@@ -5855,3 +5855,40 @@ body.login-page .login-wrap { justify-content: center; }
 .tm-ya { display: flex; gap: 4px; }
 .tm-del { color: #dc2626; }
 @media (max-width: 560px) { .tm-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 2.38.0: คลังรายวิชา */
+.tt-cat td { vertical-align: middle; }
+.tt-cat .tt-nm { min-width: 170px; }
+.tt-cat select.sb-in { max-width: 170px; }
+.tt-cat tr[data-dirty] td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.tt-cat tr.tt-cat-off td { opacity: 0.55; }
+.tt-catpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; }
+.tt-catit { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.tt-catit span { display: flex; flex-direction: column; min-width: 0; }
+.tt-catit small { color: var(--text-muted); font-size: 0.76rem; }
+.tt-catit.dup { opacity: 0.55; cursor: default; }
+/* 2.38.0: ข้อมูลนักเรียน (students.html) */
+.st-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st-bar .st-bic { font-size: 1.2rem; color: var(--primary); }
+.st-bar select { max-width: 280px; }
+.st-tb td { vertical-align: middle; }
+.st-tb .st-no, .st-tb .sb-num.st-no { width: 64px !important; text-align: center; }
+.st-tb th:first-child, .st-tb td:first-child { width: 76px; }
+.st-tb .st-code { width: 120px !important; }
+.st-tb .st-code { width: 120px; }
+.st-tb .st-nm { min-width: 200px; }
+.st-tb .st-no.bad { border-color: #ef4444; }
+.st-tb tr.st-off td { opacity: 0.55; }
+.st-tb tr.st-hid td:nth-child(3) input { font-style: italic; }
+.st-tb tr.st-dirty td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.st-tb .st-del { color: #dc2626; }
+.st-warn { background: rgba(245, 158, 11, 0.14); color: #b45309; border-radius: 10px; padding: 8px 12px; font-size: 0.86rem; margin: 8px 0; }
+[data-theme="dark"] .st-warn { color: #fbbf24; }
+.st-paste { width: 100%; font-family: inherit; font-size: 0.86rem; box-sizing: border-box; }
+.st-m3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.st-m3 select { max-width: 100%; }
+.st-rc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.st-rc label, .st-th label { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.88rem; }
+.st-th { display: flex; flex-direction: column; gap: 8px; }
+.st-th label span { flex: 1; }
+@media (max-width: 560px) { .st-rc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
