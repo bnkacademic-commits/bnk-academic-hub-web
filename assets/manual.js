@@ -374,7 +374,18 @@ MANUAL_TOPICS.push({
     'คลังรายวิชา (หน้าจัดตารางเรียน): เก็บวิชาไว้ใช้ซ้ำทุกปี · ดึงจากเว็บเช็คชื่อ (เลือกภาคเรียน) หรือจากฉบับร่าง · แท็บภาระงานสอน › "เพิ่มจากคลังรายวิชา" (เลือกเพิ่มให้ทุกห้องในระดับเดียวกันได้)',
     'ฉบับร่างใหม่ › "ตั้งต้นจากภาคเรียนอื่น" = ดึงวิชา ครู และคาบของภาคเดียวกันปีก่อนมาแก้เฉพาะที่เปลี่ยน']
 });
-var MANUAL_SLOT = { homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttmid: 'timetable', students: 'students', reports: 'announce',
+MANUAL_TOPICS.push({
+  id: 'signers', group: 'staff', title: 'ผู้ลงนาม (ผอ. · รองฯ · หัวหน้ากลุ่ม)', icon: 'fa-signature', roles: 'sa',
+  lead: '(2.38.2) ตั้งที่บัญชีผู้ใช้ที่เดียว แล้วใช้ทุกที่ — บันทึกข้อความ · ใบลา / ไปราชการ · ขอเวลาเรียน · เล่มชุมนุม · ทำเนียบบุคลากร',
+  figs: [
+    { img: 'sg-exec', cap: 'รองผู้อำนวยการ — ดูแลกลุ่มบริหารงาน', steps: ['ตั้งค่าระบบ › ข้อมูลหลัก › การ์ด "ตำแหน่ง/กลุ่มสาระการเรียนรู้" › แก้ไข (บัญชีผู้บริหาร)', 'ตำแหน่ง "รองผู้อำนวยการ" แล้วติ๊กกลุ่มที่ดูแล (หลายกลุ่มได้)', '1 กลุ่มมีรองฯ ได้คนเดียว — ติ๊กกลุ่มที่มีคนอื่นอยู่ = ถามก่อนย้ายมาเป็นคนนี้'] },
+    { img: 'sg-card', cap: 'ชื่อผู้ลงนามตามกลุ่มบริหารงาน', steps: ['"จากบัญชี" = ชื่อที่ระบบใช้อยู่', 'ช่องชื่อ = ผู้ลงนามแทน (รักษาการ) · ว่าง = ใช้จากบัญชี', 'ตำแหน่งว่าง = หัวหน้า / รองผู้อำนวยการ + ชื่อกลุ่ม'] }
+  ],
+  tips: ['ผู้อำนวยการ = บัญชีผู้บริหารตำแหน่ง "ผู้อำนวยการ" · หัวหน้ากลุ่ม = ติ๊ก "หัวหน้ากลุ่มบริหารงาน" ในบัญชีครูที่สังกัดกลุ่มนั้น',
+    'ใบลา: ผู้บังคับบัญชา 1 = รองฯ กลุ่มบริหารงานบุคคล · ผู้บังคับบัญชา 2 = ผู้อำนวยการ · ผู้ตรวจสอบสถิติพิมพ์ในตั้งค่าหน้าแจ้งลา',
+    'ช่องชื่อที่เคยพิมพ์ไว้ (ข้อมูลหัวกระดาษ ผอ. / ตั้งค่าใบลา) จะถูกใช้เป็นผู้ลงนามแทน — ลบให้ว่างเพื่อใช้ชื่อจากบัญชี']
+});
+var MANUAL_SLOT = { homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttmid: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
   directory: 'directory', orders: 'orders', certs: 'certs', gallery: 'gallery', bell: '_last', report: '_last', tips: '_last' };
 // 2.34.4: คู่มือ 3 เล่ม — เว็บส่งงาน (hub) · เว็บเช็คชื่อ (att) · BNK Care Center (care) · หัวข้อที่ไม่มี book = เว็บส่งงาน
 var MANUAL_BOOKS = [

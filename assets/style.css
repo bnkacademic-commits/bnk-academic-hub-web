@@ -5899,3 +5899,10 @@ body.login-page .login-wrap { justify-content: center; }
 #deptSignersForm .dsg-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: 999px; border: 1px dashed var(--border, #cbd5e1); background: transparent; color: var(--primary, #2563eb); font: inherit; font-size: .84rem; cursor: pointer; text-align: left; white-space: normal; }
 #deptSignersForm .dsg-chip:hover:not(:disabled) { background: color-mix(in srgb, var(--primary, #2563eb) 8%, transparent); border-style: solid; }
 #deptSignersForm .dsg-chip:disabled { opacity: .5; cursor: default; }
+
+/* 2.38.2: รองผู้อำนวยการดูแลกลุ่มบริหารงาน · ชื่อผู้ลงนามจากบัญชี */
+.dep-grp { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.dep-grp .dep-ck { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.dep-grp .dep-ck input { width: auto; }
+.sg-auto { font-size: .86rem; }
+.sg-auto b { color: var(--text, inherit); }

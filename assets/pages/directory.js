@@ -35,7 +35,11 @@
     // คืนค่า [{text, muted}]
     function subTags(p, short) {
       var sub = [];
-      if (p.kind === 'executive') return sub;
+      if (p.kind === 'executive') { // 2.38.2: รองผู้อำนวยการ — กลุ่มบริหารงานที่ดูแล (ตั้งในบัญชีผู้บริหาร)
+        var dg = (typeof _settingsCache !== 'undefined' && _settingsCache && _settingsCache.deputyGroups) || {};
+        Object.keys(dg).forEach(function (d) { if (dg[d] === p.id && /รองผู้อำนวยการ/.test(p.position || '')) sub.push({ text: short ? 'ดูแล' + groupLabel(d).replace(/^กลุ่มบริหารงาน/, 'กลุ่ม') : 'ดูแล' + groupLabel(d), dept: d }); });
+        return sub;
+      }
       if (groupBy === 'dept') {
         if (hasHead(p, 'dept') && p.department) sub.push({ text: short ? 'หัวหน้ากลุ่มบริหารงาน' : 'หัวหน้า' + groupLabel(p.department) });
         if (hasHead(p, 'subject')) sub.push({ text: p.subjectGroup === SG_DEV ? 'หัวหน้า' + sgLabel(p.subjectGroup) : (short ? 'หัวหน้ากลุ่มสาระฯ' : 'หัวหน้ากลุ่มสาระการเรียนรู้') + (p.subjectGroup || '') }); // 1.92.5: บอกชื่อกลุ่มสาระฯ

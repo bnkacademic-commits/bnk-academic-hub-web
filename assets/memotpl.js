@@ -103,11 +103,13 @@
   function signers(ctx, def) {
     var st = ctx.settings || {}, dept = ctx.dept || '', d = (st.departmentSigners && st.departmentSigners[dept]) || {};
     var gl = typeof groupLabel === 'function' ? groupLabel : function (x) { return 'กลุ่มบริหารงาน' + x; };
-    var o = {
+    var R = st.signers || null, g = (R && R.groups && R.groups[dept]) || null; // 2.38.2: จากบัญชีผู้ใช้ (+ ผู้ลงนามแทน) — คำนวณที่ Worker
+    var o = g ? { headName: g.headName || '', headPos: g.headPos, depName: g.depName || '', depPos: g.depPos } : {
       headName: d.headName || '', headPos: d.headPosition || (dept ? 'หัวหน้า' + gl(dept) : 'หัวหน้ากลุ่มบริหารงาน'),
-      depName: d.deputyName || '', depPos: d.deputyPosition || (dept ? 'รองผู้อำนวยการ' + gl(dept) : 'รองผู้อำนวยการ'),
-      dirName: st.memoDirectorName || '', dirPos: st.memoDirectorPosition || ('ผู้อำนวยการ' + (st.schoolName || 'โรงเรียน'))
+      depName: d.deputyName || '', depPos: d.deputyPosition || (dept ? 'รองผู้อำนวยการ' + gl(dept) : 'รองผู้อำนวยการ')
     };
+    o.dirName = (R && R.director && R.director.name) || st.memoDirectorName || '';
+    o.dirPos = (R && R.director && R.director.pos) || st.memoDirectorPosition || ('ผู้อำนวยการ' + (st.schoolName || 'โรงเรียน'));
     o.headTitle = o.headPos; o.depTitle = o.depPos; // หัวข้อ "ความคิดเห็นของ..." ตามตำแหน่งในกลุ่ม (ไม่เปลี่ยนตามคนที่ลงนาม)
     var sg = (def && def.signers) || {}, ov = ctx.signOv || {}, K = [['head', 'headName', 'headPos'], ['deputy', 'depName', 'depPos'], ['director', 'dirName', 'dirPos']];
     K.forEach(function (k) {

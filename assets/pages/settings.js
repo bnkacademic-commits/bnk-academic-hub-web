@@ -978,6 +978,8 @@
       document.getElementById('setSchoolDistrict').value = s.schoolDistrict || '';
       document.getElementById('setSchoolProvince').value = s.schoolProvince || '';
       document.getElementById('setMemoDirectorName').value = s.memoDirectorName || '';
+      var dah = document.getElementById('dirAutoHint'), da = s.signers && s.signers.director && s.signers.director.auto; // 2.38.2
+      if (dah) dah.innerHTML = da ? '<i class="fa-solid fa-user-check" aria-hidden="true"></i> จากบัญชี: <b>' + escapeHtml(da) + '</b>' : '<i class="fa-solid fa-circle-info" aria-hidden="true"></i> ยังไม่มีบัญชีผู้บริหารตำแหน่ง "ผู้อำนวยการ"';
       document.getElementById('setMemoDirectorPosition').value = s.memoDirectorPosition || '';
     }
     if (isSuperAdminSession) {
@@ -1041,6 +1043,11 @@
     });
     function fillDeptSignersFields(dept, s) {
       dsgPaintSug(dept); dsgLoadPeople();
+      // 2.38.2: ชื่อจากบัญชีผู้ใช้ (ช่องชื่อ = ผู้ลงนามแทน)
+      var A = (s.signers && s.signers.groups && s.signers.groups[dept]) || {};
+      var auto = function (k, nm, how) { var el = document.querySelector('#deptSignersForm [data-sg-auto="' + k + '"]'); if (el) el.innerHTML = nm ? '<i class="fa-solid fa-user-check" aria-hidden="true"></i> จากบัญชี: <b>' + escapeHtml(nm) + '</b>' : '<i class="fa-solid fa-circle-info" aria-hidden="true"></i> ยังไม่มีในบัญชี — ' + how; };
+      auto('head', A.headAuto, 'ติ๊ก "หัวหน้ากลุ่มบริหารงาน" ในบัญชีครูที่สังกัดกลุ่มนี้');
+      auto('deputy', A.depAuto, 'เลือก "ดูแลกลุ่มบริหารงาน" ในบัญชีรองผู้อำนวยการ');
       var signer = (s.departmentSigners && s.departmentSigners[dept]) || {};
       document.getElementById('setDeptHeadName').value = signer.headName || '';
       document.getElementById('setDeptHeadPosition').value = signer.headPosition || '';
@@ -1276,9 +1283,26 @@
       var hr = u.headRoles || [], out = [];
       if (hr.indexOf('subject') !== -1) out.push('หัวหน้ากลุ่มสาระฯ');
       if (hr.indexOf('dept') !== -1) out.push('หัวหน้ากลุ่มบริหารงาน');
+      if (u.role === 'executive') depGroupsOf(u.id).forEach(function (d) { out.push('รองฯ ' + groupLabel(d)); }); // 2.38.2
       return out.length ? out.map(function (x) { return '<span class="badge badge-admin">' + x + '</span>'; }).join(' ') : '<span class="hint">—</span>';
     }
     var EXEC_POSITIONS = ['ผู้อำนวยการ', 'รองผู้อำนวยการ'];
+    // 2.38.2: รองผู้อำนวยการดูแลกลุ่มบริหารงาน (settings.deputyGroups = { กลุ่ม: userId })
+    var DEPG = null;
+    function depGroupsOf(id) { var m = DEPG || ((_settingsCache && _settingsCache.deputyGroups) || {}); return Object.keys(m).filter(function (d) { return m[d] === id; }); }
+    async function paintDepGroups(u) {
+      var f = document.getElementById('teacherInfoDepGroupsField'), box = document.getElementById('teacherInfoDepGroups');
+      var on = u.role === 'executive' && document.getElementById('teacherInfoPosition').value === 'รองผู้อำนวยการ';
+      f.hidden = !on; if (!on) return;
+      var stc = _settingsCache || await getSiteSettings().catch(function () { return {}; }) || {};
+      var m = DEPG || stc.deputyGroups || {}, depts = stc.departments || [], nm = {};
+      allUsers.forEach(function (x) { nm[x.id] = x.name; });
+      box.innerHTML = depts.length ? depts.map(function (d) {
+        var cur = m[d], mine = cur === u.id, other = cur && !mine && nm[cur];
+        return '<label class="dep-ck"><input type="checkbox" value="' + escapeHtml(d) + '"' + (mine ? ' checked' : '') + ' data-other="' + escapeHtml(other || '') + '" /> ' + escapeHtml(groupLabel(d)) + (other ? ' <small class="hint">(ตอนนี้: ' + escapeHtml(other) + ')</small>' : '') + '</label>';
+      }).join('') : '<p class="hint">ยังไม่มีกลุ่มบริหารงาน</p>';
+    }
+    document.getElementById('teacherInfoPosition').addEventListener('change', function () { if (teacherInfoEditTarget) paintDepGroups(teacherInfoEditTarget); });
     // ---------- 1.94: การ์ด "ตัวเลือกตำแหน่ง" (Super Admin) ----------
     (function posOptCard() {
       if (!document.getElementById('posOptCard')) return; // ไม่ใช่ Super Admin (การ์ดถูกลบออกจาก DOM)
@@ -1358,6 +1382,7 @@
           document.getElementById('teacherInfoHeadDeptField').hidden = !(u.role !== 'executive' && u.hasHub && u.department);
           document.getElementById('teacherInfoHeadSubject').checked = (u.headRoles || []).indexOf('subject') !== -1;
           document.getElementById('teacherInfoHeadDept').checked = (u.headRoles || []).indexOf('dept') !== -1;
+          paintDepGroups(u);
           document.getElementById('teacherInfoModalError').hidden = true;
           showModalEl(teacherInfoModal);
         });
@@ -1375,16 +1400,29 @@
       if (!teacherInfoEditTarget) return;
       var errBox = document.getElementById('teacherInfoModalError');
       errBox.hidden = true;
+      var dgF = document.getElementById('teacherInfoDepGroupsField'), dgSel = null;
+      if (!dgF.hidden) {
+        dgSel = []; var moves = [];
+        dgF.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.checked) { dgSel.push(c.value); if (c.getAttribute('data-other')) moves.push(groupLabel(c.value) + ' (เดิม: ' + c.getAttribute('data-other') + ')'); } });
+        if (moves.length && !(await askConfirm('ย้ายรองผู้อำนวยการของ ' + moves.join(', ') + ' มาเป็น ' + teacherInfoEditTarget.name + '?', 'ยืนยันย้าย'))) return;
+      }
       var r = await withProgress('กำลังบันทึก', function () {
-        return apiCall('adminSetTeacherAcademicInfo', {
+        var pl = {
           userId: teacherInfoEditTarget.id,
           position: document.getElementById('teacherInfoPosition').value,
           subjectGroup: document.getElementById('teacherInfoSubjectGroup').value,
           headSubject: document.getElementById('teacherInfoHeadSubject').checked,
           headDept: document.getElementById('teacherInfoHeadDept').checked
-        });
+        };
+        if (dgSel) pl.depGroups = dgSel;
+        return apiCall('adminSetTeacherAcademicInfo', pl);
       }, { successLabel: 'บันทึกแล้ว' });
       if (r.ok) {
+        if (teacherInfoEditTarget.role === 'executive') { // 2.38.2: อัปเดตแผนที่รองฯ ในหน้านี้ + โหลดตั้งค่าใหม่ (ผู้ลงนาม)
+          var m = Object.assign({}, DEPG || ((_settingsCache && _settingsCache.deputyGroups) || {})), uid = teacherInfoEditTarget.id;
+          Object.keys(m).forEach(function (d) { if (m[d] === uid) delete m[d]; }); (r.data.depGroups || []).forEach(function (d) { m[d] = uid; }); DEPG = m;
+        }
+        resetSettingsCache();
         for (var i = 0; i < allUsers.length; i++) { if (allUsers[i].id === r.data.id) { allUsers[i] = r.data; break; } }
         renderTeacherInfoTable();
         hideModalEl(teacherInfoModal);
