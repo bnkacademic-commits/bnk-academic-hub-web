@@ -94,7 +94,7 @@
     h += '<div class="memo-line"><b>ส่วนราชการ</b>&nbsp;&nbsp;' + esc(schoolLine || DOT) + '</div>';
     h += '<div class="memo-row"><div><b>ที่</b>&nbsp;&nbsp;' + (number ? esc(number) : '<span class="memo-dotted" style="min-width:150px">&nbsp;</span>') + '</div><div><b>วันที่</b>&nbsp;&nbsp;' + esc(dateThai) + '</div></div>';
     h += '<div class="memo-line memo-subj"><b>เรื่อง</b>&nbsp;&nbsp;' + esc(subject) + '</div><div class="memo-line"><b>เรียน</b>&nbsp;&nbsp;' + esc(toWhom) + '</div>';
-    h += '<div class="memo-line memo-indent">ด้วยข้าพเจ้า ' + esc(ME.name) + ' ตำแหน่ง ' + (ME.position ? esc(ME.position) : '<span class="memo-dotted">&nbsp;</span>') + ' กลุ่มสาระการเรียนรู้' + (ME.subjectGroup ? esc(ME.subjectGroup) : '<span class="memo-dotted">&nbsp;</span>') + '</div>';
+    h += '<div class="memo-line memo-indent">ด้วยข้าพเจ้า ' + esc(ME.name) + ' ตำแหน่ง ' + (ME.position ? esc(ME.position) : '<span class="memo-dotted">&nbsp;</span>') + (ME.subjectGroup === 'กิจกรรมพัฒนาผู้เรียน' ? ' กลุ่ม' : ' กลุ่มสาระการเรียนรู้') + (ME.subjectGroup ? esc(ME.subjectGroup) : '<span class="memo-dotted">&nbsp;</span>') + '</div>';
     h += '<div class="memo-line memo-indent">' + esc(body) + '</div>';
     h += items.length ? '<table class="memo-table"><thead><tr><th>ที่</th><th>ชื่อผลงาน/เอกสาร</th><th>ประเภทงาน</th><th>วันที่ส่ง</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p style="margin:10px 0;">(ยังไม่ได้เลือกรายการที่จะแนบ)</p>';
     if (items.length) h += '<div class="memo-qr-box"><div id="memoQrBox"></div><div class="memo-qr-caption">สแกนเพื่อดูผลงานทั้งหมดของ ' + esc(ME.name) + ' ทางออนไลน์</div></div>';

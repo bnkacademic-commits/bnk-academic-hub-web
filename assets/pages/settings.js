@@ -1228,7 +1228,7 @@
     // 1.94: ตัวเลือกตำแหน่งมาจากตั้งค่า (settings.teacherPositions — Super Admin เพิ่ม/ลบ/เรียงได้ในการ์ด "ตัวเลือกตำแหน่ง")
     var TEACHER_POSITIONS = ['ครูผู้ช่วย', 'ครู', 'ครูชำนาญการ', 'ครูชำนาญการพิเศษ', 'ครูเชี่ยวชาญ', 'ครูเชี่ยวชาญพิเศษ'];
     getSiteSettings().then(function (st) { if (st && Array.isArray(st.teacherPositions) && st.teacherPositions.length) TEACHER_POSITIONS = st.teacherPositions.slice(); }).catch(function () {});
-    var SUBJECT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ'];
+    var SUBJECT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
     function fillSelectOptions(selectEl, options, current) {
       var html = '<option value="">— ยังไม่ระบุ —</option>' + options.map(function (o) { return '<option value="' + escapeHtml(o) + '">' + escapeHtml(o) + '</option>'; }).join('');
       if (current && options.indexOf(current) === -1) html += '<option value="' + escapeHtml(current) + '">(ค่าเดิม) ' + escapeHtml(current) + '</option>';

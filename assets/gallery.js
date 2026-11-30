@@ -65,7 +65,7 @@ function albumCardHtml(a, opts) {
     '<div class="alb-body"><div class="alb-title">' + escapeHtml(a.title) + '</div>' +
       '<div class="alb-meta">' + escapeHtml(albumSemLabel(a)) + ' ปีการศึกษา ' + escapeHtml(a.academicYear) +
         (a.department ? ' · <span class="alb-dept">' + escapeHtml(groupLabel(a.department)) + '</span>' : '') + '</div>' +
-      (a.subjectGroup ? '<div class="alb-subj"><i class="fa-solid fa-book" aria-hidden="true"></i> กลุ่มสาระการเรียนรู้' + escapeHtml(a.subjectGroup) + '</div>' : '') +
+      (a.subjectGroup ? '<div class="alb-subj"><i class="fa-solid fa-book" aria-hidden="true"></i> ' + escapeHtml(typeof sgLabel === 'function' ? sgLabel(a.subjectGroup) : 'กลุ่มสาระการเรียนรู้' + a.subjectGroup) + '</div>' : '') +
       (opts.showOwner && a.createdByName ? '<div class="alb-owner"><i class="fa-solid fa-user" aria-hidden="true"></i> ' + escapeHtml(a.createdByName) + '</div>' : '') +
       '<div class="alb-foot">' +
         (opts.inSystem ? (a.canEdit

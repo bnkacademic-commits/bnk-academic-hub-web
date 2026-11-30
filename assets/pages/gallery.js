@@ -248,7 +248,7 @@
       $('albBody').innerHTML = '<div class="alb-pg2">' +
         '<h3>' + escapeHtml(a.title) + '</h3>' +
         '<div class="alb-pg-meta"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ' + escapeHtml(albumDateLabel(a)) + ' · ' + escapeHtml(albumSemLabel(a)) + ' ปีการศึกษา ' + escapeHtml(a.academicYear) + '</div>' +
-        '<div class="alb-pg-meta">' + (a.department ? '<span class="tr-tag in">' + escapeHtml(groupLabel(a.department)) + '</span>' : '') + (a.subjectGroup ? '<span class="tr-tag sub">กลุ่มสาระฯ ' + escapeHtml(a.subjectGroup) + '</span>' : '') +
+        '<div class="alb-pg-meta">' + (a.department ? '<span class="tr-tag in">' + escapeHtml(groupLabel(a.department)) + '</span>' : '') + (a.subjectGroup ? '<span class="tr-tag sub">' + escapeHtml(sgShort(a.subjectGroup)) + '</span>' : '') +
           '<span class="tr-tag ' + (a.isPublic ? 'pub' : 'link') + '"><i class="fa-solid ' + albumPubIcon(a) + '" aria-hidden="true"></i> ' + (a.isPublic ? 'แสดงในหน้าสาธารณะ' : 'เฉพาะในระบบ') + '</span>' +
           (managed ? '' : '<span class="tr-tag link"><i class="fa-solid fa-link" aria-hidden="true"></i> ลิงก์โฟลเดอร์ของครู</span>') + '</div>' +
         '<div class="alb-pg-meta"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> สร้างโดย ' + escapeHtml(a.createdByName || '-') + (managed ? ' · อัปโดย ' + (a.uploaderCount || 0) + ' คน · ' + escapeHtml(formatBytes(a.totalBytes || 0)) : '') + '</div>' +

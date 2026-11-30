@@ -1,5 +1,5 @@
 /* ย้ายมาจากสคริปต์ในหน้า directory.html — 2.34.3 (ให้เบราว์เซอร์แคชได้ · รองรับ CSP) */
-    var SUBJECT_GROUP_ORDER = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ'];
+    var SUBJECT_GROUP_ORDER = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
     var POSITION_RANK = ['ครูเชี่ยวชาญพิเศษ', 'ครูเชี่ยวชาญ', 'ครูชำนาญการพิเศษ', 'ครูชำนาญการ', 'ครู', 'ครูผู้ช่วย'];
     var EXEC_RANK = ['ผู้อำนวยการ', 'รองผู้อำนวยการ'];
 
@@ -38,12 +38,12 @@
       if (p.kind === 'executive') return sub;
       if (groupBy === 'dept') {
         if (hasHead(p, 'dept') && p.department) sub.push({ text: short ? 'หัวหน้ากลุ่มบริหารงาน' : 'หัวหน้า' + groupLabel(p.department) });
-        if (hasHead(p, 'subject')) sub.push({ text: (short ? 'หัวหน้ากลุ่มสาระฯ' : 'หัวหน้ากลุ่มสาระการเรียนรู้') + (p.subjectGroup || '') }); // 1.92.5: บอกชื่อกลุ่มสาระฯ
-        else if (p.subjectGroup) sub.push({ text: (short ? 'สาระฯ' : 'กลุ่มสาระการเรียนรู้') + p.subjectGroup });
+        if (hasHead(p, 'subject')) sub.push({ text: p.subjectGroup === SG_DEV ? 'หัวหน้า' + sgLabel(p.subjectGroup) : (short ? 'หัวหน้ากลุ่มสาระฯ' : 'หัวหน้ากลุ่มสาระการเรียนรู้') + (p.subjectGroup || '') }); // 1.92.5: บอกชื่อกลุ่มสาระฯ
+        else if (p.subjectGroup) sub.push({ text: p.subjectGroup === SG_DEV ? p.subjectGroup : (short ? 'สาระฯ' : 'กลุ่มสาระการเรียนรู้') + p.subjectGroup });
       } else {
         if (p.department) sub.push({ text: (hasHead(p, 'dept') ? 'หัวหน้า' : '') + groupLabel(p.department), dept: p.department }); // 1.56: dept = ใช้สีของกลุ่ม
         else sub.push({ text: 'ไม่ระบุกลุ่มบริหารงาน', muted: true });
-        if (hasHead(p, 'subject')) sub.push({ text: short ? 'หัวหน้ากลุ่มสาระฯ' : 'หัวหน้ากลุ่มสาระการเรียนรู้' + (p.subjectGroup || '') });
+        if (hasHead(p, 'subject')) sub.push({ text: p.subjectGroup === SG_DEV ? 'หัวหน้า' + sgLabel(p.subjectGroup) : short ? 'หัวหน้ากลุ่มสาระฯ' : 'หัวหน้ากลุ่มสาระการเรียนรู้' + (p.subjectGroup || '') });
       }
       return sub;
     }
@@ -105,7 +105,7 @@
         groups.push({ key: 'other', title: 'ไม่ระบุกลุ่มบริหารงาน', list: rest.filter(function (p) { return !p.department || !inDeptList(p.department); }).sort(cmpPerson) });
       } else {
         SUBJECT_GROUP_ORDER.forEach(function (g) {
-          groups.push({ key: g, title: 'กลุ่มสาระการเรียนรู้' + g, list: rest.filter(function (p) { return p.subjectGroup === g; }).sort(cmpPerson) });
+          groups.push({ key: g, title: sgLabel(g), list: rest.filter(function (p) { return p.subjectGroup === g; }).sort(cmpPerson) });
         });
         groups.push({ key: 'other', title: 'ครูและบุคลากรอื่นๆ', list: rest.filter(function (p) { return SUBJECT_GROUP_ORDER.indexOf(p.subjectGroup) < 0; }).sort(cmpPerson) });
       }

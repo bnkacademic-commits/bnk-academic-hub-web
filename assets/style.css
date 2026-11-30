@@ -2608,6 +2608,50 @@ table.cert-items tr.off .cert-no, table.cert-items tr.off .cert-it-name { text-d
 .rep-ig .ig-kpi.big { background: linear-gradient(135deg, var(--grad-1), var(--grad-3)); color: #fff; display: flex; align-items: center; gap: 12px; }
 .rep-ig .ig-kpi.big span { color: rgba(255, 255, 255, 0.85); }
 .rep-ig .ig-row { margin: 0 0 16px; }
+/* 2.36.0: ปรับรายชื่อคนที่ต้องส่ง รายรอบงาน (หน้าสรุปการส่งงาน) */
+.aj-btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.aj-cnt { font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: rgba(234, 88, 12, 0.14); color: #ea580c; margin-left: 2px; }
+.aj-note { font-size: 0.82rem; color: var(--text-muted); background: var(--bg-soft, rgba(100, 116, 139, 0.08)); border-radius: 10px; padding: 8px 10px; margin: 8px 0 10px; text-align: left; line-height: 1.6; }
+.aj-note i { color: var(--primary); margin-right: 4px; }
+.aj-rd { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-weight: 700; font-size: 0.9rem; }
+.aj-rd select { flex: 1; min-width: 0; }
+#ajList { text-align: left; }
+.aj-it { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.aj-it:last-child { border-bottom: 0; }
+.aj-it .switch { flex-shrink: 0; }
+.aj-nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aj-nm b { font-weight: 700; overflow-wrap: anywhere; }
+.aj-nm small { font-size: 0.75rem; color: var(--text-muted); }
+.aj-it.off .aj-nm b { color: var(--text-muted); font-weight: 600; }
+.aj-tag { flex-shrink: 0; font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.aj-tag.add { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+.aj-tag.skip { background: rgba(234, 88, 12, 0.14); color: #ea580c; }
+.aj-tag.why { background: rgba(100, 116, 139, 0.14); color: var(--text-muted); font-weight: 600; }
+[data-theme="dark"] .aj-tag.add { color: #60a5fa; }
+[data-theme="dark"] .aj-tag.skip, [data-theme="dark"] .aj-cnt { color: #fb923c; }
+@media (max-width: 560px) { .aj-it { flex-wrap: wrap; gap: 6px 12px; } .aj-nm { flex: 1 1 calc(100% - 70px); } .aj-tag { margin-left: 58px; } }
+/* 2.35.5: รูปภาพหลายงาน — การ์ดแยกงาน / ตาราง */
+.rep-ig .ig-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0 22px; }
+.rep-ig .ig-cards.c2 { grid-template-columns: repeat(2, 1fr); }
+.rep-ig .ig-card { border-radius: 16px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rep-ig .ig-ct { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; min-width: 0; }
+.rep-ig .ig-ct > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.rep-ig .ig-cm { display: flex; align-items: center; gap: 12px; }
+.rep-ig .ig-cm b { display: block; font-size: 28px; line-height: 1; }
+.rep-ig .ig-cm small { display: block; font-size: 12px; color: #64748b; margin-top: 2px; }
+.rep-ig .ig-n3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; margin-top: auto; }
+.rep-ig .ig-n3 div { border-radius: 10px; padding: 5px 2px; background: #fff; border: 1px solid #e2e8f0; }
+.rep-ig .ig-n3 b { display: block; font-size: 18px; line-height: 1.1; }
+.rep-ig .ig-n3 span { font-size: 11px; color: #64748b; }
+.rep-ig .ig-tb { width: 100%; border-collapse: separate; border-spacing: 0 8px; margin: 14px 0 18px; }
+.rep-ig .ig-tb th { font-size: 12px; color: #64748b; text-align: center; font-weight: 700; padding: 0 6px; width: 15%; }
+.rep-ig .ig-tb th:first-child { text-align: left; width: auto; }
+.rep-ig .ig-tb td { background: #f8fafc; padding: 10px 8px; text-align: center; font-size: 20px; font-weight: 800; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+.rep-ig .ig-tb td:first-child { text-align: left; border-left: 1px solid #e2e8f0; border-radius: 12px 0 0 12px; font-size: 15px; }
+.rep-ig .ig-tb td:last-child { border-right: 1px solid #e2e8f0; border-radius: 0 12px 12px 0; }
+.rep-ig .ig-tp { display: inline-flex; align-items: center; gap: 8px; }
+.rep-ig .ig-tb .ig-all td { background: linear-gradient(135deg, var(--grad-1), var(--grad-3)); color: #fff; border-color: transparent; }
+.rep-ig .ig-tb .ig-all small { font-size: 11px; font-weight: 600; opacity: 0.85; }
 .rep-ig .ig-rt { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
 .rep-ig .ig-name { min-width: 0; overflow-wrap: anywhere; }
 .rep-ig .ig-gb { font-size: 11px; font-weight: 800; color: #fff; border-radius: 999px; padding: 2px 9px; flex-shrink: 0; }

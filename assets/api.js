@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.35.3';
-var APP_VERSION = '2.35.4.291126';
+var WORKER_MIN_VERSION = '2.36.0';
+var APP_VERSION = '2.36.0.301126';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -1045,7 +1045,7 @@ function initFilterBar(el, opts) {
 function groupFilterOptions(departments, subjects, withNone) {
   return '<option value="">ทุกกลุ่ม</option>' +
     ((departments || []).length ? '<optgroup label="กลุ่มบริหารงาน">' + departments.map(function (d) { return '<option value="d:' + escapeHtml(d) + '">' + escapeHtml(groupLabel(d)) + '</option>'; }).join('') + '</optgroup>' : '') +
-    ((subjects || []).length || withNone ? '<optgroup label="กลุ่มสาระการเรียนรู้">' + (subjects || []).map(function (g) { return '<option value="' + escapeHtml(g) + '">กลุ่มสาระฯ ' + escapeHtml(g) + '</option>'; }).join('') + (withNone ? '<option value="__none">ไม่มีกลุ่มสาระฯ</option>' : '') + '</optgroup>' : '');
+    ((subjects || []).length || withNone ? '<optgroup label="กลุ่มสาระการเรียนรู้">' + (subjects || []).map(function (g) { return '<option value="' + escapeHtml(g) + '">' + escapeHtml(sgShort(g)) + '</option>'; }).join('') + (withNone ? '<option value="__none">ไม่มีกลุ่มสาระฯ</option>' : '') + '</optgroup>' : '');
 }
 function groupFilterMatch(v, department, subject) {
   if (!v) return true;
@@ -1093,16 +1093,20 @@ function formatCertNo(format, digits, year, num, semester, beYear) {
 // 1.57: จำนวนวันที่เหลือถึงวันสุดท้ายของกำหนดส่ง (นับตามวันที่ ไม่สนเวลา) — คืน { days, text, cls } หรือ null
 // ---------- 1.81: กิจกรรมในปฏิทิน (หน้าแรกครู/เจ้าหน้าที่ + หน้าผู้บริหาร) ----------
 // กิจกรรม = แถบชื่อในช่องวัน (สีตามกลุ่มเจ้าของ) · กำหนดส่งงาน = จุดสีเหมือนเดิม · "ทำซ้ำทุกปี" ฉายซ้ำวัน-เดือนเดิมในปีถัดๆ ไป
-var SUBJECT_GROUP_COLORS = { 'ภาษาไทย': '#dc2626', 'คณิตศาสตร์': '#2563eb', 'วิทยาศาสตร์และเทคโนโลยี': '#0891b2', 'สังคมศึกษา ศาสนา และวัฒนธรรม': '#ca8a04', 'สุขศึกษาและพลศึกษา': '#ea580c', 'ศิลปะ': '#db2777', 'การงานอาชีพ': '#65a30d', 'ภาษาต่างประเทศ': '#c026d3' };
+var SUBJECT_GROUP_COLORS = { 'ภาษาไทย': '#dc2626', 'คณิตศาสตร์': '#2563eb', 'วิทยาศาสตร์และเทคโนโลยี': '#0891b2', 'สังคมศึกษา ศาสนา และวัฒนธรรม': '#ca8a04', 'สุขศึกษาและพลศึกษา': '#ea580c', 'ศิลปะ': '#db2777', 'การงานอาชีพ': '#65a30d', 'ภาษาต่างประเทศ': '#c026d3', 'กิจกรรมพัฒนาผู้เรียน': '#4f46e5' };
+// 2.36.0: กลุ่มที่ 9 "กิจกรรมพัฒนาผู้เรียน" (แนะแนว ฯลฯ) — ไม่ใช่กลุ่มสาระการเรียนรู้ จึงไม่ขึ้นต้นด้วย "กลุ่มสาระ"
+var SG_DEV = 'กิจกรรมพัฒนาผู้เรียน';
+function sgLabel(g) { return g === SG_DEV ? 'กลุ่ม' + g : 'กลุ่มสาระการเรียนรู้' + (g || ''); }
+function sgShort(g) { return g === SG_DEV ? g : 'กลุ่มสาระฯ ' + (g || ''); }
 function isActivityEv(e) { return !!e && e.kind === 'activity'; }
 function activityColor(e) {
   if (e.color && /^#[0-9a-fA-F]{6}$/.test(e.color)) return isReddish(e.color) ? '#b45309' : e.color; // 1.96.3: สีแดงสงวนไว้ให้วันหยุด
   return autoActColor(e); // 1.96.4: ไม่เลือกสี = จัดสีอัตโนมัติ ไม่ผูกกลุ่มงาน ไม่ซ้ำกับกิจกรรมใกล้กัน
 }
-function activityOwnerLabel(e) { return e.ownerType === 'subject' ? 'กลุ่มสาระการเรียนรู้' + e.ownerGroup : groupLabel(e.ownerGroup); }
+function activityOwnerLabel(e) { return e.ownerType === 'subject' ? sgLabel(e.ownerGroup) : groupLabel(e.ownerGroup); }
 function activityOwnerBadgeHtml(e) {
   if (!e.ownerGroup) return '';
-  return e.ownerType === 'subject' ? '<span class="evl-gb sub">กลุ่มสาระฯ ' + escapeHtml(e.ownerGroup) + '</span>' : '<span class="evl-gb">' + escapeHtml(groupLabel(e.ownerGroup)) + '</span>';
+  return e.ownerType === 'subject' ? '<span class="evl-gb sub">' + escapeHtml(sgShort(e.ownerGroup)) + '</span>' : '<span class="evl-gb">' + escapeHtml(groupLabel(e.ownerGroup)) + '</span>';
 }
 // 2.33.3: ไม่ได้ใส่เวลา แต่เลือกคาบไว้ (จัดกิจกรรม / หยุดเรียนบางคาบ ของเว็บเช็คชื่อ) = ใช้เวลาของคาบ เช่น "คาบ 6–8 · 13:50–16:20 น."
 //         กิจกรรมหลายวัน = คาบของวันที่ส่งมา (ymd) → วันนี้ถ้าอยู่ในช่วง → วันแรกที่เลือกคาบไว้ · เวลาคาบชุดเดียวกับเว็บเช็คชื่อ
@@ -4059,7 +4063,7 @@ function responsibleText(e, catDept) {
   var r = e.responsible || null;
   if (r && r.text) return r.text;
   if (e.kind === 'activity' && e.attMode === 'holiday' && !e.ownerGroup) return 'วันหยุด'; // 1.96.4
-  if (e.kind === 'activity') return e.ownerGroup ? (e.ownerType === 'subject' ? 'กลุ่มสาระการเรียนรู้' + e.ownerGroup : groupLabel(e.ownerGroup)) : '';
+  if (e.kind === 'activity') return e.ownerGroup ? (e.ownerType === 'subject' ? sgLabel(e.ownerGroup) : groupLabel(e.ownerGroup)) : '';
   return catDept ? groupLabel(catDept) : '';
 }
 // วันที่แสดงในปฏิทินโรงเรียนตาม calShow ('' = กำหนดส่งงาน → วันสุดท้าย · กิจกรรม → ช่วง)

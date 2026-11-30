@@ -329,7 +329,7 @@
           '<div class="sub-item-meta" style="margin-bottom:12px;">ประเภทงาน: <b>' + categoryDotHtml(categoryColorMap[a.categoryId]) + escapeHtml(a.categoryName) + '</b>' + categoryDeptBadgeHtml(a.categoryId) + ' · ปีการศึกษา ' + escapeHtml(a.academicYear) + ' · ' + semLabel +
             ' · <span class="badge badge-ontime">ตามกำหนด ' + onTimeCount + '</span> <span class="badge badge-late">หลังกำหนด ' + lateCount + '</span> <span class="badge badge-missing">ยังไม่ส่ง ' + missingCount + '</span>' +
             (noRv ? ' <span class="badge asg-rvsum">ดูแค่ว่าส่งแล้ว</span>' : reviewSummaryChip(a)) +
-          '</div>' + eventLinksHtml(a.links, true) +
+          '</div>' + eventLinksHtml(a.links, true) + ajBtnHtml(a) +
           ((canReview || a.respMine) && !noRv ? reviewAllBtnHtml(a) : '') + // 1.94: ผู้รับผิดชอบตรวจได้
           '<div class="table-wrap asg-wrap"><table class="asg-table"><thead><tr><th>' + (a.roomBased ? 'ห้อง' : 'ชื่อ-สกุล') + '</th><th>สถานะ</th><th>วันเวลาที่ส่ง (ครั้งแรก)</th>' + (noRv ? '' : '<th class="asg-rvh">การตรวจ</th>') + '</tr></thead><tbody>';
         a.rows.forEach(function (r) {
@@ -367,7 +367,7 @@
         '</div>' +
         '<div class="sub-item-meta" style="margin-bottom:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;">ประเภทงาน: <b>' + categoryDotHtml(categoryColorMap[a.categoryId]) + escapeHtml(a.categoryName) + '</b>' + categoryDeptBadgeHtml(a.categoryId) + ' · ปีการศึกษา ' + escapeHtml(a.academicYear) + ' · ' + semLabel +
           ' · <span class="badge badge-ontime">ตรวจแล้ว ' + (got - lateN) + '</span>' + (lateN ? ' <span class="badge badge-late">ส่งหลังกำหนด ' + lateN + '</span>' : '') + (rep ? ' <span class="badge mc-st rep">ครูแจ้งแล้ว ' + rep + '</span>' : '') + ' <span class="badge badge-missing">ยังไม่ตรวจ ' + (a.rows.length - got - rep) + '</span>' +
-          '<span style="flex:1"></span>' + manualBtnHtml(a) +
+          '<span style="flex:1"></span>' + (a.roomBased ? '' : ajBtnHtml(a, true)) + manualBtnHtml(a) +
         '</div>' +
         '<div class="table-wrap asg-wrap"><table class="asg-table"><thead><tr><th>' + (a.roomBased ? 'ห้อง (ครูที่ปรึกษา)' : 'ชื่อ-สกุล') + '</th><th>สถานะ</th><th>วันที่ตรวจ</th><th>หมายเหตุ</th></tr></thead><tbody>';
       a.rows.forEach(function (r) {
@@ -377,7 +377,134 @@
       });
       return h + '</tbody></table></div></div>';
     }
+    // ---------- 2.36.0: ปรับรายชื่อคนที่ต้องส่ง รายรอบงาน ----------
+    // ปิดสวิตช์ = ไม่ต้องส่งรอบนี้ (เช่น ครูเพิ่งย้ายมา) · เปิดให้คนที่ระบบไม่ได้ใส่ = ต้องส่งรอบนี้ด้วย
+    function ajCountTx(a) { var t = []; if (a.adjAdd) t.push('เพิ่ม ' + a.adjAdd); if (a.adjSkip) t.push('ไม่ต้องส่ง ' + a.adjSkip); return t.join(' · '); }
+    function ajBtnHtml(a, inline) {
+      if (!a.canAdj) return '';
+      var tx = ajCountTx(a);
+      var b = '<button type="button" class="btn btn-sm btn-secondary" data-aj-ev="' + escapeHtml(a.eventId) + '"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> ปรับรายชื่อ' + (tx ? ' <span class="aj-cnt">' + escapeHtml(tx) + '</span>' : '') + '</button>';
+      return inline ? b + ' ' : '<div class="aj-btnrow">' + b + '</div>';
+    }
+    function ajSeriesBtnHtml(rounds) {
+      var today = todayYmd(), cur = rounds.filter(function (a) { return a.date <= today && (a.endDate || a.date) >= today; })[0] || rounds.filter(function (a) { return a.date > today; })[0] || rounds[rounds.length - 1];
+      var n = rounds.filter(function (a) { return a.adjAdd || a.adjSkip; }).length;
+      return '<div class="aj-btnrow"><button type="button" class="btn btn-sm btn-secondary" data-aj-ev="' + escapeHtml(cur.eventId) + '" data-aj-ser="' + escapeHtml(cur.seriesId) + '"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> ปรับรายชื่อรายรอบ' + (n ? ' <span class="aj-cnt">ปรับแล้ว ' + n + ' รอบ</span>' : '') + '</button></div>';
+    }
+    var _aj = null;
+    function ajEnsure() {
+      var m = document.getElementById('ajModal'); if (m) return m;
+      m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'ajModal'; m.hidden = true;
+      m.innerHTML = '<div class="modal-box modal-box-wide mc-box"><button type="button" class="modal-close-x" data-aj-x aria-label="ปิด">✕</button>' +
+        '<h3 class="mc-title"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> ปรับรายชื่อคนที่ต้องส่ง</h3><div class="mc-sub" id="ajSub"></div>' +
+        '<div id="ajRound"></div>' +
+        '<div class="aj-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ปิดสวิตช์ = ไม่ต้องส่งรอบนี้ (เช่น ครูเพิ่งย้ายมา) · เปิดสวิตช์ให้คนที่ระบบไม่ได้ใส่ = ต้องส่งรอบนี้ด้วย · มีผลเฉพาะรอบนี้ ไม่กระทบรอบอื่น</div>' +
+        '<div id="ajHead"></div><div id="ajList" class="mc-list"></div>' +
+        '<div class="modal-actions mc-actions"><button type="button" class="btn btn-secondary" id="ajReset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> คืนค่าตามระบบ</button><span class="mc-gap"></span>' +
+        '<button type="button" class="btn btn-ghost btn-close" data-aj-x>ปิด</button><button type="button" class="btn btn-success" id="ajSave"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึก</button></div></div>';
+      document.body.appendChild(m);
+      m.addEventListener('click', async function (e) {
+        if (e.target.closest('[data-aj-x]')) {
+          if (_aj && ajChanged() && !(await askConfirm('ยังไม่ได้บันทึกการปรับรายชื่อ ปิดโดยไม่บันทึก?', 'ปิดหน้าต่างปรับรายชื่อ'))) return;
+          hideModalEl(m); _aj = null; return;
+        }
+        var f = e.target.closest('[data-ajf]'); if (f && _aj) { _aj.filter = f.getAttribute('data-ajf'); ajRender(); return; }
+      });
+      m.addEventListener('change', async function (e) {
+        if (!_aj) return;
+        var c = e.target.closest('[data-aju]'); if (c) { _aj.on[c.getAttribute('data-aju')] = c.checked; ajRender(); return; }
+        if (e.target.id === 'ajRoundSel') {
+          var nid = e.target.value;
+          if (ajChanged() && !(await askConfirm('ยังไม่ได้บันทึกรอบนี้ เปลี่ยนรอบโดยไม่บันทึก?', 'เปลี่ยนรอบ'))) { e.target.value = _aj.eventId; return; }
+          ajLoad(nid, _aj.seriesId);
+        }
+      });
+      m.addEventListener('input', function (e) { if (e.target.id === 'ajQ' && _aj) { _aj.q = e.target.value; ajRenderList(); } });
+      document.getElementById('ajReset').addEventListener('click', function () { if (!_aj) return; _aj.rows.forEach(function (r) { _aj.on[r.id] = r.base; }); ajRender(); });
+      document.getElementById('ajSave').addEventListener('click', ajSave);
+      return m;
+    }
+    function ajWant(r) { return !!_aj.on[r.id]; }
+    function ajAdjOf() {
+      var add = [], skip = [];
+      _aj.rows.forEach(function (r) { var w = ajWant(r); if (r.base && !w) skip.push(r.id); else if (!r.base && w) add.push(r.id); });
+      return { add: add, skip: skip };
+    }
+    function ajChanged() {
+      if (!_aj || !_aj.canEdit) return false;
+      return _aj.rows.some(function (r) { return ajWant(r) !== (r.state === 'add' ? true : r.state === 'skip' ? false : r.base); });
+    }
+    async function ajLoad(eventId, seriesId) {
+      var m = ajEnsure();
+      document.getElementById('ajSub').textContent = 'กำลังโหลด…';
+      document.getElementById('ajHead').innerHTML = ''; document.getElementById('ajList').innerHTML = '<div class="loading">กำลังโหลด</div>';
+      var rounds = seriesId ? allAssignments.filter(function (a) { return a.seriesId === seriesId && a.canAdj; }).sort(function (x, y) { return (x.roundNo || 0) - (y.roundNo || 0); }) : [];
+      document.getElementById('ajRound').innerHTML = rounds.length > 1 ? '<label class="aj-rd"><span>รอบ</span><select id="ajRoundSel">' + rounds.map(function (a) { return '<option value="' + escapeHtml(a.eventId) + '"' + (a.eventId === eventId ? ' selected' : '') + '>' + escapeHtml((a.roundLabel ? 'รอบ ' + a.roundLabel : 'รอบที่ ' + a.roundNo) + ' · ส่ง ' + formatDateThai(a.endDate || a.date) + (a.adjAdd || a.adjSkip ? ' (ปรับแล้ว)' : '')) + '</option>'; }).join('') + '</select></label>' : '';
+      if (m.hidden) showModalEl(m);
+      try {
+        var d = await apiCall('eventAudList', { eventId: eventId });
+        var on = {};
+        d.rows.forEach(function (r) { on[r.id] = r.state === 'add' ? true : r.state === 'skip' ? false : r.base; });
+        _aj = { eventId: eventId, seriesId: seriesId || '', rows: d.rows, on: on, canEdit: !!d.canEdit, filter: 'in', q: '' };
+        var ev = d.event, range = ev.endDate && ev.endDate !== ev.date ? formatDateThai(ev.date) + ' – ' + formatDateThai(ev.endDate) : formatDateThai(ev.date);
+        document.getElementById('ajSub').textContent = ev.title + ' · กำหนดส่ง ' + range;
+        document.getElementById('ajSave').hidden = !d.canEdit; document.getElementById('ajReset').hidden = !d.canEdit;
+        ajRender();
+      } catch (err) {
+        document.getElementById('ajSub').textContent = '';
+        document.getElementById('ajList').innerHTML = '<div class="error-box">' + escapeHtml(err.message) + '</div>';
+        document.getElementById('ajSave').hidden = true; document.getElementById('ajReset').hidden = true;
+      }
+    }
+    function ajRender() {
+      var rows = _aj.rows, nIn = rows.filter(ajWant).length;
+      var nChg = rows.filter(function (r) { return ajWant(r) !== r.base; }).length;
+      var seg = function (k, t) { return '<button type="button" data-ajf="' + k + '" class="' + (_aj.filter === k ? 'on' : '') + '">' + t + '</button>'; };
+      var q = document.getElementById('ajQ'), had = q && document.activeElement === q;
+      document.getElementById('ajHead').innerHTML = '<div class="mc-tools"><div class="evk-seg mc-seg">' + seg('in', 'ต้องส่ง ' + nIn) + seg('out', 'ไม่ต้องส่ง ' + (rows.length - nIn)) + seg('chg', 'ปรับจากระบบ ' + nChg) + seg('all', 'ทั้งหมด ' + rows.length) + '</div>' +
+        '<input type="search" id="ajQ" class="mc-q" placeholder="ค้นหาชื่อครู / กลุ่มสาระ" aria-label="ค้นหาชื่อครู" value="' + escapeHtml(_aj.q) + '" /></div>';
+      if (had) { var nq = document.getElementById('ajQ'); nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+      document.getElementById('ajSave').disabled = !ajChanged();
+      ajRenderList();
+    }
+    function ajWhy(r) {
+      if (!r.inAud) return 'ไม่อยู่ในกลุ่มเป้าหมาย';
+      if (r.left) return 'ย้ายออกแล้ว';
+      if (r.joinedAt) return 'เริ่มงาน ' + formatDateThai(r.joinedAt);
+      return '';
+    }
+    function ajRenderList() {
+      var q = String(_aj.q || '').trim().toLowerCase();
+      var list = _aj.rows.filter(function (r) {
+        var w = ajWant(r);
+        if (_aj.filter === 'in' && !w) return false;
+        if (_aj.filter === 'out' && w) return false;
+        if (_aj.filter === 'chg' && w === r.base) return false;
+        return !q || (r.name + ' ' + r.subjectGroup + ' ' + r.department).toLowerCase().indexOf(q) !== -1;
+      });
+      var box = document.getElementById('ajList');
+      if (!list.length) { box.innerHTML = '<div class="empty-state" style="padding:18px 4px;">' + (_aj.filter === 'chg' && !q ? 'ยังไม่ได้ปรับรายชื่อ — ตรงตามที่ระบบกำหนด' : 'ไม่พบรายชื่อตามตัวกรอง') + '</div>'; return; }
+      box.innerHTML = list.map(function (r) {
+        var w = ajWant(r), tag = '';
+        if (w && !r.base) tag = '<span class="aj-tag add"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> เพิ่มเอง</span>';
+        else if (!w && r.base) tag = '<span class="aj-tag skip"><i class="fa-solid fa-user-minus" aria-hidden="true"></i> ไม่ต้องส่งรอบนี้</span>';
+        else if (!w) { var why = ajWhy(r); if (why) tag = '<span class="aj-tag why">' + escapeHtml(why) + '</span>'; }
+        var sub = [r.subjectGroup ? sgShort(r.subjectGroup) : '', r.department ? groupLabel(r.department) : ''].filter(Boolean).join(' · ');
+        return '<label class="aj-it' + (w ? '' : ' off') + '"><input type="checkbox" class="switch" role="switch" data-aju="' + escapeHtml(r.id) + '"' + (w ? ' checked' : '') + (_aj.canEdit ? '' : ' disabled') + ' aria-label="ต้องส่ง: ' + escapeHtml(r.name) + '" />' +
+          '<span class="aj-nm"><b>' + escapeHtml(r.name) + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span>' + tag + '</label>';
+      }).join('');
+    }
+    async function ajSave() {
+      if (!_aj || !ajChanged()) return;
+      var adj = ajAdjOf(), id = _aj.eventId, sid = _aj.seriesId;
+      var r = await withProgress('กำลังบันทึก', function () { return apiCall('eventAudSave', { eventId: id, add: adj.add, skip: adj.skip }); }, { successLabel: 'บันทึกรายชื่อแล้ว' });
+      if (!r.ok) return;
+      _aj.rows.forEach(function (x) { var w = ajWant(x); x.state = w === x.base ? '' : w ? 'add' : 'skip'; });
+      hideModalEl(document.getElementById('ajModal')); _aj = null;
+      loadAssignmentSummary();
+    }
     document.getElementById('assignmentSummaryWrap').addEventListener('click', function (e) {
+      var aj = e.target.closest('[data-aj-ev]'); if (aj) { ajLoad(aj.getAttribute('data-aj-ev'), aj.getAttribute('data-aj-ser') || ''); return; }
       var b = e.target.closest('[data-mc-ev]'); if (!b) return;
       openManualCheck(b.getAttribute('data-mc-ev'), { onSaved: function () { loadAssignmentSummary(); } });
     });
@@ -424,6 +551,7 @@
         '</div>' +
         '<div class="sub-item-meta" style="margin-bottom:10px;">' + categoryDotHtml(categoryColorMap[a0.categoryId]) + escapeHtml(a0.categoryName) + categoryDeptBadgeHtml(a0.categoryId) +
           (a0.manual ? ' · <span class="evl-mc"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> ตรวจรายคน</span>' : (noRv ? ' · <span class="badge asg-rvsum">ดูแค่ว่าส่งแล้ว</span>' : ' · <span class="badge asg-rvsum">ตรวจทีละรอบ</span>')) + '</div>' +
+        (!a0.roomBased && rounds.some(function (a) { return a.canAdj; }) ? ajSeriesBtnHtml(rounds) : '') +
         (a0.manual ? '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">' + rounds.map(function (a) { return manualBtnHtml(a, (a.canCheck ? 'ตรวจรายคน ' : 'ดู ') + asgRoundShort(a)); }).join('') + '</div>' : '') +
         '<div class="table-wrap mx-wrap"><table class="mx-table"><thead><tr><th class="mx-name">' + (a0.roomBased ? 'ห้อง (ครูที่ปรึกษา)' : 'ครู') + '</th>' +
           rounds.map(function (a) { return '<th><div>' + escapeHtml(asgRoundShort(a)) + '</div><small>' + escapeHtml(formatDateThai(a.endDate || a.date).replace(/ \d{4}$/, '')) + '</small></th>'; }).join('') +
@@ -752,7 +880,7 @@
     document.getElementById('btnExportReport').addEventListener('click', function () {
       if (!filteredAssignments().length) { showToast('ไม่มีข้อมูลให้ออกรายงานในตอนนี้', true); return; }
       expState.scope = 'all'; expState.picked = {};
-      fillExportSummary(); renderExpPick(); syncSerMode();
+      fillExportSummary(); renderExpPick(); syncSerMode(); syncIgMode();
       showModalEl(exportReportModal);
     });
     document.getElementById('exportReportCancelBtn').addEventListener('click', function () { hideModalEl(exportReportModal); });
@@ -776,6 +904,13 @@
 
     var expState = { scope: 'all', picked: {}, merge: false };
     document.getElementById('expSerMode').addEventListener('click', function (e) { var b = e.target.closest('[data-xm]'); if (!b) return; expState.merge = b.getAttribute('data-xm') === 'merge'; syncSerMode(); });
+    // 2.35.5: รูปแบบสรุปด้านบนของรูปภาพเมื่อเลือกหลายงาน (card = การ์ดแยกงาน · table = ตาราง + แถวรวม) — จำไว้ในเครื่อง
+    try { expState.ig = localStorage.getItem('bnkah_exp_ig') === 'table' ? 'table' : 'card'; } catch (e) { expState.ig = 'card'; }
+    document.getElementById('expIgMode').addEventListener('click', function (e) { var b = e.target.closest('[data-xig]'); if (!b) return; expState.ig = b.getAttribute('data-xig'); try { localStorage.setItem('bnkah_exp_ig', expState.ig); } catch (x) { /* ไม่เป็นไร */ } syncIgMode(); });
+    function syncIgMode() {
+      document.getElementById('expIgSec').hidden = reportAssignments().length < 2;
+      Array.prototype.forEach.call(document.querySelectorAll('#expIgMode [data-xig]'), function (b) { var on = b.getAttribute('data-xig') === expState.ig; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    }
     function syncSerMode() {
       var has = reportUnits(filteredAssignments()).some(function (u) { return u.rounds && u.rounds.length > 1; });
       document.getElementById('expSerSec').hidden = !has;
@@ -811,12 +946,13 @@
       }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('[data-ind]'), function (c) { c.indeterminate = true; });
     }
-    document.getElementById('expScope').addEventListener('click', function (e) { var b = e.target.closest('[data-xs]'); if (!b) return; expState.scope = b.getAttribute('data-xs'); renderExpPick(); });
+    document.getElementById('expScope').addEventListener('click', function (e) { var b = e.target.closest('[data-xs]'); if (!b) return; expState.scope = b.getAttribute('data-xs'); renderExpPick(); syncIgMode(); });
     document.getElementById('expPick').addEventListener('change', function (e) {
       var g = e.target.closest('[data-xser]');
       if (g) { var sid = g.getAttribute('data-xser'), on = g.checked; filteredAssignments().forEach(function (a) { if (a.seriesId === sid) { if (on) expState.picked[a.eventId] = true; else delete expState.picked[a.eventId]; } }); renderExpPick(); return; }
       var c = e.target.closest('[data-xp]'); if (!c) return; if (c.checked) expState.picked[c.getAttribute('data-xp')] = true; else delete expState.picked[c.getAttribute('data-xp')];
       if (c.closest('.exp-ser')) renderExpPick();
+      syncIgMode();
     });
     function reportAssignments() { // ลำดับในรายงาน: ตามหน้าเว็บ · งานหลายครั้งเรียงครั้งแรก → ครั้งสุดท้ายต่อกัน
       var out = [];
@@ -849,12 +985,31 @@
       var tt = on + lt + ms || 1, pct = Math.round((on + lt) * 100 / tt);
       var st = _settingsCache || cachedBrand() || {};
       var logo = st.logoDataUrl ? '<img src="' + st.logoDataUrl + '" alt="" />' : '<i class="fa-solid fa-chart-pie"></i>';
-      var r = 26, c = 2 * Math.PI * r, off = 0, ring = '';
-      [[on, '#16a34a'], [lt, '#f59e0b'], [ms, '#ef4444']].forEach(function (x) { var l = c * x[0] / tt; ring += '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="' + x[1] + '" stroke-width="10" stroke-dasharray="' + l.toFixed(2) + ' ' + (c - l).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 32 32)"/>'; off += l; });
-      var h = '<div class="ig-hd"><div class="ig-logo">' + logo + '</div><div><h1>รายงานสรุปการส่งงาน</h1><p>' + escapeHtml((st.schoolName || st.siteName || '') ? (st.schoolName || st.siteName) + ' · ' : '') + escapeHtml(reportTermLabel()) + ' · ครู ' + Object.keys(users).length + ' คน</p></div></div>' +
+      var ringSvg = function (o, l, m, S, W) { // วงกลม 3 สี (ตรงเวลา / หลังกำหนด / ยังไม่ส่ง)
+        var t = o + l + m || 1, rr = (S - W) / 2, cc = 2 * Math.PI * rr, of = 0, g = '', hs = S / 2;
+        [[o, '#16a34a'], [l, '#f59e0b'], [m, '#ef4444']].forEach(function (x) { var q = cc * x[0] / t; g += '<circle cx="' + hs + '" cy="' + hs + '" r="' + rr + '" fill="none" stroke="' + x[1] + '" stroke-width="' + W + '" stroke-dasharray="' + q.toFixed(2) + ' ' + (cc - q).toFixed(2) + '" stroke-dashoffset="' + (-of).toFixed(2) + '" transform="rotate(-90 ' + hs + ' ' + hs + ')"/>'; of += q; });
+        return '<svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '">' + g + '</svg>';
+      };
+      var pc = function (o, l, m) { return Math.round((o + l) * 100 / ((o + l + m) || 1)); };
+      var gbOf = function (a) { var dept = _catDeptMap[a.categoryId] || ''; return dept ? '<span class="ig-gb" style="background:' + (deptThemeColor(dept) || '#475569') + '">' + escapeHtml(String(dept).replace(/^กลุ่มบริหารงาน/, '')) + '</span>' : ''; };
+      var multi = list.length > 1;
+      var h = '<div class="ig-hd"><div class="ig-logo">' + logo + '</div><div><h1>รายงานสรุปการส่งงาน</h1><p>' + escapeHtml((st.schoolName || st.siteName || '') ? (st.schoolName || st.siteName) + ' · ' : '') + escapeHtml(reportTermLabel()) + ' · ครู ' + Object.keys(users).length + ' คน' + (multi ? ' · ' + list.length + ' งาน' : '') + '</p></div></div>' +
         '<div class="ig-leg"><span><i style="background:#16a34a"></i>ส่งตรงเวลา</span><span><i style="background:#f59e0b"></i>ส่งหลังกำหนด</span><span><i style="background:#ef4444"></i>ยังไม่ส่ง</span></div>' +
-        '<div class="ig-kpis"><div class="ig-kpi big"><svg width="64" height="64" viewBox="0 0 64 64">' + ring + '</svg><div><b>' + pct + '%</b><span>ส่งแล้วภาพรวม</span></div></div>' +
-        '<div class="ig-kpi"><b style="color:#16a34a">' + on + '</b><span>ส่งตรงเวลา</span></div><div class="ig-kpi"><b style="color:#d97706">' + lt + '</b><span>ส่งหลังกำหนด</span></div><div class="ig-kpi"><b style="color:#dc2626">' + ms + '</b><span>ยังไม่ส่ง</span></div></div>';
+        '';
+      if (!multi) { // งานเดียว = แบบเดิม
+        h += '<div class="ig-kpis"><div class="ig-kpi big">' + ringSvg(on, lt, ms, 64, 10) + '<div><b>' + pct + '%</b><span>ส่งแล้วภาพรวม</span></div></div>' +
+          '<div class="ig-kpi"><b style="color:#16a34a">' + on + '</b><span>ส่งตรงเวลา</span></div><div class="ig-kpi"><b style="color:#d97706">' + lt + '</b><span>ส่งหลังกำหนด</span></div><div class="ig-kpi"><b style="color:#dc2626">' + ms + '</b><span>ยังไม่ส่ง</span></div></div>';
+      } else if (expState.ig === 'table') { // 2.35.5: ตารางงานละแถว + แถวรวมทุกงาน
+        h += '<table class="ig-tb"><thead><tr><th>งาน</th><th>ส่งแล้ว</th><th style="color:#16a34a">ตรงเวลา</th><th style="color:#d97706">หลังกำหนด</th><th style="color:#dc2626">ยังไม่ส่ง</th></tr></thead><tbody>' +
+          list.map(function (a) { var o = cnt(a, 'onTime'), l = cnt(a, 'late'), m = cnt(a, 'missing'); return '<tr><td><span class="ig-name">' + escapeHtml(a.title) + '</span> ' + gbOf(a) + '</td><td><span class="ig-tp">' + ringSvg(o, l, m, 32, 6) + pc(o, l, m) + '%</span></td><td style="color:#16a34a">' + o + '</td><td style="color:#d97706">' + l + '</td><td style="color:#dc2626">' + m + '</td></tr>'; }).join('') +
+          '<tr class="ig-all"><td>รวมทุกงาน <small>(ภาพรวม)</small></td><td>' + pct + '%</td><td>' + on + '</td><td>' + lt + '</td><td>' + ms + '</td></tr></tbody></table>';
+      } else { // 2.35.5: การ์ดแยกงาน
+        h += '<div class="ig-cards' + (list.length === 2 || list.length === 4 ? ' c2' : '') + '">' + list.map(function (a) {
+          var o = cnt(a, 'onTime'), l = cnt(a, 'late'), m = cnt(a, 'missing');
+          return '<div class="ig-card"><div class="ig-ct"><span>' + escapeHtml(a.title) + '</span>' + gbOf(a) + '</div><div class="ig-cm">' + ringSvg(o, l, m, 54, 9) + '<div><b>' + pc(o, l, m) + '%</b><small>ส่งแล้ว ' + (o + l) + '/' + a.rows.length + '</small></div></div>' +
+            '<div class="ig-n3"><div><b style="color:#16a34a">' + o + '</b><span>ตรงเวลา</span></div><div><b style="color:#d97706">' + l + '</b><span>หลังกำหนด</span></div><div><b style="color:#dc2626">' + m + '</b><span>ยังไม่ส่ง</span></div></div></div>';
+        }).join('') + '</div>';
+      }
       list.forEach(function (a) {
         var o = cnt(a, 'onTime'), l = cnt(a, 'late'), m = cnt(a, 'missing'), t = a.rows.length || 1;
         var dept = _catDeptMap[a.categoryId] || '', col = dept ? (deptThemeColor(dept) || '#475569') : '#475569';

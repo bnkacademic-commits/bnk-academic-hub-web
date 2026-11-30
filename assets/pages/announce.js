@@ -127,7 +127,7 @@
 
     var lastEvents = []; // เก็บรายการล่าสุดไว้ให้ปุ่ม "แก้ไข" ดึงข้อมูลเต็มมาเติมฟอร์ม (ตั้งแต่ V10.0)
     // ---------- 1.81: รายการกำหนดการ แยก ทั้งหมด / กำหนดส่งงาน / กิจกรรม + ตัวกรอง ----------
-    var SUBJECT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ'];
+    var SUBJECT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
     var evlKind = 'deadline', evlShown = LIST_PAGE, evlTerm = null; // 1.92: แท็บปฏิทินส่งงาน = deadline · ปฏิทินกิจกรรม = activity
     function setCalMode(kind) {
       evlKind = kind === 'activity' ? 'activity' : 'deadline'; evlShown = LIST_PAGE;
@@ -245,7 +245,7 @@
     function evGroupKey(g) { return g.subject ? g.subject : g.dept ? 'd:' + g.dept : ''; }
     function evOwnerBadge(ev) {
       var g = evGroupOf(ev), c = evGroupColor(g);
-      if (g.subject) return '<span class="evl-gb sub" style="background:' + c + ';color:#fff;border-color:' + c + '">กลุ่มสาระฯ ' + escapeHtml(g.subject) + '</span>';
+      if (g.subject) return '<span class="evl-gb sub" style="background:' + c + ';color:#fff;border-color:' + c + '">' + escapeHtml(sgShort(g.subject)) + '</span>';
       if (g.dept) return '<span class="evl-gb" style="background:' + c + ';color:#fff;border-color:' + c + '">' + escapeHtml(groupLabel(g.dept)) + '</span>';
       return '';
     }
@@ -253,7 +253,7 @@
     function renderEvlGChips() {
       var host = document.getElementById('evlGChips'); if (!host) { var w = document.getElementById('eventListWrap'); if (!w) return; w.insertAdjacentHTML('beforebegin', '<div id="evlGChips" class="evl-gchips"></div>'); host = document.getElementById('evlGChips'); }
       var cnt = {}, lbl = {}, col = {}, gv = document.getElementById('evlGroup').value, sv = document.getElementById('evlGroup');
-      lastEvents.forEach(function (ev) { var g = evGroupOf(ev), k = evGroupKey(g); if (!k) return; cnt[k] = (cnt[k] || 0) + 1; lbl[k] = g.subject ? 'กลุ่มสาระฯ ' + g.subject : groupLabel(g.dept); col[k] = evGroupColor(g); });
+      lastEvents.forEach(function (ev) { var g = evGroupOf(ev), k = evGroupKey(g); if (!k) return; cnt[k] = (cnt[k] || 0) + 1; lbl[k] = g.subject ? sgShort(g.subject) : groupLabel(g.dept); col[k] = evGroupColor(g); });
       var keys = Object.keys(cnt).filter(function (k) { return Array.prototype.some.call(sv.options, function (o) { return o.value === k; }); }).sort(function (a, b) { return (a.indexOf('d:') === 0 ? 0 : 1) - (b.indexOf('d:') === 0 ? 0 : 1) || cnt[b] - cnt[a]; });
       if (keys.length < 2) { host.innerHTML = ''; return; }
       host.innerHTML = '<button type="button" class="evl-gc' + (!gv ? ' on' : '') + '" data-evg="" style="--c:#1e293b">ทุกกลุ่มงาน</button>' + keys.map(function (k) { return '<button type="button" class="evl-gc' + (gv === k ? ' on' : '') + '" data-evg="' + escapeHtml(k) + '" style="--c:' + col[k] + '"><i></i>' + escapeHtml(lbl[k]) + ' <b>' + cnt[k] + '</b></button>'; }).join('');
@@ -592,7 +592,7 @@
       var sel = document.getElementById('evActOwnerGroup');
       var list = evActOwnerType === 'subject' ? SUBJECT_GROUPS : audDepts;
       sel.innerHTML = '<option value="" disabled>— เลือก' + (evActOwnerType === 'subject' ? 'กลุ่มสาระการเรียนรู้' : 'กลุ่มบริหารงาน') + ' —</option>' + list.map(function (g) {
-        return '<option value="' + escapeHtml(g) + '">' + escapeHtml(evActOwnerType === 'subject' ? 'กลุ่มสาระการเรียนรู้' + g : groupLabel(g)) + '</option>';
+        return '<option value="' + escapeHtml(g) + '">' + escapeHtml(evActOwnerType === 'subject' ? sgLabel(g) : groupLabel(g)) + '</option>';
       }).join('');
       var def = value || (evActOwnerType === 'dept' && session && session.department && audDepts.indexOf(session.department) !== -1 ? session.department : '');
       sel.value = def; if (sel.value !== def) sel.value = '';
@@ -850,7 +850,7 @@
     var evResp = createResponsiblePicker(document.getElementById('evRespPick'), { users: audUsers, placeholder: function () { return 'ว่าง = ' + (evRespDefault() || 'กลุ่มเจ้าของงาน'); } });
     function evIsAct() { return document.getElementById('evKind').value === 'activity'; }
     function evRespDefault() {
-      if (evIsAct()) { var g = document.getElementById('evActOwnerGroup').value; return g ? (evActOwnerType === 'subject' ? 'กลุ่มสาระการเรียนรู้' + g : groupLabel(g)) : ''; }
+      if (evIsAct()) { var g = document.getElementById('evActOwnerGroup').value; return g ? (evActOwnerType === 'subject' ? sgLabel(g) : groupLabel(g)) : ''; }
       var c = evCat(); return c && c.department ? groupLabel(c.department) : '';
     }
     function evScRange() {

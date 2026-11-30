@@ -5,7 +5,7 @@
     // 1.58: งานที่สิ้นสุดก่อนวันที่เริ่มปฏิบัติงานที่โรงเรียน (ครูย้ายเข้าใหม่) ไม่ต้องส่ง — ไม่ขึ้นในเช็คลิสต์/ค้างส่ง (ยกเว้นส่งไปแล้ว)
     function beforeMyJoin(e) {
       var j = session && session.joinedAt;
-      if (!j) return false;
+      if (!j || e.mustSend) return false; // 2.36.0: เจ้าหน้าที่เพิ่มชื่อให้ส่งรอบนี้ = ต้องส่ง
       var end = String(e.endDate || e.date || '').slice(0, 10);
       return !!end && end < j && !isAssignmentSubmitted(e);
     }
@@ -775,7 +775,7 @@
     function evDept(e) { if (isActivityEv(e)) return e.ownerType === 'dept' ? e.ownerGroup : ''; return e && e.categoryId ? (_catDeptMap[e.categoryId] || '') : ''; }
     // 1.96.5: ตัวกรองกลุ่ม = กลุ่มบริหารงาน (d:) หรือกลุ่มสาระการเรียนรู้ (s: — เฉพาะกิจกรรม)
     function evGroupKey(e) { if (isActivityEv(e) && e.ownerType === 'subject' && e.ownerGroup) return 's:' + e.ownerGroup; var d = evDept(e); return d ? 'd:' + d : ''; }
-    function calGroupLabel(k) { k = String(k || ''); return k.indexOf('s:') === 0 ? 'กลุ่มสาระการเรียนรู้' + k.slice(2) : groupLabel(k.slice(2)); }
+    function calGroupLabel(k) { k = String(k || ''); return k.indexOf('s:') === 0 ? sgLabel(k.slice(2)) : groupLabel(k.slice(2)); }
     function calGroupShort(k) { k = String(k || ''); return k.indexOf('s:') === 0 ? k.slice(2) : k.slice(2).replace(/^กลุ่มบริหารงาน/, ''); }
     // 1.81: กรองชนิด ('' ทั้งหมด / deadline / activity) + กิจกรรม "ทำซ้ำทุกปี" ฉายซ้ำในปีที่ดูอยู่และปีถัดไป
     var calKind = '';
