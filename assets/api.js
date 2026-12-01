@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.38.9';
-var APP_VERSION = '2.38.9.011226';
+var WORKER_MIN_VERSION = '2.39.0';
+var APP_VERSION = '2.39.0.011226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -2344,7 +2344,7 @@ function mountChrome(activePage) {
         '</div>' +
       '</div>';
 
-    document.querySelector('.js-home-btn').addEventListener('click', function () { location.href = homePageFor(session); });
+    document.querySelector('.js-home-btn').addEventListener('click', function () { navGo(homePageFor(session)); });
     renderBrand(cachedBrand()); // 1.53: วาดแบรนด์จากค่าที่จำไว้ทันที (applyBranding อัปเดตตามค่าจริงอีกครั้ง)
     mountSideNav(links, activePage);
     mountBottomNav(session, links, activePage); // 2.02.0: มือถือ — เมนูลัดล่างจอ
@@ -3122,7 +3122,7 @@ function initNotifBell() {
     if (/^#report:/.test(link)) { openReportModal({ tab: 'mine', focus: link.slice(8) }); return; }
     var here = location.pathname.split('/').pop() || 'index.html';
     if (link.split('#')[0] === here) { location.hash = link.split('#')[1] || ''; if (window.__onHashTab) window.__onHashTab(); return; }
-    if (link) location.href = link;
+    if (link) navGo(link);
   });
 }
 
@@ -3512,7 +3512,7 @@ function _srchGo(i) {
   if (u.charAt(0) === '#') { var bt = document.querySelector(u); if (bt) bt.click(); return; }
   var cur = location.pathname.split('/').pop() || 'index.html', tp = u.split('#')[0].split('?')[0];
   if (tp === cur && u.indexOf('#') !== -1) { location.hash = u.split('#')[1]; if (typeof window.__onHashTab === 'function') window.__onHashTab(); else location.reload(); return; }
-  location.href = u;
+  navGo(u);
 }
 document.addEventListener('keydown', function (e) {
   if (!getSession() || !document.getElementById('app-topbar')) return;
@@ -4287,6 +4287,8 @@ function qrLogo(box, text, size, logo) { // 2.13.0: logo = รูปโลโก
 //   · หน้ารายละเอียดในหน้า (หน้าต่างๆ ลงทะเบียนด้วย BackNav.sub) · งานที่ยังไม่บันทึก (BackNav.dirty = ถามก่อนออก)
 //   · เปิดเป็นแอปที่หน้าแรก = "กด Back อีกครั้งเพื่อออก"
 // เปิดชั้นใหม่ = เพิ่มประวัติ 1 ช่อง · กด Back = ปิดชั้นบนสุด · ปิดด้วยปุ่ม = ถอยประวัติคืนเอง (กด Back ไม่ต้องกดซ้ำ)
+// 2.39.0: ไปหน้าอื่นด้วยสคริปต์ (ปุ่มหน้าแรก · กระดิ่ง · ค้นหา) — งานยังไม่บันทึก = ถามด้วยป็อปอัปของเว็บก่อน
+function navGo(url) { if (window.BackNav && BackNav.go) BackNav.go(url); else location.href = url; }
 var BackNav = (function () {
   var off = false; try { off = window.top !== window; } catch (e) { off = true; } // ฝังในหน้าอื่น (iframe) = ไม่ยุ่งกับประวัติของหน้าหลัก
   var depth = 0, skip = 0, subs = [], dirties = [], guards = [], leaving = false, armed = false, act = false, qd = false, busy = false;
@@ -4306,7 +4308,7 @@ var BackNav = (function () {
     var L = [];
     if (!leaving) {
       if (act && !armed && standalone() && isHome()) L.push({ z: 1, close: function () { armed = true; showToast('กด Back อีกครั้งเพื่อออก'); setTimeout(function () { armed = false; sync(); }, 2200); } });
-      dirties.forEach(function (d) { try { if (d.fn()) L.push({ z: 5, close: function () { askLeave(d.msg); } }); } catch (e) { /* ข้าม */ } });
+      dirties.forEach(function (d) { try { if (d.fn()) L.push({ z: 5, close: function () { askLeave(d); } }); } catch (e) { /* ข้าม */ } });
     }
     subs.forEach(function (s, i) { try { if (s.open()) L.push({ z: 20 + i, close: s.close }); } catch (e) { /* ข้าม */ } });
     if (document.body && document.body.classList.contains('nav-mobile-open')) L.push({ z: 50, close: esc });
@@ -4324,20 +4326,52 @@ var BackNav = (function () {
     return L.sort(function (a, b) { return a.z - b.z; });
   }
   function sync() {
-    qd = false; if (off || busy || skip) return;
+    qd = false; if (off || busy || skip || leaving) return; // 2.39.0: กำลังออกจากหน้า = ไม่ถอยประวัติ (จะยกเลิกการไปหน้าใหม่)
     var n = layers().length;
     while (depth < n) { depth++; try { history.pushState({ bk: depth }, ''); } catch (e) { return; } }
     if (depth > n) { skip = 1; var k = depth - n; depth = n; history.go(-k); }
   }
   function later() { if (!qd) { qd = true; setTimeout(sync, 60); } }
-  function askLeave(msg) {
+  function askLeave(d) {
     busy = true;
-    askConfirm(msg || 'ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?', 'ยังไม่ได้บันทึก').then(function (ok) {
+    leaveAsk(d).then(function (ok) {
       if (ok) { leaving = true; var k = depth + 1; depth = 0; history.go(-k); }
       else { busy = false; sync(); }
     });
     // ป็อปอัปถามเอง ไม่นับเป็นชั้น (กด Back ซ้ำระหว่างถาม = ไม่ทำอะไร)
   }
+  // 2.39.0: ถามก่อนออกด้วยป็อปอัปของเว็บ — หน้าที่ส่ง save มาด้วย = มีปุ่ม "บันทึกแล้วไป" · คืน true = ออกได้
+  function leaveAsk(d) {
+    var msg = (d && d.msg) || 'ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?';
+    if (!d || typeof d.save !== 'function') return askConfirm(msg, 'ยังไม่ได้บันทึก');
+    return new Promise(function (res) {
+      var m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'leaveAskModal';
+      m.innerHTML = '<div class="modal-box"><button type="button" class="modal-close-x" data-lv="stay" aria-label="ปิด">✕</button><h3><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> ยังไม่ได้บันทึก</h3><p>' + escapeHtml(msg) + '</p>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-lv="stay">อยู่ต่อ</button><button type="button" class="btn btn-ghost" data-lv="go" style="color:var(--danger)">ไปโดยไม่บันทึก</button><button type="button" class="btn btn-success" data-lv="save"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึกแล้วไป</button></div></div>';
+      document.body.appendChild(m); showModalEl(m);
+      var done = function (v) { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); };
+      m.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-lv]'); if (!b) return;
+        var k = b.getAttribute('data-lv');
+        if (k === 'stay') { done(false); return; }
+        if (k === 'go') { done(true); return; }
+        hideModalEl(m); setTimeout(function () { m.remove(); }, 300);
+        Promise.resolve().then(function () { return d.save(); }).then(function (ok) { res(ok !== false); }, function () { res(false); });
+      });
+    });
+  }
+  // 2.39.0: กดลิงก์ / เมนูในหน้าเดียวกันตอนยังไม่บันทึก = ถามด้วยป็อปอัปของเว็บ (แทนกล่องของเบราว์เซอร์) · ปิดแท็บ / รีเฟรช ยังเป็นของเบราว์เซอร์ (เปลี่ยนไม่ได้)
+  document.addEventListener('click', function (e) {
+    if (off || leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (!a) return;
+    var tg = a.getAttribute('target'); if ((tg && tg !== '_self') || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || ''; if (!href || href.charAt(0) === '#' || /^(javascript|mailto|tel|blob|data):/i.test(href)) return;
+    var u; try { u = new URL(a.href, location.href); } catch (x) { return; }
+    if (u.href.split('#')[0] === location.href.split('#')[0]) return;
+    var d = dirties.filter(function (x) { try { return x.fn(); } catch (y) { return false; } })[0]; if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    leaveAsk(d).then(function (ok) { if (ok) { leaving = true; location.href = u.href; } });
+  }, true);
   window.addEventListener('popstate', function () {
     if (skip) { skip = 0; later(); return; }
     if (busy) { depth = Math.max(0, depth - 1); try { history.pushState({ bk: ++depth }, ''); } catch (e) { /* ข้าม */ } return; }
@@ -4362,10 +4396,11 @@ var BackNav = (function () {
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   return {
     sub: function (open, close) { subs.push({ open: open, close: close }); later(); },   // หน้ารายละเอียดในหน้า
-    dirty: function (fn, msg) { dirties.push({ fn: fn, msg: msg }); },                     // งานที่ยังไม่บันทึก (ทั้งหน้า)
+    dirty: function (fn, msg, save) { dirties.push({ fn: fn, msg: msg, save: save }); },   // งานที่ยังไม่บันทึก (ทั้งหน้า) · save = ฟังก์ชันบันทึก (มีปุ่ม "บันทึกแล้วไป") · 2.39.0
     guard: function (el, fn, msg) { guards.push({ el: el, fn: fn, msg: msg }); },          // ป็อปอัปที่มีงานยังไม่บันทึก (กด Back = ถามก่อนปิด)
     // ลายเซ็นของสิ่งที่เลือก/พิมพ์ในกล่อง (เทียบก่อน-หลัง ว่าแก้แล้วหรือยัง) — ไม่นับช่องค้นหา
     sig: function (root) { if (!root) return ''; return Array.prototype.map.call(root.querySelectorAll('button.on, input:not([type=search]):not([type=file]), textarea, select'), function (x) { if (x.tagName === 'BUTTON') { var r = x.closest('[data-sid],[data-rec]'); return (r ? r.getAttribute('data-sid') || r.getAttribute('data-rec') : '') + ':' + (x.getAttribute('data-st') || x.getAttribute('data-held') || x.textContent.trim()); } return x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? 1 : 0) : x.value; }).join('|'); },
+    go: function (url) { var d = dirties.filter(function (x) { try { return x.fn(); } catch (y) { return false; } })[0]; if (!d || off) { location.href = url; return; } leaveAsk(d).then(function (ok) { if (ok) { leaving = true; location.href = url; } }); }, // 2.39.0
     sync: later, leave: function () { leaving = true; }                                     // leave = บันทึกแล้ว/ออกได้เลย
   };
 })();

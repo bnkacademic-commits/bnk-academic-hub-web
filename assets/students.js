@@ -15,7 +15,7 @@
   function rn(r) { var m = /m(\d)_(\d+)/.exec(r || ''); return m ? 'ม.' + m[1] + '/' + m[2] : r; }
   function uid() { return 'n' + Math.random().toString(36).slice(2, 9); }
   function sel(attr, opts, v) { return '<select class="sb-in" ' + attr + '>' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
-  window.addEventListener('beforeunload', function (e) { if (ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // 2.39.0: ปิดแท็บ / รีเฟรช = BackNav ถามแทน (ข้ามเมื่อกด "ไปโดยไม่บันทึก" ในป็อปอัปของเว็บแล้ว)
   if (window.BackNav) BackNav.dirty(function () { return ed.dirty; }, 'รายชื่อที่แก้ยังไม่ได้บันทึก ออกจากหน้านี้เลยไหม?');
 
   async function load(year, term) {
