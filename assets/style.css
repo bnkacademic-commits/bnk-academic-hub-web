@@ -5911,3 +5911,9 @@ body.login-page .login-wrap { justify-content: center; }
 .hr-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .hr-range input { flex: 1 1 140px; min-width: 0; }
 .ev-book-hint { margin: -4px 0 10px; }
+
+/* 2.38.5: วันกิจกรรมโรงเรียนในสมุดโฮมรูม */
+.hr-act-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed currentColor; }
+.hr-act-row b { margin-right: 4px; }
+.hr-act-row input { flex: 1 1 160px; min-width: 0; }
+.hr-act-x { border: 0; background: transparent; color: var(--danger, #dc2626); cursor: pointer; padding: 0 4px; }

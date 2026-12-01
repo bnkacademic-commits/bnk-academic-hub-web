@@ -4,7 +4,7 @@
 var HR_TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 var HR_TH_MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 var HR_DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
-var HR_KIND = { held: ['จัดกิจกรรม', '#047857', '#d1fae5'], not: ['ไม่ได้จัด', '#be123c', '#ffe4e6'], override: ['สอนวิชาอื่นแทน', '#92400e', '#fef3c7'], holiday: ['วันหยุด', '#475569', '#f1f5f9'], none: ['ยังไม่บันทึก', '#b45309', '#ffedd5'] };
+var HR_KIND = { held: ['จัดกิจกรรม', '#047857', '#d1fae5'], not: ['ไม่ได้จัด', '#be123c', '#ffe4e6'], override: ['สอนวิชาอื่นแทน', '#92400e', '#fef3c7'], activity: ['กิจกรรมโรงเรียน', '#6d28d9', '#ede9fe'], holiday: ['วันหยุด', '#475569', '#f1f5f9'], none: ['ยังไม่บันทึก', '#b45309', '#ffedd5'] };
 // 2.38.4: ช่วงของเล่ม — ทั้งเดือน = ชื่อเดือน · ไม่เต็มเดือน = "1 พ.ย. – 15 พ.ย. 2569"
 function hrRangeLabel(from, to) {
   var a = String(from || ''), b = String(to || ''); if (!a || !b) return hrMonthLabel(a.slice(0, 7));
@@ -19,7 +19,7 @@ function hrDateLabel(ymd, dow) { var p = String(ymd).split('-'); return 'วั�
 function hrCount(model, k) { return model.rows.filter(function (r) { return r.kind === k; }).length; }
 // สรุปตัวเลขสำหรับป็อปอัปก่อนส่ง
 function hrModelStats(model) {
-  return { days: model.rows.length - hrCount(model, 'holiday'), held: hrCount(model, 'held'), not: hrCount(model, 'not'), override: hrCount(model, 'override'), none: hrCount(model, 'none'), holiday: hrCount(model, 'holiday'),
+  return { days: model.rows.length - hrCount(model, 'holiday'), held: hrCount(model, 'held'), not: hrCount(model, 'not'), override: hrCount(model, 'override') + hrCount(model, 'activity'), none: hrCount(model, 'none'), holiday: hrCount(model, 'holiday'),
     photos: model.rows.reduce(function (n, r) { return n + (r.log && r.log.held ? (r.log.photos || []).length : 0); }, 0) };
 }
 async function hrFetchPhoto(roomId, id) {
@@ -45,8 +45,8 @@ async function hrBuildBookletPdf(model, opts) {
     '<div style="font-size:24px; font-weight:800; line-height:1.7;">สมุดบันทึกกิจกรรมโฮมรูม</div>' +
     '<div style="display:inline-block; font-size:16px; font-weight:700; background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:3px 16px; line-height:1.7;">ห้อง ' + esc(model.roomName) + ' · ' + esc(hrPeriodLabel(model)) + ' · ภาคเรียนที่ ' + esc(model.term) + '/' + esc(model.year) + '</div></div>';
   var tile = function (n, t, c, bg) { return '<div style="border:1px solid #e2e8f0; background:' + bg + '; border-radius:12px; padding:8px; text-align:center;"><div style="font-size:22px; font-weight:800; color:' + c + ';">' + n + '</div><div style="font-size:11px; font-weight:700; color:' + c + ';">' + t + '</div></div>'; };
-  var tiles = '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:10px;">' + tile(st.days, 'คาบโฮมรูมตามตาราง', '#334155', '#fff') + tile(st.held, 'จัดกิจกรรม', '#047857', '#ecfdf5') + tile(st.not, 'ไม่ได้จัด', '#be123c', '#fff1f2') + tile(st.override, 'สอนวิชาอื่นแทน', '#92400e', '#fffbeb') + tile(st.none, 'ยังไม่บันทึก', '#b45309', '#fff7ed') + '</div>' +
-    '<div style="font-size:13px; font-weight:700; margin-bottom:10px;">จัดกิจกรรม ' + st.held + ' ครั้ง จากคาบโฮมรูม ' + st.days + ' คาบ' + (model.from ? 'ในช่วงนี้' : 'ในเดือนนี้') + (st.override ? ' (มีคาบที่สอนวิชาอื่นแทน ' + st.override + ' คาบ)' : '') + '</div>';
+  var tiles = '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:10px;">' + tile(st.days, 'คาบโฮมรูมตามตาราง', '#334155', '#fff') + tile(st.held, 'จัดกิจกรรม', '#047857', '#ecfdf5') + tile(st.not, 'ไม่ได้จัด', '#be123c', '#fff1f2') + tile(st.override, 'วิชาอื่น / กิจกรรม', '#92400e', '#fffbeb') + tile(st.none, 'ยังไม่บันทึก', '#b45309', '#fff7ed') + '</div>' +
+    '<div style="font-size:13px; font-weight:700; margin-bottom:10px;">จัดกิจกรรม ' + st.held + ' ครั้ง จากคาบโฮมรูม ' + st.days + ' คาบ' + (model.from ? 'ในช่วงนี้' : 'ในเดือนนี้') + (st.override ? ' (มีคาบที่สอนวิชาอื่นแทน / กิจกรรมโรงเรียน ' + st.override + ' คาบ)' : '') + '</div>';
   var td = 'border:1px solid #64748b; padding:5px 7px; vertical-align:top;';
   var rowHtml = function (r) {
     var k = HR_KIND[r.kind] || HR_KIND.none, txt = r.text;

@@ -1159,14 +1159,42 @@
         if (!parts.length) throw lastErr || new Error('ไม่พบข้อมูล');
         var md = Object.assign({}, parts[0], { month: hrState.from.slice(0, 7), from: hrState.from, to: hrState.to });
         md.rows = [].concat.apply([], parts.map(function (x) { return x.rows || []; })).filter(function (r) { return r.date >= hrState.from && r.date <= hrState.to; });
+        md.acts = [].concat.apply([], parts.map(function (x) { return x.acts || []; })); // 2.38.5
         hrState.model = md;
       }
       catch (err) { box.innerHTML = '<div class="error-box">' + escapeHtml(err.message) + '</div>'; return; }
+      hrApplyActs(hrState.model); hrRenderBody();
+    }
+    // 2.38.5: วันกิจกรรมโรงเรียน — ไม่นับเป็น "ยังไม่บันทึก" · ในเล่มขึ้น "กิจกรรมโรงเรียน: ชื่อกิจกรรม"
+    function hrActKey() { return 'bnkah_hract_' + hrState.room.roomId; }
+    function hrActMarks() { try { return JSON.parse(localStorage.getItem(hrActKey()) || '{}') || {}; } catch (e) { return {}; } }
+    function hrActSave(m) { try { localStorage.setItem(hrActKey(), JSON.stringify(m)); } catch (e) { /* ข้าม */ } }
+    function hrApplyActs(md) {
+      var mk = hrActMarks();
+      (md.rows || []).forEach(function (r) {
+        if (r.kind === 'override' && /มีกิจกรรม:/.test(r.text || '')) { r.kind = 'activity'; r.text = 'กิจกรรมโรงเรียน: ' + String(r.text).split('มีกิจกรรม:').pop().trim(); } // คาบกิจกรรมที่ตั้งในปฏิทิน (เว็บเช็คชื่อ)
+        if (r.kind === 'none' && mk[r.date]) { r.kind = 'activity'; r.text = 'กิจกรรมโรงเรียน: ' + mk[r.date]; r.mark = true; }
+      });
+    }
+    function hrNoneBox() {
+      var rows = hrState.model.rows.filter(function (r) { return r.kind === 'none'; }), marked = hrState.model.rows.filter(function (r) { return r.mark; });
+      if (!rows.length && !marked.length) return '';
+      var sug = function (d) { var s = {}; (hrState.model.acts || []).forEach(function (a) { if (a.date === d) s[a.title] = 1; }); return Object.keys(s); };
+      return (rows.length ? '<div class="hr-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ยังไม่ได้บันทึกโฮมรูม ' + rows.length + ' วัน — บันทึกในเว็บเช็คชื่อแล้วกด "ดึงข้อมูลใหม่" · ถ้าวันนั้นเป็นวันกิจกรรมโรงเรียน กดบันทึกเป็นกิจกรรม (ไม่นับเป็นยังไม่บันทึก)' +
+        rows.map(function (r) {
+          return '<div class="hr-act-row" data-hr-date="' + escapeHtml(r.date) + '"><b>' + escapeHtml(formatDateThai(r.date)) + '</b>' +
+            sug(r.date).map(function (t) { return '<button type="button" class="btn btn-secondary btn-sm" data-hr-mark="' + escapeHtml(t) + '"><i class="fa-solid fa-flag" aria-hidden="true"></i> ' + escapeHtml(t) + '</button>'; }).join('') +
+            '<input type="text" maxlength="120" placeholder="ชื่อกิจกรรม" aria-label="ชื่อกิจกรรมวันที่ ' + escapeHtml(formatDateThai(r.date)) + '" /><button type="button" class="btn btn-success btn-sm" data-hr-mark=""><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกเป็นกิจกรรม</button></div>';
+        }).join('') + '</div>' : '') +
+        (marked.length ? '<div class="hr-warn info"><i class="fa-solid fa-flag" aria-hidden="true"></i> วันกิจกรรมโรงเรียน (บันทึกในเล่มแล้ว): ' + marked.map(function (r) { return escapeHtml(formatDateThai(r.date)) + ' ' + escapeHtml(String(r.text).replace(/^กิจกรรมโรงเรียน:\s*/, '')) + ' <button type="button" class="hr-act-x" data-hr-unmark="' + escapeHtml(r.date) + '" aria-label="ยกเลิก"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>'; }).join(' · ') + '</div>' : '');
+    }
+    function hrRenderBody() {
+      var box = document.getElementById('hrSendBody'), btns = document.querySelectorAll('#hrSendModal [data-hr-act]'); hrState.blob = null;
       var st = hrModelStats(hrState.model), rs = hrRoomOf(hrState.ev, hrState.room.roomId);
       var tile = function (n, t, cls) { return '<div class="hr-tile ' + cls + '"><b>' + n + '</b><span>' + t + '</span></div>'; };
-      box.innerHTML = '<div class="hr-tiles">' + tile(st.days, 'คาบตามตาราง', '') + tile(st.held, 'จัดกิจกรรม', 'ok') + tile(st.not, 'ไม่ได้จัด', 'no') + tile(st.override, 'สอนวิชาอื่นแทน', 'ov') + tile(st.none, 'ยังไม่บันทึก', 'wt') + '</div>' +
+      box.innerHTML = '<div class="hr-tiles">' + tile(st.days, 'คาบตามตาราง', '') + tile(st.held, 'จัดกิจกรรม', 'ok') + tile(st.not, 'ไม่ได้จัด', 'no') + tile(st.override, 'วิชาอื่น / กิจกรรม', 'ov') + tile(st.none, 'ยังไม่บันทึก', 'wt') + '</div>' +
         '<p class="hint" style="margin:8px 0 0;">ห้อง ' + escapeHtml(hrState.model.roomName) + ' · ' + escapeHtml(hrPeriodLabel(hrState.model)) + ' · ภาคเรียนที่ ' + escapeHtml(hrState.model.term) + '/' + escapeHtml(hrState.model.year) + ' · รูปกิจกรรม ' + st.photos + ' รูป · ครูที่ปรึกษา: ' + escapeHtml(hrState.model.advisors.join(', ') || '-') + '</p>' +
-        (st.none ? '<div class="hr-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ยังไม่ได้บันทึกโฮมรูม ' + st.none + ' วัน — บันทึกในเว็บเช็คชื่อให้ครบก่อนก็ได้ แล้วกด "ดึงข้อมูลใหม่"</div>' : '') +
+        hrNoneBox() +
         (rs && rs.submitted ? '<div class="hr-warn info"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ห้องนี้ส่งรอบนี้แล้วโดย ' + escapeHtml(rs.submitted.by) + ' (' + escapeHtml(formatDateThai(rs.submitted.at)) + ') — ส่งใหม่จะแทนฉบับเดิม</div>' : '');
       var w0 = hrWin(hrState.ev), early = todayYmd() < w0.open;
       if (early) box.insertAdjacentHTML('beforeend', '<div class="hr-warn info"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> สมุดรอบนี้ส่งได้ตั้งแต่ ' + escapeHtml(formatDateThai(w0.open)) + (hrState.ev.bookFrom ? '' : ' (รอให้จบเดือนก่อน)') + ' — ตอนนี้ดูตัวอย่าง PDF ได้</div>');
@@ -1182,6 +1210,17 @@
     (function wireHrSend() {
       var m = document.getElementById('hrSendModal'); if (!m) return;
       document.getElementById('hrSendCloseX').addEventListener('click', function () { hideModalEl(m); });
+      document.getElementById('hrSendBody').addEventListener('click', function (e) { // 2.38.5: บันทึก / ยกเลิกวันกิจกรรม
+        if (!hrState || !hrState.model) return;
+        var b = e.target.closest('[data-hr-mark]'), u = e.target.closest('[data-hr-unmark]'), mk = hrActMarks();
+        if (b) {
+          var row = b.closest('[data-hr-date]'), d = row.getAttribute('data-hr-date'), t = b.getAttribute('data-hr-mark') || row.querySelector('input').value.trim();
+          if (!t) { showToast('พิมพ์ชื่อกิจกรรมก่อน', true); row.querySelector('input').focus(); return; }
+          mk[d] = t.slice(0, 120);
+        } else if (u) { var d2 = u.getAttribute('data-hr-unmark'); delete mk[d2]; hrState.model.rows.forEach(function (r) { if (r.date === d2 && r.mark) { r.kind = 'none'; r.text = 'ยังไม่ได้บันทึก'; r.mark = false; } }); }
+        else return;
+        hrActSave(mk); hrApplyActs(hrState.model); hrRenderBody();
+      });
       ['hrFrom', 'hrTo'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () {
         var a = document.getElementById('hrFrom').value, b = document.getElementById('hrTo').value; if (!a || !b) return;
         if (a > b) { showToast('วันเริ่มต้องไม่หลังวันสุดท้าย', true); return; }
