@@ -5917,3 +5917,6 @@ body.login-page .login-wrap { justify-content: center; }
 .hr-act-row b { margin-right: 4px; }
 .hr-act-row input { flex: 1 1 160px; min-width: 0; }
 .hr-act-x { border: 0; background: transparent; color: var(--danger, #dc2626); cursor: pointer; padding: 0 4px; }
+/* 2.38.6: บันทึกย้อนหลัง · ครูที่ปรึกษาลา */
+.hr-act-row .btn { margin-left: auto; }
+.hr-lv-note { font-size: .86rem; font-weight: 600; opacity: .9; }
