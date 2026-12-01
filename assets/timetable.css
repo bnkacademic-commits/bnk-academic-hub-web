@@ -242,3 +242,5 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
 .tt-cob { font-size: .74rem; padding: 3px 8px; }
 .tt-spc.all { color: #075985; } [data-theme="dark"] .tt-spc.all { color: #7dd3fc; }
 .tt-h4 { color: var(--text); font-size: .95rem; }
+.tt-tcinfo { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+.tt-tcinfo i { color: var(--accent); width: 16px; } .tt-tcinfo li.no { color: var(--text-muted); } .tt-tcinfo li.no i { color: var(--danger); }
