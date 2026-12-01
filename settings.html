@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.38.7.011226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.38.9.011226"></script>
 <title>ตั้งค่าระบบ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.38.7.011226" />
+<link rel="stylesheet" href="assets/style.css?v=2.38.9.011226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.38.7.011226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.38.9.011226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -727,6 +727,18 @@
         <div class="mg-wrap"><div class="loading">กำลังโหลด</div></div>
         <p class="hint"><b>จัดการ</b> = ตั้งค่า (รหัส PIN · คะแนน) + เข้าส่วนคะแนนพฤติกรรมใน BNK Care Center ด้วยบัญชีเว็บส่งงาน &nbsp;|&nbsp; <b>ดูผล</b> = ดูรายงานในหน้ากิจการนักเรียนอย่างเดียว</p>
         <div style="text-align:right"><button type="button" class="btn btn-success" data-mg-save="care"><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกผู้ดูแลกิจการนักเรียน</button></div>
+      </div>
+      <div class="card mg-card" data-mgk="tt">
+        <div class="section-title"><span><i class="fa-solid fa-table-cells-large ui-icon" aria-hidden="true"></i> ผู้ดูแลการจัดตารางเรียน</span></div>
+        <div class="mg-wrap"><div class="loading">กำลังโหลด</div></div>
+        <p class="hint">ใช้หน้าจัดตารางเรียนได้ (ฉบับร่าง · คลังรายวิชา · ประกาศใช้) เมื่อเปิดระบบจัดตารางเรียนแล้ว · เปิด/ปิดระบบ อยู่ที่หน้าจัดตารางเรียน › แท็บประกาศใช้ · แยกจากผู้ดูแลข้อมูลนักเรียน</p>
+        <div style="text-align:right"><button type="button" class="btn btn-success" data-mg-save="tt"><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกผู้ดูแลการจัดตารางเรียน</button></div>
+      </div>
+      <div class="card mg-card" data-mgk="sub">
+        <div class="section-title"><span><i class="fa-solid fa-people-arrows ui-icon" aria-hidden="true"></i> ผู้ดูแลระบบสอนแทน</span></div>
+        <div class="mg-wrap"><div class="loading">กำลังโหลด</div></div>
+        <p class="hint">จัดครูสอนแทน · ล็อก · ประกาศ · ดูสรุป (มีผลเมื่อเปิดระบบสอนแทน) · เปิด/ปิดระบบและตั้งค่าอื่น อยู่ที่หน้าสอนแทน › ตั้งค่า</p>
+        <div style="text-align:right"><button type="button" class="btn btn-success" data-mg-save="sub"><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกผู้ดูแลระบบสอนแทน</button></div>
       </div>
       <div class="card mg-card" data-mgk="stu">
         <div class="section-title"><span><i class="fa-solid fa-id-card ui-icon" aria-hidden="true"></i> ผู้ดูแลข้อมูลนักเรียน</span></div>
@@ -1468,8 +1480,8 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.38.7.011226"></script>
-  <script src="assets/gallery.js?v=2.38.7.011226"></script>
-  <script src="assets/pages/settings.js?v=2.38.7.011226"></script>
+  <script src="assets/api.js?v=2.38.9.011226"></script>
+  <script src="assets/gallery.js?v=2.38.9.011226"></script>
+  <script src="assets/pages/settings.js?v=2.38.9.011226"></script>
 </body>
 </html>

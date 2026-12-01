@@ -205,7 +205,7 @@
     var mg = CF.managers.map(function (m) { return m.id; });
     var h = '<div class="sb-2col"><div class="card">' +
       row('เปิดใช้ระบบสอนแทน', B.isSuper ? 'ปิด = เห็นเฉพาะผู้ดูแลระบบ ใช้ทดลองจัดได้ · เปิด = ครูเห็นคาบสอนแทน / แจ้งเตือน / ส่งหลักฐานสั่งงาน' : 'เปิด/ปิดได้เฉพาะผู้ดูแลระบบสูงสุด', sw('cfOn', CF.enabled, !B.isSuper)) +
-      (B.isSuper ? row('ผู้ดูแลระบบสอนแทน', 'จัดครู ล็อก ประกาศ ดูสรุป (มีผลเมื่อเปิดระบบ)', '') + '<div class="sb-chips">' + chips(mg, 'managers') + addSel('managers', mg) + '</div>' : '') +
+      (B.isSuper ? row('ผู้ดูแลระบบสอนแทน', (mg.length ? mg.map(function (id) { return esc(nm[id] || id); }).join(' · ') : 'ยังไม่มี') + ' — จัดครู ล็อก ประกาศ ดูสรุป (มีผลเมื่อเปิดระบบ)', '<a class="btn btn-secondary btn-sm" href="settings.html#managers"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> ตั้งที่จัดการผู้ดูแล</a>') : '') + // 2.38.9: ย้ายไปแท็บจัดการผู้ดูแล
       row('ไม่ต้องสอนแทน', 'ผู้บริหารไม่ถูกเลือกอยู่แล้ว · เพิ่มรายชื่ออื่นได้ (เช่น ครูที่มีภาระพิเศษ)', '') + '<div class="sb-chips">' + chips(CF.exempt, 'exempt') + addSel('exempt', CF.exempt) + '</div>' +
       row('สอนแทนได้ไม่เกิน', 'ต่อคน', '<input type="number" id="cfDay" class="sb-num" min="1" max="8" value="' + CF.maxDay + '" /> คาบ/วัน · <input type="number" id="cfWeek" class="sb-num" min="1" max="40" value="' + CF.maxWeek + '" /> คาบ/สัปดาห์') +
       row('นักศึกษาฝึกสอนสอนแทนครูพี่เลี้ยงได้', 'ปกติปิด · เปิดเมื่อจำเป็น (เสนอเป็นลำดับแรก)', sw('cfInt', CF.interns)) +
@@ -224,7 +224,7 @@
   async function cfSave() {
     cfRead();
     var p = { exempt: CF.exempt, maxDay: CF.maxDay, maxWeek: CF.maxWeek, interns: CF.interns, evMode: CF.evMode, evTime: CF.evTime, evMins: CF.evMins, order: CF.order };
-    if (B.isSuper) { p.managers = CF.managers; p.enabled = document.getElementById('cfOn').checked; }
+    if (B.isSuper) { p.enabled = document.getElementById('cfOn').checked; } // 2.38.9: ผู้ดูแลตั้งที่แท็บจัดการผู้ดูแล (ไม่ส่งจากหน้านี้)
     var ph = document.getElementById('cfPhoto'); if (ph && ph.checked !== B.photo) p.photo = ph.checked;
     if (p.enabled && !B.enabled && !(await askConfirm('เปิดระบบสอนแทน — ครูจะเห็นคาบสอนแทนที่ประกาศแล้ว ได้รับแจ้งเตือน และต้องส่งหลักฐานสั่งงาน<br>ยืนยันเปิดใช้?', 'เปิดระบบสอนแทน'))) return;
     var r = await withProgress('กำลังบันทึก', function () { return apiCall('subCfgSave', p); }, { successLabel: 'บันทึกแล้ว' });
