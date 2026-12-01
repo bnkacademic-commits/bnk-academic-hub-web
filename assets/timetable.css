@@ -186,3 +186,46 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
   .tt-cn { max-width: 100%; }
 }
 .tt-pi > small { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; margin-left: 6px; }
+/* 2.39.1: แท็บย่อย "ตั้งค่า" · แผนการเรียน · คลังรายวิชา (แผน / แบบการสอน / ต้องตรวจ) · ดูอย่างเดียว */
+.tt-sub { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin: 0 0 14px; }
+.tt-subb { border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-muted); padding: 9px 14px; border-bottom: 3px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tt-subb:hover { color: var(--text); }
+.tt-subb.on { color: var(--primary); border-bottom-color: var(--primary); }
+.tt-off { font-size: .68rem; border-radius: 999px; padding: 1px 7px; background: var(--bg); color: var(--text-muted); border: 1px solid var(--border); }
+.tt-dim { opacity: .5; }
+.tt-rplan { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tt-rpg { border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+.tt-rpg > b { color: var(--text); margin-bottom: 2px; }
+.tt-rpr { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-radius: 8px; padding: 3px 4px 3px 8px; color: var(--text); font-size: .88rem; }
+.tt-rpr select.sb-in { max-width: 120px; padding: 4px 6px; font-size: .82rem; }
+.tt-rpr.pl { background: var(--primary-light); }
+.tt-rpr.fo { background: #f5f3ff; }
+[data-theme="dark"] .tt-rpr.fo { background: rgba(124, 58, 237, .18); }
+.tt-plans { display: flex; flex-direction: column; gap: 6px; }
+.tt-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tt-plan input.sb-in { max-width: 240px; }
+.tt-rpinfo { margin: 0 0 8px; font-size: .86rem; color: #5b21b6; background: #f5f3ff; border-radius: 10px; padding: 6px 10px; }
+[data-theme="dark"] .tt-rpinfo { color: #c4b5fd; background: rgba(124, 58, 237, .15); }
+.tt-part { display: inline-block; margin-top: 3px; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+.tt-part.f { background: #ede9fe; color: #5b21b6; } .tt-part.t { background: #e0f2fe; color: #075985; }
+[data-theme="dark"] .tt-part.f { background: rgba(124, 58, 237, .25); color: #c4b5fd; } [data-theme="dark"] .tt-part.t { background: rgba(14, 165, 233, .2); color: #7dd3fc; }
+.tt-cuse { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 150px; }
+.tt-plc { font-size: .72rem; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--primary-light); color: var(--primary); }
+.tt-plc.all { background: var(--bg); color: var(--text-muted); border: 1px solid var(--border); }
+.tt-plc.fo { background: #ede9fe; color: #5b21b6; }
+.tt-spc { font-size: .72rem; font-weight: 600; color: #5b21b6; }
+[data-theme="dark"] .tt-spc, [data-theme="dark"] .tt-plc.fo { color: #c4b5fd; } [data-theme="dark"] .tt-plc.fo { background: rgba(124, 58, 237, .22); }
+.tt-chkb { cursor: pointer; font: inherit; font-size: .82rem; font-weight: 600; }
+.tt-chkb.on { outline: 2px solid #f59e0b; }
+.tt-cat tr.tt-cat-chk td { background: #fffbeb; }
+[data-theme="dark"] .tt-cat tr.tt-cat-chk td { background: rgba(217, 119, 6, .1); }
+.tt-chkn { display: block; color: #b45309; font-size: .7rem; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+[data-theme="dark"] .tt-chkn { color: #fbbf24; }
+.tt-ckl { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.tt-spe { border: 1px solid #c4b5fd; background: #faf5ff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+[data-theme="dark"] .tt-spe { background: rgba(124, 58, 237, .1); border-color: #5b21b6; }
+.tt-spr { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.tt-spr select.sb-in { max-width: 150px; }
+.tt-robar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-radius: 12px; padding: 9px 14px; margin-bottom: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .9rem; }
+[data-theme="dark"] .tt-robar { background: rgba(217, 119, 6, .12); border-color: #92400e; color: #fcd34d; }
+.tt-ro .ro-ok input, .tt-ro .ro-ok select, .tt-ro .ro-ok button { opacity: 1; cursor: auto; }
