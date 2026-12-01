@@ -237,3 +237,8 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
 .tt-tcr span small, .tt-tcu span small { color: var(--text-muted); font-size: .78rem; }
 .tt-tcu { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
 .tt-tcu.off { background: var(--bg); opacity: .75; }
+/* 2.39.3: สอนร่วม / แยกส่วน · แบบการสอนทุกห้อง */
+.tt-ract { white-space: nowrap; }
+.tt-cob { font-size: .74rem; padding: 3px 8px; }
+.tt-spc.all { color: #075985; } [data-theme="dark"] .tt-spc.all { color: #7dd3fc; }
+.tt-h4 { color: var(--text); font-size: .95rem; }
