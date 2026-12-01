@@ -335,7 +335,7 @@
         a.rows.forEach(function (r) {
           // 1.80: มือถือ = แถวละคน (ชื่อบรรทัดบน · สถานะ/วันที่ส่ง/การตรวจ/ปุ่มบรรทัดล่าง — ดู .asg-table ใน style.css)
           html += '<tr>' +
-            '<td class="asg-name">' + escapeHtml(r.userName) + (r.room && r.subjectGroup ? '<small class="hint" style="display:block; margin:0;">' + escapeHtml(r.subjectGroup) + '</small>' : '') + '</td>' +
+            '<td class="asg-name">' + escapeHtml(r.userName) + specHtml(r) + (r.room && r.subjectGroup ? '<small class="hint" style="display:block; margin:0;">' + escapeHtml(r.subjectGroup) + '</small>' : '') + '</td>' +
             '<td class="asg-st">' + statusBadge(r.status) + '</td>' +
             '<td class="asg-time">' + (r.submittedAt ? formatDateTimeThai(r.submittedAt) : '<span class="asg-none">-</span>') + '</td>' +
             // 1.85.2: ป้ายการตรวจ + หมายเหตุ + ปุ่ม อยู่ในช่องเดียว (ปุ่มกว้างเท่ากัน ชิดขวา)
@@ -371,7 +371,7 @@
         '</div>' +
         '<div class="table-wrap asg-wrap"><table class="asg-table"><thead><tr><th>' + (a.roomBased ? 'ห้อง (ครูที่ปรึกษา)' : 'ชื่อ-สกุล') + '</th><th>สถานะ</th><th>วันที่ตรวจ</th><th>หมายเหตุ</th></tr></thead><tbody>';
       a.rows.forEach(function (r) {
-        h += '<tr><td class="asg-name">' + escapeHtml(r.userName) + (r.room && r.subjectGroup ? '<small class="hint" style="display:block;margin:0">' + escapeHtml(r.subjectGroup) + '</small>' : '') + '</td><td class="asg-st">' + manualStatusHtml(r) + '</td>' +
+        h += '<tr><td class="asg-name">' + escapeHtml(r.userName) + specHtml(r) + (r.room && r.subjectGroup ? '<small class="hint" style="display:block;margin:0">' + escapeHtml(r.subjectGroup) + '</small>' : '') + '</td><td class="asg-st">' + manualStatusHtml(r) + '</td>' +
           '<td class="asg-time">' + (r.submittedAt ? formatDateTimeThai(r.submittedAt) : (r.reported && r.reportedAt ? '<span class="hint" style="margin:0">แจ้งเมื่อ ' + escapeHtml(formatDateThai(String(r.reportedAt).slice(0, 10))) + '</span>' : '<span class="asg-none">-</span>')) + '</td>' +
           '<td>' + (r.note ? escapeHtml(r.note) : '<span class="asg-none">-</span>') + '</td></tr>';
       });
@@ -379,7 +379,10 @@
     }
     // ---------- 2.36.0: ปรับรายชื่อคนที่ต้องส่ง รายรอบงาน ----------
     // ปิดสวิตช์ = ไม่ต้องส่งรอบนี้ (เช่น ครูเพิ่งย้ายมา) · เปิดให้คนที่ระบบไม่ได้ใส่ = ต้องส่งรอบนี้ด้วย
-    function ajCountTx(a) { var t = []; if (a.adjAdd) t.push('เพิ่ม ' + a.adjAdd); if (a.adjSkip) t.push('ไม่ต้องส่ง ' + a.adjSkip); return t.join(' · '); }
+    function ajCountTx(a) { var t = []; if (a.adjAdd) t.push('เพิ่ม ' + a.adjAdd); if (a.adjSkip) t.push('ไม่ต้องส่ง ' + a.adjSkip); if (a.adjNote) t.push('หมายเหตุพิเศษ ' + a.adjNote); return t.join(' · '); }
+    // 2.38.7: หมายเหตุพิเศษรายคน (เหตุผล + กำหนดส่งเฉพาะคน) — ป้ายข้างชื่อในตารางสรุป
+    function specHtml(r) { var s = r && r.spec; if (!s) return ''; return '<span class="aj-spec" title="' + escapeHtml(s.r) + '"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> หมายเหตุพิเศษ' + (s.d ? ' · ส่งได้ถึง ' + escapeHtml(formatDateThai(s.d)) : '') + '<small>' + escapeHtml(s.r) + '</small></span>'; }
+    function addDays(ymd, n) { return new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
     function ajBtnHtml(a, inline) {
       if (!a.canAdj) return '';
       var tx = ajCountTx(a);
@@ -388,7 +391,7 @@
     }
     function ajSeriesBtnHtml(rounds) {
       var today = todayYmd(), cur = rounds.filter(function (a) { return a.date <= today && (a.endDate || a.date) >= today; })[0] || rounds.filter(function (a) { return a.date > today; })[0] || rounds[rounds.length - 1];
-      var n = rounds.filter(function (a) { return a.adjAdd || a.adjSkip; }).length;
+      var n = rounds.filter(function (a) { return a.adjAdd || a.adjSkip || a.adjNote; }).length;
       return '<div class="aj-btnrow"><button type="button" class="btn btn-sm btn-secondary" data-aj-ev="' + escapeHtml(cur.eventId) + '" data-aj-ser="' + escapeHtml(cur.seriesId) + '"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> ปรับรายชื่อรายรอบ' + (n ? ' <span class="aj-cnt">ปรับแล้ว ' + n + ' รอบ</span>' : '') + '</button></div>';
     }
     var _aj = null;
@@ -398,7 +401,7 @@
       m.innerHTML = '<div class="modal-box modal-box-wide mc-box"><button type="button" class="modal-close-x" data-aj-x aria-label="ปิด">✕</button>' +
         '<h3 class="mc-title"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> ปรับรายชื่อคนที่ต้องส่ง</h3><div class="mc-sub" id="ajSub"></div>' +
         '<div id="ajRound"></div>' +
-        '<div class="aj-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ปิดสวิตช์ = ไม่ต้องส่งรอบนี้ (เช่น ครูเพิ่งย้ายมา) · เปิดสวิตช์ให้คนที่ระบบไม่ได้ใส่ = ต้องส่งรอบนี้ด้วย · มีผลเฉพาะรอบนี้ ไม่กระทบรอบอื่น</div>' +
+        '<div class="aj-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ปิดสวิตช์ = ไม่ต้องส่งรอบนี้ · เปิดสวิตช์ให้คนที่ระบบไม่ได้ใส่ = ต้องส่งรอบนี้ด้วย · <b>หมายเหตุพิเศษ</b> = ใส่เหตุผล (เห็นเฉพาะเจ้าหน้าที่) และกำหนดส่งเฉพาะคน เช่น ครูย้ายมาใหม่หลังปิดรอบ · มีผลเฉพาะรอบนี้</div>' +
         '<div id="ajHead"></div><div id="ajList" class="mc-list"></div>' +
         '<div class="modal-actions mc-actions"><button type="button" class="btn btn-secondary" id="ajReset"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> คืนค่าตามระบบ</button><span class="mc-gap"></span>' +
         '<button type="button" class="btn btn-ghost btn-close" data-aj-x>ปิด</button><button type="button" class="btn btn-success" id="ajSave"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> บันทึก</button></div></div>';
@@ -409,6 +412,15 @@
           hideModalEl(m); _aj = null; return;
         }
         var f = e.target.closest('[data-ajf]'); if (f && _aj) { _aj.filter = f.getAttribute('data-ajf'); ajRender(); return; }
+        if (!_aj) return;
+        var nb = e.target.closest('[data-aj-ned]'); if (nb) { e.preventDefault(); var uid = nb.getAttribute('data-aj-ned'); _aj.ned = _aj.ned === uid ? '' : uid; ajRenderList(); var ri = document.getElementById('ajNr'); if (ri) ri.focus(); return; }
+        if (e.target.closest('[data-aj-nok]')) { // บันทึกหมายเหตุ (ในหน้าต่าง — กด "บันทึก" ด้านล่างเพื่อบันทึกจริง)
+          var u2 = _aj.ned, rr = String(document.getElementById('ajNr').value || '').trim(), dd = document.getElementById('ajNd') ? document.getElementById('ajNd').value : '';
+          if (!rr) { showToast('ใส่เหตุผลก่อน', true); document.getElementById('ajNr').focus(); return; }
+          _aj.notes[u2] = { r: rr.slice(0, 150), d: dd }; if (dd) _aj.on[u2] = true; _aj.ned = ''; ajRender(); return;
+        }
+        if (e.target.closest('[data-aj-ndel]')) { delete _aj.notes[_aj.ned]; _aj.ned = ''; ajRender(); return; }
+        if (e.target.closest('[data-aj-ncancel]')) { _aj.ned = ''; ajRenderList(); return; }
       });
       m.addEventListener('change', async function (e) {
         if (!_aj) return;
@@ -432,7 +444,7 @@
     }
     function ajChanged() {
       if (!_aj || !_aj.canEdit) return false;
-      return _aj.rows.some(function (r) { return ajWant(r) !== (r.state === 'add' ? true : r.state === 'skip' ? false : r.base); });
+      return _aj.rows.some(function (r) { return ajWant(r) !== (r.state === 'add' ? true : r.state === 'skip' ? false : r.base); }) || JSON.stringify(_aj.notes) !== _aj.notes0;
     }
     async function ajLoad(eventId, seriesId) {
       var m = ajEnsure();
@@ -445,7 +457,8 @@
         var d = await apiCall('eventAudList', { eventId: eventId });
         var on = {};
         d.rows.forEach(function (r) { on[r.id] = r.state === 'add' ? true : r.state === 'skip' ? false : r.base; });
-        _aj = { eventId: eventId, seriesId: seriesId || '', rows: d.rows, on: on, canEdit: !!d.canEdit, filter: 'in', q: '' };
+        var notes = {}; d.rows.forEach(function (r) { if (r.spec) notes[r.id] = { r: r.spec.r, d: r.spec.d || '' }; });
+        _aj = { eventId: eventId, seriesId: seriesId || '', rows: d.rows, on: on, canEdit: !!d.canEdit, filter: 'in', q: '', notes: notes, notes0: JSON.stringify(notes), ned: '', endDate: d.event.endDate || d.event.date };
         var ev = d.event, range = ev.endDate && ev.endDate !== ev.date ? formatDateThai(ev.date) + ' – ' + formatDateThai(ev.endDate) : formatDateThai(ev.date);
         document.getElementById('ajSub').textContent = ev.title + ' · กำหนดส่ง ' + range;
         document.getElementById('ajSave').hidden = !d.canEdit; document.getElementById('ajReset').hidden = !d.canEdit;
@@ -458,7 +471,7 @@
     }
     function ajRender() {
       var rows = _aj.rows, nIn = rows.filter(ajWant).length;
-      var nChg = rows.filter(function (r) { return ajWant(r) !== r.base; }).length;
+      var nChg = rows.filter(function (r) { return ajWant(r) !== r.base || _aj.notes[r.id]; }).length;
       var seg = function (k, t) { return '<button type="button" data-ajf="' + k + '" class="' + (_aj.filter === k ? 'on' : '') + '">' + t + '</button>'; };
       var q = document.getElementById('ajQ'), had = q && document.activeElement === q;
       document.getElementById('ajHead').innerHTML = '<div class="mc-tools"><div class="evk-seg mc-seg">' + seg('in', 'ต้องส่ง ' + nIn) + seg('out', 'ไม่ต้องส่ง ' + (rows.length - nIn)) + seg('chg', 'ปรับจากระบบ ' + nChg) + seg('all', 'ทั้งหมด ' + rows.length) + '</div>' +
@@ -479,7 +492,7 @@
         var w = ajWant(r);
         if (_aj.filter === 'in' && !w) return false;
         if (_aj.filter === 'out' && w) return false;
-        if (_aj.filter === 'chg' && w === r.base) return false;
+        if (_aj.filter === 'chg' && w === r.base && !_aj.notes[r.id]) return false;
         return !q || (r.name + ' ' + r.subjectGroup + ' ' + r.department).toLowerCase().indexOf(q) !== -1;
       });
       var box = document.getElementById('ajList');
@@ -490,14 +503,25 @@
         else if (!w && r.base) tag = '<span class="aj-tag skip"><i class="fa-solid fa-user-minus" aria-hidden="true"></i> ไม่ต้องส่งรอบนี้</span>';
         else if (!w) { var why = ajWhy(r); if (why) tag = '<span class="aj-tag why">' + escapeHtml(why) + '</span>'; }
         var sub = [r.subjectGroup ? sgShort(r.subjectGroup) : '', r.department ? groupLabel(r.department) : ''].filter(Boolean).join(' · ');
+        var nt = _aj.notes[r.id];
+        if (nt) tag += '<span class="aj-tag spec"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> ' + escapeHtml(nt.r) + (nt.d && w ? ' · ส่งได้ถึง ' + escapeHtml(formatDateThai(nt.d)) : '') + '</span>';
+        var nbtn = _aj.canEdit ? '<button type="button" class="aj-nbtn" data-aj-ned="' + escapeHtml(r.id) + '" title="หมายเหตุพิเศษ" aria-label="หมายเหตุพิเศษ: ' + escapeHtml(r.name) + '"><i class="fa-solid fa-' + (nt ? 'pen' : 'note-sticky') + '" aria-hidden="true"></i><span>' + (nt ? 'แก้หมายเหตุ' : 'หมายเหตุพิเศษ') + '</span></button>' : '';
+        var ed = '';
+        if (_aj.ned === r.id) {
+          var dv = nt ? nt.d : (w ? addDays(todayYmd() > _aj.endDate ? todayYmd() : _aj.endDate, 30) : '');
+          ed = '<div class="aj-ned"><label><span>เหตุผล (เห็นเฉพาะเจ้าหน้าที่ / ผู้รับผิดชอบ)</span><input type="text" id="ajNr" maxlength="150" placeholder="เช่น ย้ายมาใหม่ 15 พ.ย. 2569 · เพิ่งบรรจุ" value="' + escapeHtml(nt ? nt.r : '') + '" /></label>' +
+            (w || !r.base ? '<label><span>กำหนดส่งเฉพาะคน (ว่าง = ตามรอบ)</span><input type="date" id="ajNd" value="' + escapeHtml(dv) + '" /></label>' : '<p class="hint" style="margin:0">ไม่ต้องส่งรอบนี้ — ใส่เหตุผลอย่างเดียว</p>') +
+            '<div class="aj-nact">' + (nt ? '<button type="button" class="btn btn-ghost btn-sm" data-aj-ndel><i class="fa-solid fa-trash-can" aria-hidden="true"></i> ลบหมายเหตุ</button>' : '') + '<span class="mc-gap"></span><button type="button" class="btn btn-ghost btn-sm" data-aj-ncancel>ยกเลิก</button><button type="button" class="btn btn-success btn-sm" data-aj-nok><i class="fa-solid fa-check" aria-hidden="true"></i> ใช้หมายเหตุนี้</button></div></div>';
+        }
         return '<label class="aj-it' + (w ? '' : ' off') + '"><input type="checkbox" class="switch" role="switch" data-aju="' + escapeHtml(r.id) + '"' + (w ? ' checked' : '') + (_aj.canEdit ? '' : ' disabled') + ' aria-label="ต้องส่ง: ' + escapeHtml(r.name) + '" />' +
-          '<span class="aj-nm"><b>' + escapeHtml(r.name) + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span>' + tag + '</label>';
+          '<span class="aj-nm"><b>' + escapeHtml(r.name) + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span>' + tag + nbtn + '</label>' + ed;
       }).join('');
     }
     async function ajSave() {
       if (!_aj || !ajChanged()) return;
       var adj = ajAdjOf(), id = _aj.eventId, sid = _aj.seriesId;
-      var r = await withProgress('กำลังบันทึก', function () { return apiCall('eventAudSave', { eventId: id, add: adj.add, skip: adj.skip }); }, { successLabel: 'บันทึกรายชื่อแล้ว' });
+      var notes = _aj.notes;
+      var r = await withProgress('กำลังบันทึก', function () { return apiCall('eventAudSave', { eventId: id, add: adj.add, skip: adj.skip, notes: notes }); }, { successLabel: 'บันทึกรายชื่อแล้ว' });
       if (!r.ok) return;
       _aj.rows.forEach(function (x) { var w = ajWant(x); x.state = w === x.base ? '' : w ? 'add' : 'skip'; });
       hideModalEl(document.getElementById('ajModal')); _aj = null;
@@ -519,8 +543,9 @@
       }
       if (r.status === 'missing') {
         if (a.date > today) return '<span class="mx-c mx-wait">รอถึงกำหนด</span>';
-        if ((a.endDate || a.date) >= today) return '<span class="mx-c mx-open">รอส่ง</span>';
-        return '<span class="mx-c mx-no"><i class="fa-solid fa-xmark" aria-hidden="true"></i> ยังไม่ส่ง</span>';
+        var dueR = (r.spec && r.spec.d) || a.endDate || a.date; // 2.38.7: หมายเหตุพิเศษ = กำหนดส่งเฉพาะคน
+        if (dueR >= today) return '<span class="mx-c mx-open"' + (r.spec ? ' title="หมายเหตุพิเศษ: ' + escapeHtml(r.spec.r) + '"' : '') + '>' + (r.spec ? '<i class="fa-solid fa-note-sticky" aria-hidden="true"></i> ' : '') + 'รอส่ง</span>';
+        return '<span class="mx-c mx-no"' + (r.spec ? ' title="หมายเหตุพิเศษ: ' + escapeHtml(r.spec.r) + '"' : '') + '><i class="fa-solid fa-xmark" aria-hidden="true"></i> ยังไม่ส่ง</span>';
       }
       if (!noRv && v.status === 'reviewed') { cls = 'mx-ok'; ic = 'fa-circle-check'; txt = 'ตรวจแล้ว'; }
       else if (!noRv && v.status === 'revise') { cls = 'mx-fx'; ic = 'fa-pen'; txt = 'แก้ไข'; }
@@ -973,7 +998,7 @@
           '<div class="rep-m">' + escapeHtml(semLabel + ' · ปีการศึกษา ' + a.academicYear) + ' · <span class="badge badge-ontime">ตามกำหนด ' + cnt(a, 'onTime') + '</span> <span class="badge badge-late">หลังกำหนด ' + cnt(a, 'late') + '</span> <span class="badge badge-missing">ยังไม่ส่ง ' + cnt(a, 'missing') + '</span> · ทั้งหมด ' + a.rows.length + ' คน</div>';
         if (showNames) {
           h += '<table class="rep-tb"><thead><tr><th>ชื่อ-สกุล</th><th>สถานะ</th><th>วันเวลาที่ส่ง (ครั้งแรก)</th></tr></thead><tbody>' +
-            a.rows.map(function (r) { return '<tr><td>' + escapeHtml(r.userName) + '</td><td>' + statusBadge(r.status) + '</td><td>' + (r.submittedAt ? formatDateTimeThai(r.submittedAt) : '-') + '</td></tr>'; }).join('') + '</tbody></table>';
+            a.rows.map(function (r) { return '<tr><td>' + escapeHtml(r.userName) + (r.spec ? '<div style="font-size:11px;color:#7c3aed">หมายเหตุพิเศษ: ' + escapeHtml(r.spec.r) + (r.spec.d ? ' · ส่งได้ถึง ' + escapeHtml(formatDateThai(r.spec.d)) : '') + '</div>' : '') + '</td><td>' + statusBadge(r.status) + '</td><td>' + (r.submittedAt ? formatDateTimeThai(r.submittedAt) : '-') + '</td></tr>'; }).join('') + '</tbody></table>';
         }
         return h + '</div>';
       }).join('');
