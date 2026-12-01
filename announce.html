@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.38.3.301126"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.38.4.011226"></script>
 <title>ประกาศและปฏิทิน — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.38.3.301126" />
+<link rel="stylesheet" href="assets/style.css?v=2.38.4.011226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.38.3.301126"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.38.4.011226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -389,6 +389,13 @@
               <input id="evEndDate" type="date" />
             </div>
           </div>
+          <div id="evBookWrap" hidden><!-- 2.38.4: สมุดโฮมรูม — ช่วงของเล่ม แยกจากช่วงส่ง -->
+            <div class="field-row">
+              <div class="field"><label for="evBookFrom"><i class="fa-solid fa-book-open ui-icon" aria-hidden="true"></i> ช่วงของเล่ม ตั้งแต่ <span class="opt">ไม่บังคับ</span></label><input id="evBookFrom" type="date" /></div>
+              <div class="field"><label for="evBookTo">ถึง</label><input id="evBookTo" type="date" /></div>
+            </div>
+            <p class="hint ev-book-hint" id="evBookHint"></p>
+          </div>
           <div id="evMonthly" hidden>
             <div class="field-row ev-row3">
               <div class="field"><label for="evMFrom">ตั้งแต่เดือน</label><select id="evMFrom"></select></div>
@@ -508,7 +515,7 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.38.3.301126"></script>
-  <script src="assets/pages/announce.js?v=2.38.3.301126"></script>
+  <script src="assets/api.js?v=2.38.4.011226"></script>
+  <script src="assets/pages/announce.js?v=2.38.4.011226"></script>
 </body>
 </html>

@@ -770,8 +770,19 @@
       document.getElementById('evRvLbl').textContent = multi ? 'ตรวจทีละรอบ' : 'ตรวจงาน';
       var c2 = evCat();
       document.getElementById('evReviewField').hidden = !!(c2 && c2.noSubmission);
+      paintBookRange();
       document.querySelectorAll('#evReviewSeg [data-rvmode]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-rvmode') === evRvMode); });
     }
+    // 2.38.4: สมุดโฮมรูม (งานตามห้องแบบที่ 1) — ช่วงของเล่ม แยกจากช่วงส่ง (วันที่เริ่มต้น – วันที่สิ้นสุด)
+    function paintBookRange() {
+      var c = evCat(), w = document.getElementById('evBookWrap'), on = !!(c && c.roomMode === 1 && evRMode === 'once');
+      w.hidden = !on; if (!on) return;
+      var a = document.getElementById('evBookFrom').value, b = document.getElementById('evBookTo').value;
+      document.getElementById('evBookHint').innerHTML = a && b
+        ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> เล่มรวมบันทึก ' + escapeHtml(formatDateThai(a)) + ' – ' + escapeHtml(formatDateThai(b)) + ' · ครูส่งได้ตามช่วงวันที่ด้านบน (เริ่มส่งได้ – วันที่สิ้นสุด) · ส่งหลังวันที่สิ้นสุด = เกินกำหนด'
+        : 'ว่าง = แบบเดิม: เล่มทั้งเดือน (ตามชื่อรอบ หรือเดือนของวันที่สิ้นสุด) · ส่งได้ตั้งแต่วันที่ 1 ของเดือนถัดไป ถึง 7 วันหลังสิ้นเดือน';
+    }
+    ['evBookFrom', 'evBookTo'].forEach(function (id) { document.getElementById(id).addEventListener('change', paintBookRange); });
     document.getElementById('evRoundSeg').addEventListener('click', function (e) {
       var b = e.target.closest('[data-rmode]'); if (!b) return;
       evRMode = b.getAttribute('data-rmode');
@@ -1013,6 +1024,7 @@
       setEvExtras(ev, 'deadline'); // 1.93
       document.getElementById('evDate').value = ev.date;
       document.getElementById('evEndDate').value = (ev.endDate && ev.endDate !== ev.date) ? ev.endDate : '';
+      document.getElementById('evBookFrom').value = ev.bookFrom || ''; document.getElementById('evBookTo').value = ev.bookTo || ''; // 2.38.4
       evAud.set(ev.audience);
       document.getElementById('evMessage').value = ev.message || '';
       syncEvDatesTh();
@@ -1075,6 +1087,13 @@
       var audErr = evAud.check();
       if (audErr) { errBox.textContent = audErr; switchEvTab('period'); errBox.hidden = false; return; }
       var editId = document.getElementById('evEditId').value;
+      var bk = null;
+      if (!document.getElementById('evBookWrap').hidden) { // 2.38.4: ตรวจช่วงของเล่มก่อนถามยืนยัน
+        var bkA = document.getElementById('evBookFrom').value, bkB = document.getElementById('evBookTo').value;
+        if (!!bkA !== !!bkB) { errBox.textContent = 'ช่วงของเล่ม: ใส่ให้ครบทั้ง "ตั้งแต่" และ "ถึง" (หรือเว้นว่างทั้งคู่)'; errBox.hidden = false; return; }
+        if (bkA && bkA > bkB) { errBox.textContent = 'ช่วงของเล่ม: วันเริ่มต้องไม่หลังวันสุดท้าย'; errBox.hidden = false; return; }
+        bk = [bkA, bkB];
+      }
       var okEv = await askConfirm(
         editId ? 'ยืนยันบันทึกการแก้ไขกำหนดการนี้?' : (rspec.mode !== 'once' ? 'ยืนยันเพิ่มกำหนดการ ' + previewRounds(rspec, evDateVal).length + ' รอบในปฏิทิน?' : 'ยืนยันเพิ่มกำหนดการนี้ในปฏิทิน?'),
         editId ? 'ยืนยันการแก้ไขกำหนดการ' : 'ยืนยันการเพิ่มกำหนดการ'
@@ -1091,6 +1110,7 @@
         links: getEvLinks(), reviewMode: evRvMode // 1.88
       };
       Object.assign(evPayload, evExtrasPayload()); // 1.93
+      if (bk) { evPayload.bookFrom = bk[0]; evPayload.bookTo = bk[1]; } // 2.38.4: ช่วงของเล่ม (สมุดโฮมรูม)
       if (rspec.mode !== 'once') { evPayload.rounds = rspec; if (rspec.mode === 'monthly') evPayload.date = ''; evPayload.endDate = ''; }
       if (editId) {
         evPayload.eventId = editId;

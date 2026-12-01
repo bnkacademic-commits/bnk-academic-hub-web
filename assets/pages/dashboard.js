@@ -1059,6 +1059,7 @@
     function hrRoomOf(e, roomId) { return (e.rooms || []).filter(function (r) { return r.roomId === roomId; })[0] || null; }
     // 1.92: สมุดต้องรอจบเดือน — ส่งได้ตั้งแต่วันที่ 1 ของเดือนถัดไป · เตือน 3 วันก่อนครบกำหนด ถึง 7 วันหลังสิ้นเดือน (ตรงกับ bookWindow ใน Worker)
     function hrWin(e) {
+      if (e.roomMode === 1 && e.bookFrom) { var o0 = String(e.date || e.endDate), en0 = String(e.endDate || e.date); return { open: o0, grace: en0, remindFrom: o0 < en0 ? o0 : en0 }; } // 2.38.4: ตั้งช่วงของเล่มไว้ = ส่งได้ตามช่วงวันที่ของรอบ · เกินกำหนดหลังวันสิ้นสุด
       if (e.roomMode >= 2) { var en = String(e.endDate || e.date); return { open: String(e.date), grace: en, remindFrom: new Date(Date.parse(en + 'T00:00:00Z') - 3 * 864e5).toISOString().slice(0, 10) }; } // 1.96: ส่งไฟล์/ตรวจรายห้อง = ตามช่วงกำหนดส่ง
       var end = String(e.endDate || e.date), y = Number(end.slice(0, 4)), mo = Number(end.slice(5, 7));
       var d = function (t) { return new Date(t).toISOString().slice(0, 10); }, endT = Date.parse(end + 'T00:00:00Z'), last = Date.UTC(y, mo, 0);
@@ -1070,7 +1071,7 @@
       if (t < w.open) return t >= w.remindFrom ? 'soon' : 'wait';
       return t > w.grace ? 'no' : 'open';
     }
-    function hrSoonBtn(e, cls) { return '<button type="button" class="btn btn-secondary btn-sm ' + cls + '" disabled title="สมุดต้องรอให้จบเดือนก่อน"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> ส่งได้ตั้งแต่ ' + escapeHtml(formatDateThai(hrWin(e).open)) + '</button>'; }
+    function hrSoonBtn(e, cls) { return '<button type="button" class="btn btn-secondary btn-sm ' + cls + '" disabled title="ยังไม่ถึงช่วงส่ง"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> ส่งได้ตั้งแต่ ' + escapeHtml(formatDateThai(hrWin(e).open)) + '</button>'; }
     function hrNeedsAction(st) { return st === 'fx' || st === 'no' || st === 'open'; }
     function hrItemPending(rounds) { var rooms = (rounds[0].rooms || []); return rooms.some(function (r) { return rounds.some(function (e) { return hrNeedsAction(hrRoundState(e, r.roomId)) && e.date <= todayYmd(); }); }); }
     function hrChecklistHtml(r) {
@@ -1103,6 +1104,15 @@
     // ป็อปอัป "ส่งสมุดโฮมรูม": ดึงบันทึกจากเว็บเช็คชื่อ → สรุป → ดูตัวอย่าง PDF / ส่งเข้าระบบ
     var hrState = null;
     function hrMonthOf(e) { return String(e.endDate || e.date).slice(0, 7); }
+    // 2.38.4: ช่วงของเล่ม — ตั้งไว้ในรอบ > ชื่อรอบเป็นเดือน (เช่น "พ.ย. 2569") > เดือนของวันสิ้นสุด
+    function hrLabelMonth(lb) {
+      var m = /^\s*(\S+)\s+(\d{4})\s*$/.exec(String(lb || '')); if (!m) return '';
+      var i = TH_MONTHS_SHORT.indexOf(m[1]); if (i === -1 && typeof HR_TH_MONTHS !== 'undefined') i = HR_TH_MONTHS.indexOf(m[1]); if (i === -1) return '';
+      var y = Number(m[2]); if (y > 2400) y -= 543; return y + '-' + String(i + 1).padStart(2, '0');
+    }
+    function hrMonthRange(mo) { var y = Number(mo.slice(0, 4)), m = Number(mo.slice(5, 7)); return { from: mo + '-01', to: mo + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0') }; }
+    function hrRangeOf(e) { if (e.bookFrom && e.bookTo) return { from: e.bookFrom, to: e.bookTo }; return hrMonthRange(hrLabelMonth(e.roundLabel) || hrMonthOf(e)); }
+    function hrMonthsIn(a, b) { var out = [], y = Number(a.slice(0, 4)), m = Number(a.slice(5, 7)); while (out.length < 4) { var k = y + '-' + String(m).padStart(2, '0'); out.push(k); if (k >= b.slice(0, 7)) break; m++; if (m > 12) { m = 1; y++; } } return out; }
     // 1.96: งานตามห้อง 3 แบบ — 1 สมุดโฮมรูม (ดึงจากเว็บเช็คชื่อ) · 2 ส่งไฟล์รายห้อง · 3 ตรวจรายห้อง (ส่งนอกระบบ เจ้าหน้าที่ตรวจ)
     function hrVerb(e) { return e.roomMode === 2 ? 'ส่งไฟล์' : e.roomMode === 3 ? 'ดูสถานะ' : 'ส่งสมุด'; }
     function hrModeTag(e) { return e.roomMode === 2 ? 'งานตามห้อง · ส่งไฟล์' : e.roomMode === 3 ? 'งานตามห้อง · เจ้าหน้าที่ตรวจ' : 'งานตามห้อง'; }
@@ -1129,11 +1139,12 @@
     async function openHrSend(eventId, roomId) {
       var ev = calState.events.filter(function (x) { return x.id === eventId; })[0]; if (!ev) return;
       var room = hrRoomOf(ev, roomId) || { roomId: roomId, roomName: roomId };
-      hrState = { ev: ev, room: room, month: hrMonthOf(ev), model: null, blob: null };
+      var rg0 = hrRangeOf(ev);
+      hrState = { ev: ev, room: room, month: rg0.from.slice(0, 7), from: rg0.from, to: rg0.to, model: null, blob: null };
       if (ev.roomMode >= 2) { document.getElementById('hrSendErr').hidden = true; hrSetupModal(ev, room); showModalEl(document.getElementById('hrSendModal')); return; }
       hrSetupModal(ev, room);
       document.getElementById('hrSendTitle').textContent = 'ส่งสมุดโฮมรูม ห้อง ' + room.roomName + (ev.seriesId ? ' · รอบ ' + (ev.roundLabel || ev.roundNo) : '');
-      document.getElementById('hrMonth').value = hrState.month;
+      document.getElementById('hrFrom').value = hrState.from; document.getElementById('hrTo').value = hrState.to;
       document.getElementById('hrSendErr').hidden = true;
       showModalEl(document.getElementById('hrSendModal'));
       await hrLoadModel();
@@ -1142,16 +1153,23 @@
       var box = document.getElementById('hrSendBody'), btns = document.querySelectorAll('#hrSendModal [data-hr-act]');
       hrState.model = null; hrState.blob = null; btns.forEach(function (b) { b.disabled = true; });
       box.innerHTML = '<div class="loading">กำลังดึงบันทึกโฮมรูมจากเว็บเช็คชื่อ</div>';
-      try { hrState.model = await apiCall('hrMonthData', { roomId: hrState.room.roomId, month: hrState.month }); }
+      try { // 2.38.4: ช่วงของเล่ม (อาจคร่อมเดือน) — ดึงทีละเดือนแล้วตัดเฉพาะวันในช่วง
+        var ms = hrMonthsIn(hrState.from, hrState.to), parts = [], lastErr = null;
+        for (var mi = 0; mi < ms.length; mi++) { try { parts.push(await apiCall('hrMonthData', { roomId: hrState.room.roomId, month: ms[mi] })); } catch (e1) { lastErr = e1; } }
+        if (!parts.length) throw lastErr || new Error('ไม่พบข้อมูล');
+        var md = Object.assign({}, parts[0], { month: hrState.from.slice(0, 7), from: hrState.from, to: hrState.to });
+        md.rows = [].concat.apply([], parts.map(function (x) { return x.rows || []; })).filter(function (r) { return r.date >= hrState.from && r.date <= hrState.to; });
+        hrState.model = md;
+      }
       catch (err) { box.innerHTML = '<div class="error-box">' + escapeHtml(err.message) + '</div>'; return; }
       var st = hrModelStats(hrState.model), rs = hrRoomOf(hrState.ev, hrState.room.roomId);
       var tile = function (n, t, cls) { return '<div class="hr-tile ' + cls + '"><b>' + n + '</b><span>' + t + '</span></div>'; };
       box.innerHTML = '<div class="hr-tiles">' + tile(st.days, 'คาบตามตาราง', '') + tile(st.held, 'จัดกิจกรรม', 'ok') + tile(st.not, 'ไม่ได้จัด', 'no') + tile(st.override, 'สอนวิชาอื่นแทน', 'ov') + tile(st.none, 'ยังไม่บันทึก', 'wt') + '</div>' +
-        '<p class="hint" style="margin:8px 0 0;">ห้อง ' + escapeHtml(hrState.model.roomName) + ' · ' + escapeHtml(hrMonthLabel(hrState.model.month)) + ' · ภาคเรียนที่ ' + escapeHtml(hrState.model.term) + '/' + escapeHtml(hrState.model.year) + ' · รูปกิจกรรม ' + st.photos + ' รูป · ครูที่ปรึกษา: ' + escapeHtml(hrState.model.advisors.join(', ') || '-') + '</p>' +
+        '<p class="hint" style="margin:8px 0 0;">ห้อง ' + escapeHtml(hrState.model.roomName) + ' · ' + escapeHtml(hrPeriodLabel(hrState.model)) + ' · ภาคเรียนที่ ' + escapeHtml(hrState.model.term) + '/' + escapeHtml(hrState.model.year) + ' · รูปกิจกรรม ' + st.photos + ' รูป · ครูที่ปรึกษา: ' + escapeHtml(hrState.model.advisors.join(', ') || '-') + '</p>' +
         (st.none ? '<div class="hr-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ยังไม่ได้บันทึกโฮมรูม ' + st.none + ' วัน — บันทึกในเว็บเช็คชื่อให้ครบก่อนก็ได้ แล้วกด "ดึงข้อมูลใหม่"</div>' : '') +
         (rs && rs.submitted ? '<div class="hr-warn info"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ห้องนี้ส่งรอบนี้แล้วโดย ' + escapeHtml(rs.submitted.by) + ' (' + escapeHtml(formatDateThai(rs.submitted.at)) + ') — ส่งใหม่จะแทนฉบับเดิม</div>' : '');
       var w0 = hrWin(hrState.ev), early = todayYmd() < w0.open;
-      if (early) box.insertAdjacentHTML('beforeend', '<div class="hr-warn info"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> สมุดรอบนี้ส่งได้ตั้งแต่ ' + escapeHtml(formatDateThai(w0.open)) + ' (รอให้จบเดือนก่อน) — ตอนนี้ดูตัวอย่าง PDF ได้</div>');
+      if (early) box.insertAdjacentHTML('beforeend', '<div class="hr-warn info"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> สมุดรอบนี้ส่งได้ตั้งแต่ ' + escapeHtml(formatDateThai(w0.open)) + (hrState.ev.bookFrom ? '' : ' (รอให้จบเดือนก่อน)') + ' — ตอนนี้ดูตัวอย่าง PDF ได้</div>');
       btns.forEach(function (b) { b.disabled = early && b.getAttribute('data-hr-act') === 'send'; });
     }
     async function hrMakePdf(p) {
@@ -1160,11 +1178,15 @@
       hrState.blob = await hrBuildBookletPdf(hrState.model, { schoolName: s0.siteName || '', onProgress: function (pct, txt) { if (p) p.setProgress(pct * 0.6, txt); } });
       return hrState.blob;
     }
-    function hrFileName() { return 'สมุดโฮมรูม_' + hrState.model.roomName.replace(/\//g, '-') + '_' + hrState.model.month + '.pdf'; }
+    function hrFileName() { var m = hrState.model, full = hrPeriodLabel(m) === hrMonthLabel(m.from.slice(0, 7)); return 'สมุดโฮมรูม_' + m.roomName.replace(/\//g, '-') + '_' + (full ? m.from.slice(0, 7) : m.from + '_' + m.to) + '.pdf'; }
     (function wireHrSend() {
       var m = document.getElementById('hrSendModal'); if (!m) return;
       document.getElementById('hrSendCloseX').addEventListener('click', function () { hideModalEl(m); });
-      document.getElementById('hrMonth').addEventListener('change', function () { if (!this.value) return; hrState.month = this.value; hrLoadModel(); });
+      ['hrFrom', 'hrTo'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () {
+        var a = document.getElementById('hrFrom').value, b = document.getElementById('hrTo').value; if (!a || !b) return;
+        if (a > b) { showToast('วันเริ่มต้องไม่หลังวันสุดท้าย', true); return; }
+        hrState.from = a; hrState.to = b; hrState.month = a.slice(0, 7); hrLoadModel();
+      }); });
       m.addEventListener('click', async function (e) {
         var b = e.target.closest('[data-hr-act]'); if (!b || b.disabled || !hrState) return;
         var act = b.getAttribute('data-hr-act'), err = document.getElementById('hrSendErr'); err.hidden = true;
@@ -1191,13 +1213,13 @@
           return;
         }
         if (act === 'send') {
-          var ok = await askConfirm('ส่งสมุดโฮมรูมห้อง ' + hrState.room.roomName + ' (' + hrMonthLabel(hrState.month) + ') เข้าระบบ?', 'ยืนยันการส่งสมุดโฮมรูม');
+          var ok = await askConfirm('ส่งสมุดโฮมรูมห้อง ' + hrState.room.roomName + ' (' + hrPeriodLabel(hrState.model) + ') เข้าระบบ?', 'ยืนยันการส่งสมุดโฮมรูม');
           if (!ok) return;
           var ev = hrState.ev;
           var r = await withProgress('กำลังส่งสมุดโฮมรูม', async function (p) {
             var blob = await hrMakePdf(p);
             var file = new File([blob], hrFileName(), { type: 'application/pdf' });
-            await submitWorkFile(file, { academicYear: ev.academicYear, semester: ev.semester, categoryId: ev.categoryId, eventId: ev.seriesId ? ev.id : '', roomId: hrState.room.roomId, title: 'สมุดโฮมรูม ห้อง ' + hrState.room.roomName + ' ' + hrMonthLabel(hrState.month),
+            await submitWorkFile(file, { academicYear: ev.academicYear, semester: ev.semester, categoryId: ev.categoryId, eventId: ev.seriesId ? ev.id : '', roomId: hrState.room.roomId, title: 'สมุดโฮมรูม ห้อง ' + hrState.room.roomName + ' ' + hrPeriodLabel(hrState.model),
               onStage: function (stage) { if (stage === 'upload') p.setProgress(65, 'กำลังอัปโหลด'); else if (stage === 'finalize') p.setProgress(95, 'กำลังบันทึก'); },
               onProgress: function (fr) { p.setProgress(65 + 28 * fr); } });
             return true;

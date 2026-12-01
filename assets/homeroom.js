@@ -5,6 +5,15 @@ var HR_TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'ม
 var HR_TH_MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 var HR_DAYS = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 var HR_KIND = { held: ['จัดกิจกรรม', '#047857', '#d1fae5'], not: ['ไม่ได้จัด', '#be123c', '#ffe4e6'], override: ['สอนวิชาอื่นแทน', '#92400e', '#fef3c7'], holiday: ['วันหยุด', '#475569', '#f1f5f9'], none: ['ยังไม่บันทึก', '#b45309', '#ffedd5'] };
+// 2.38.4: ช่วงของเล่ม — ทั้งเดือน = ชื่อเดือน · ไม่เต็มเดือน = "1 พ.ย. – 15 พ.ย. 2569"
+function hrRangeLabel(from, to) {
+  var a = String(from || ''), b = String(to || ''); if (!a || !b) return hrMonthLabel(a.slice(0, 7));
+  var last = new Date(Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)), 0)).getUTCDate();
+  if (a.slice(0, 7) === b.slice(0, 7) && a.slice(8) === '01' && Number(b.slice(8)) === last) return hrMonthLabel(a.slice(0, 7));
+  var d = function (x, y) { return Number(x.slice(8)) + ' ' + HR_TH_MS[Number(x.slice(5, 7)) - 1] + (y ? ' ' + (Number(x.slice(0, 4)) + 543) : ''); };
+  return d(a, a.slice(0, 4) !== b.slice(0, 4)) + ' – ' + d(b, true);
+}
+function hrPeriodLabel(model) { return model && model.from ? hrRangeLabel(model.from, model.to) : hrMonthLabel(model && model.month); }
 function hrMonthLabel(month) { var p = String(month || '').split('-'); return p.length === 2 ? HR_TH_MONTHS[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543) : month; }
 function hrDateLabel(ymd, dow) { var p = String(ymd).split('-'); return 'วัน' + (HR_DAYS[dow] || '') + 'ที่ ' + Number(p[2]) + ' ' + HR_TH_MS[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543); }
 function hrCount(model, k) { return model.rows.filter(function (r) { return r.kind === k; }).length; }
@@ -34,10 +43,10 @@ async function hrBuildBookletPdf(model, opts) {
   var head = '<div style="text-align:center; border-bottom:2px solid #334155; padding-bottom:12px; margin-bottom:14px;">' +
     '<div style="font-size:13px; color:#64748b; font-weight:600;">' + esc(opts.schoolName || model.school || '') + '</div>' +
     '<div style="font-size:24px; font-weight:800; line-height:1.7;">สมุดบันทึกกิจกรรมโฮมรูม</div>' +
-    '<div style="display:inline-block; font-size:16px; font-weight:700; background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:3px 16px; line-height:1.7;">ห้อง ' + esc(model.roomName) + ' · ' + esc(hrMonthLabel(model.month)) + ' · ภาคเรียนที่ ' + esc(model.term) + '/' + esc(model.year) + '</div></div>';
+    '<div style="display:inline-block; font-size:16px; font-weight:700; background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:3px 16px; line-height:1.7;">ห้อง ' + esc(model.roomName) + ' · ' + esc(hrPeriodLabel(model)) + ' · ภาคเรียนที่ ' + esc(model.term) + '/' + esc(model.year) + '</div></div>';
   var tile = function (n, t, c, bg) { return '<div style="border:1px solid #e2e8f0; background:' + bg + '; border-radius:12px; padding:8px; text-align:center;"><div style="font-size:22px; font-weight:800; color:' + c + ';">' + n + '</div><div style="font-size:11px; font-weight:700; color:' + c + ';">' + t + '</div></div>'; };
   var tiles = '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:10px;">' + tile(st.days, 'คาบโฮมรูมตามตาราง', '#334155', '#fff') + tile(st.held, 'จัดกิจกรรม', '#047857', '#ecfdf5') + tile(st.not, 'ไม่ได้จัด', '#be123c', '#fff1f2') + tile(st.override, 'สอนวิชาอื่นแทน', '#92400e', '#fffbeb') + tile(st.none, 'ยังไม่บันทึก', '#b45309', '#fff7ed') + '</div>' +
-    '<div style="font-size:13px; font-weight:700; margin-bottom:10px;">จัดกิจกรรม ' + st.held + ' ครั้ง จากคาบโฮมรูม ' + st.days + ' คาบในเดือนนี้' + (st.override ? ' (มีคาบที่สอนวิชาอื่นแทน ' + st.override + ' คาบ)' : '') + '</div>';
+    '<div style="font-size:13px; font-weight:700; margin-bottom:10px;">จัดกิจกรรม ' + st.held + ' ครั้ง จากคาบโฮมรูม ' + st.days + ' คาบ' + (model.from ? 'ในช่วงนี้' : 'ในเดือนนี้') + (st.override ? ' (มีคาบที่สอนวิชาอื่นแทน ' + st.override + ' คาบ)' : '') + '</div>';
   var td = 'border:1px solid #64748b; padding:5px 7px; vertical-align:top;';
   var rowHtml = function (r) {
     var k = HR_KIND[r.kind] || HR_KIND.none, txt = r.text;
@@ -51,7 +60,7 @@ async function hrBuildBookletPdf(model, opts) {
   for (var p = 0; p < sumPages; p++) {
     var chunk = model.rows.slice(p * PER, (p + 1) * PER);
     var tbl = '<table style="width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed;"><thead><tr style="background:#f1f5f9;"><th style="' + td + ' width:30%; text-align:left;">วัน</th><th style="' + td + ' width:15%;">สถานะ</th><th style="' + td + ' text-align:left;">กิจกรรม / บันทึก</th></tr></thead><tbody>' +
-      (chunk.map(rowHtml).join('') || '<tr><td colspan="3" style="' + td + ' text-align:center; color:#94a3b8;">ไม่มีคาบโฮมรูมในเดือนนี้</td></tr>') + '</tbody></table>';
+      (chunk.map(rowHtml).join('') || '<tr><td colspan="3" style="' + td + ' text-align:center; color:#94a3b8;">ไม่มีคาบโฮมรูมในช่วงนี้</td></tr>') + '</tbody></table>';
     pages.push('<div>' + head + (p === 0 ? tiles : '') + tbl + '</div>' + (p === sumPages - 1 ? sign : '') + (sumPages > 1 ? '<div style="position:absolute; right:40px; bottom:24px; font-size:11px; color:#94a3b8;">หน้าสรุป ' + (p + 1) + '/' + sumPages + '</div>' : ''));
   }
   // หน้ารายละเอียด: หน้าละ 3 วัน (เฉพาะวันที่มีบันทึก)
@@ -70,7 +79,7 @@ async function hrBuildBookletPdf(model, opts) {
         : '<div style="width:300px; height:225px; border-radius:10px; background:#f1f5f9; color:#94a3b8; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0;">' + ((lg.photos || []).length ? 'โหลดรูปไม่สำเร็จ' : 'ไม่มีรูป') + '</div>') : '';
       return '<div style="border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:12px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><div style="font-size:15px; font-weight:800;">' + esc(hrDateLabel(r.date, r.dow)) + '</div><div style="font-size:12px; font-weight:800; padding:3px 12px; border-radius:999px; background:' + k[2] + '; color:' + k[1] + ';">' + k[0] + '</div></div><div style="display:flex; gap:14px; align-items:flex-start;"><div style="flex:1; min-width:0;">' + info + '</div>' + pic + '</div></div>';
     }).join('');
-    pages.push('<div><div style="font-size:12px; color:#64748b; font-weight:600; border-bottom:2px solid #334155; padding-bottom:8px; margin-bottom:12px;">สมุดบันทึกกิจกรรมโฮมรูม · ห้อง ' + esc(model.roomName) + ' · ' + esc(hrMonthLabel(model.month)) + '</div>' + blocks + '</div>');
+    pages.push('<div><div style="font-size:12px; color:#64748b; font-weight:600; border-bottom:2px solid #334155; padding-bottom:8px; margin-bottom:12px;">สมุดบันทึกกิจกรรมโฮมรูม · ห้อง ' + esc(model.roomName) + ' · ' + esc(hrPeriodLabel(model)) + '</div>' + blocks + '</div>');
   }
   var box = document.createElement('div');
   box.style.cssText = 'position:fixed; left:-10000px; top:0; z-index:-1;';

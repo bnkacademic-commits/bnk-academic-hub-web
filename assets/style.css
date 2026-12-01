@@ -5906,3 +5906,8 @@ body.login-page .login-wrap { justify-content: center; }
 .dep-grp .dep-ck input { width: auto; }
 .sg-auto { font-size: .86rem; }
 .sg-auto b { color: var(--text, inherit); }
+
+/* 2.38.4: ช่วงของเล่ม (สมุดโฮมรูม) */
+.hr-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hr-range input { flex: 1 1 140px; min-width: 0; }
+.ev-book-hint { margin: -4px 0 10px; }
