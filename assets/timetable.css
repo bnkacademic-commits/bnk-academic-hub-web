@@ -250,3 +250,159 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
 .tt-grades label { min-width: 0; flex-wrap: nowrap; }
 .tt-grades label span { flex: 0 0 auto; }
 .tt-grades .sb-num { width: 64px !important; flex: 0 0 64px; min-width: 0; }
+
+/* ===================== 2.40.0: หลักสูตรสถานศึกษา ===================== */
+/* แท็บบน — แถบแคปซูล เลื่อนสีนุ่ม ๆ */
+.tt-top { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; padding: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; width: fit-content; max-width: 100%; }
+.tt-top:empty { display: none; }
+.tt-topb { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; font-size: .95rem; padding: 8px 16px; border-radius: 10px; cursor: pointer; transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
+.tt-topb:hover { background: var(--surface-2); color: var(--text); }
+.tt-topb.on { background: var(--primary); color: #fff; box-shadow: 0 4px 14px rgba(11, 111, 204, .25); }
+.tt-topb.mk { margin-left: 6px; position: relative; }
+.tt-topb.mk::before { content: ''; position: absolute; left: -7px; top: 8px; bottom: 8px; width: 1px; background: var(--border); }
+@media (max-width: 640px) { .tt-top { width: 100%; display: grid; grid-template-columns: 1fr 1fr; } .tt-topb { justify-content: center; padding: 9px 8px; font-size: .9rem; } .tt-topb.mk { margin-left: 0; } .tt-topb.mk::before { display: none; } }
+
+/* ค่อย ๆ ปรากฏ (เปลี่ยนแท็บ) — ไม่วิ่งซ้ำตอนวาดใหม่ในแท็บเดิม */
+@keyframes ttFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.tt-fade { animation: ttFade .28s cubic-bezier(.2, .7, .2, 1) both; }
+#ttBody.is-reloading, #ttV.is-reloading { transition: opacity .2s ease; }
+.tt-sub .tt-subb, .tab-btn, .tt-ver, .tt-seg, .tt-bo, .cv-chip, .tt-gchip { transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+/* ป็อปอัปของหน้านี้ เปิด / ปิดนุ่มขึ้น */
+.modal-backdrop { transition: opacity .26s ease; }
+.modal-box { transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .24s ease; }
+@media (prefers-reduced-motion: reduce) { .tt-fade { animation: none; } }
+
+/* แถบบันทึกติดขอบล่างจอ */
+.tt-savebar { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 14px 0 0; padding: 10px 12px 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 8px 26px rgba(15, 23, 42, .12); transition: border-color .25s ease, box-shadow .25s ease; }
+.tt-savebar[hidden] { display: none; }
+.tt-savebar.dirty { border-color: #fbbf24; box-shadow: 0 8px 26px rgba(217, 119, 6, .16); }
+.tt-sbs { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: .9rem; color: var(--text); }
+.tt-sbs small { font-weight: 500; color: var(--text-muted); }
+.tt-sbs.w i { color: #d97706; } .tt-sbs.ok i { color: #16a34a; }
+@keyframes ttSaved { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, .45); } 100% { box-shadow: 0 0 0 12px rgba(22, 163, 74, 0); } }
+.tt-savebar.tt-saved { animation: ttSaved .8s ease-out; }
+@media (max-width: 767px) { .tt-savebar { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); padding: 8px 10px 8px 12px; } .tt-sbs small { display: none; } }
+
+/* ตัวกรองกลุ่มสาระ + เรียง */
+.tt-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.tt-fbar .tt-gchips { flex: 1; margin: 0; }
+.tt-gchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.tt-gchip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer; }
+.tt-gchip small { color: var(--text-muted); font-weight: 700; margin-left: 2px; }
+.tt-gchip:hover { border-color: var(--primary); }
+.tt-gchip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tt-gchip.on small { color: rgba(255, 255, 255, .85); }
+.tt-sortsel { width: auto !important; min-width: 150px; }
+.tt-load td.tt-rmc { font-weight: 800; white-space: nowrap; color: var(--text); }
+
+/* ตรวจกับโครงสร้างหลักสูตร */
+.tt-sck { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; margin: 0 0 10px; font-size: .88rem; color: var(--text); }
+.tt-sck > i { margin-top: 3px; }
+.tt-sck > span { flex: 1; }
+.tt-sck em { display: block; font-style: normal; margin-top: 3px; font-size: .84rem; }
+.tt-sck em.m { color: #b91c1c; } .tt-sck em.d { color: #b45309; } .tt-sck em.x { color: #6d28d9; }
+.tt-sck.ok { border-color: #86efac; background: #f0fdf4; } .tt-sck.ok > i { color: #16a34a; }
+.tt-sck.bad { border-color: #fcd34d; background: #fffbeb; } .tt-sck.bad > i { color: #d97706; }
+p.tt-sck.none { color: var(--text-muted); border-style: dashed; align-items: center; }
+.tt-sckt tr.ok td { background: rgba(22, 163, 74, .06); } .tt-sckt tr.bad td { background: rgba(217, 119, 6, .07); } .tt-sckt td { font-size: .86rem; }
+.tt-rlink { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 800; cursor: pointer; padding: 0; text-decoration: underline; }
+[data-theme="dark"] .tt-sck.ok { background: rgba(22, 163, 74, .12); border-color: #166534; }
+[data-theme="dark"] .tt-sck.bad { background: rgba(217, 119, 6, .12); border-color: #92400e; }
+[data-theme="dark"] .tt-sck em.m { color: #fca5a5; } [data-theme="dark"] .tt-sck em.d { color: #fcd34d; } [data-theme="dark"] .tt-sck em.x { color: #c4b5fd; }
+
+/* นำเข้า Excel */
+.tt-xnew { display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow: auto; padding: 6px 2px; }
+.cv-imp tr.tt-need td { background: rgba(217, 119, 6, .08); }
+.cv-impr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cv-impr.off { opacity: .55; }
+.cv-impr select { max-width: 280px; }
+
+/* ===== แท็บของครูทุกคน (curriculum.js) ===== */
+.cv-card .sb-bar { flex-wrap: wrap; }
+.cv-vis { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 14px; margin: 0 0 12px; border-radius: 12px; border: 1px dashed #c4b5fd; background: #faf5ff; color: #5b21b6; font-weight: 700; font-size: .9rem; }
+.cv-vis.on { border: 1px solid #86efac; background: #f0fdf4; color: #166534; }
+.cv-vis > span { flex: 1; }
+.cv-vis small { font-weight: 500; opacity: .8; }
+.cv-swl { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; }
+[data-theme="dark"] .cv-vis { background: rgba(124, 58, 237, .12); color: #c4b5fd; border-color: #6d28d9; }
+[data-theme="dark"] .cv-vis.on { background: rgba(22, 163, 74, .12); color: #86efac; border-color: #166534; }
+.cv-seg2 { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); margin: 10px 0 4px; flex-wrap: wrap; }
+.cv-seg2 button { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; font-size: .9rem; padding: 6px 14px; border-radius: 9px; cursor: pointer; transition: background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.cv-seg2 button small { font-weight: 600; opacity: .7; }
+.cv-seg2 button.on { background: var(--surface); color: var(--primary); box-shadow: 0 1px 6px rgba(15, 23, 42, .12); }
+.cv-seg2.sm { margin: 0; } .cv-seg2.sm button { padding: 5px 11px; font-size: .84rem; }
+.cv-rowl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; }
+.cv-rowl > b { min-width: 84px; color: var(--text); font-size: .9rem; }
+.cv-rowl select.sb-in { width: auto; min-width: 240px; max-width: 100%; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.cv-chip small { color: var(--text-muted); font-weight: 500; margin-left: 2px; }
+.cv-chip:hover { border-color: var(--primary); }
+.cv-chip.on { background: var(--primary-light); border-color: var(--primary); color: var(--primary); font-weight: 800; }
+.cv-use { margin: 10px 0 0; font-size: .86rem; color: var(--text-muted); }
+.cv-sheet { margin-top: 14px; background: var(--surface); }
+.cv-sttl { font-weight: 800; font-size: 1.02rem; color: var(--text); margin: 0 0 8px; }
+.cv-yt { display: flex; gap: 2px; border-bottom: 2px solid var(--border); margin: 4px 0 12px; overflow-x: auto; }
+.cv-yt button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--text-muted); padding: 8px 14px; border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; white-space: nowrap; transition: color .2s ease, border-color .2s ease; }
+.cv-yt button small { font-weight: 600; color: #d97706; }
+.cv-yt button.on { color: var(--primary); border-bottom-color: var(--primary); }
+.cv-2t { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.cv-2t h4 { margin: 0 0 6px; font-size: .95rem; color: var(--text); }
+@media (max-width: 900px) { .cv-2t { grid-template-columns: 1fr; } }
+table.cv-st { width: 100%; border-collapse: collapse; font-size: .88rem; color: var(--text); }
+table.cv-st th { background: var(--surface-2); text-align: left; padding: 6px; font-size: .8rem; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+table.cv-st td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+table.cv-st .cd { width: 82px; white-space: nowrap; }
+table.cv-st .n { width: 54px; text-align: center; }
+table.cv-st tr.sec td { background: var(--surface-2); font-weight: 800; color: var(--text); }
+table.cv-st tr.tot td { font-weight: 700; color: var(--text-muted); }
+table.cv-st tr.all td { font-weight: 800; border-top: 2px solid var(--text); border-bottom: 0; }
+table.cv-st tr.add td { border-bottom: 0; padding: 2px 4px 6px; }
+table.cv-st .sb-in { padding: 4px 6px; font-size: .86rem; width: 100%; }
+table.cv-st .sb-num { width: 52px; padding: 4px; }
+.cv-ef { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0 4px; }
+.cv-ef label { display: flex; flex-direction: column; gap: 4px; font-size: .84rem; font-weight: 700; color: var(--text-muted); }
+@media (max-width: 760px) { .cv-ef { grid-template-columns: 1fr 1fr; } }
+.cv-eact { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); position: sticky; bottom: 0; background: var(--surface); }
+@media (max-width: 767px) { .cv-eact { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); } }
+/* ตารางเรียน / ตารางสอน */
+.cv-sheet.wide { border: 2px solid var(--text); border-radius: 14px; padding: 10px; }
+.cv-gw { overflow-x: auto; }
+table.cv-grid { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: .84rem; }
+table.cv-grid th { background: var(--surface-2); color: var(--text); font-weight: 800; padding: 5px 2px; border-radius: 6px; text-align: center; font-size: .8rem; }
+table.cv-grid th small { display: block; font-weight: 500; font-size: .66rem; color: var(--text-muted); }
+table.cv-grid th.dh { width: 74px; background: transparent; }
+table.cv-grid th.lh { width: 34px; }
+table.cv-grid td { height: 62px; border-radius: 8px; padding: 3px; text-align: center; vertical-align: middle; border: 1px solid var(--border); position: relative; }
+table.cv-grid td.dy { background: #0f172a; color: #fff; font-weight: 800; font-size: .82rem; border: 0; padding: 2px; }
+table.cv-grid td.lu { background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(148, 163, 184, .22) 6px, rgba(148, 163, 184, .22) 12px); border: 0; }
+table.cv-grid td.lu span { display: block; font-weight: 700; color: var(--text-muted); font-size: .72rem; line-height: 1.35; }
+.cv-in { max-height: 56px; overflow: hidden; line-height: 1.2; }
+.cv-in b { display: block; font-size: .82rem; word-break: break-word; }
+.cv-in i { display: block; font-style: normal; font-size: .7rem; opacity: .85; }
+.cv-in span { display: block; font-weight: 700; font-size: .74rem; margin-top: 1px; }
+.cv-c em { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: .66rem; font-weight: 800; color: #b91c1c; }
+.cv-c.clash { box-shadow: inset 0 0 0 2px #ef4444; }
+.cv-c.sys { background: #f1f5f9; color: #475569; border-style: dashed; }
+.cv-c.k-th { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+.cv-c.k-ma { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.cv-c.k-sc { background: #dcfce7; border-color: #86efac; color: #14532d; }
+.cv-c.k-so { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+.cv-c.k-pe { background: #ffedd5; border-color: #fdba74; color: #7c2d12; }
+.cv-c.k-ar { background: #fce7f3; border-color: #f9a8d4; color: #831843; }
+.cv-c.k-wk { background: #ecfccb; border-color: #bef264; color: #365314; }
+.cv-c.k-fl { background: #e0e7ff; border-color: #a5b4fc; color: #312e81; }
+.cv-c.k-is { background: #cffafe; border-color: #67e8f9; color: #164e63; }
+.cv-c.k-ot { background: #f3e8ff; border-color: #d8b4fe; color: #581c87; }
+.cv-c.g1 { background: #fef3c7; border-color: #fcd34d; color: #78350f; }
+.cv-c.g2 { background: #ffedd5; border-color: #fdba74; color: #7c2d12; }
+.cv-c.g3 { background: #fce7f3; border-color: #f9a8d4; color: #831843; }
+.cv-c.g4 { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+.cv-c.g5 { background: #dcfce7; border-color: #86efac; color: #14532d; }
+.cv-c.g6 { background: #ede9fe; border-color: #c4b5fd; color: #4c1d95; }
+.cv-ft { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .8rem; color: var(--text-muted); margin-top: 6px; padding: 0 4px; }
+[data-theme="dark"] .cv-sheet.wide { border-color: #475569; }
+[data-theme="dark"] table.cv-grid td.dy { background: #334155; }
+[data-theme="dark"] .cv-c.sys { background: #1e293b; color: #94a3b8; }
+[data-theme="dark"] .cv-c { filter: saturate(.9) brightness(.92); }
+@media (max-width: 640px) { .tt-topb { white-space: nowrap; font-size: .84rem; gap: 6px; } }

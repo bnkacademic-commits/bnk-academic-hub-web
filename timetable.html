@@ -13,13 +13,13 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.39.5.011226"></script>
-<title>จัดตารางเรียน — BNKAcademicHub</title>
+<script src="assets/pages/common-ac11be51.js?v=2.40.0.021226"></script>
+<title>หลักสูตรสถานศึกษา — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="BNKAcademicHub" />
-<meta property="og:title" content="จัดตารางเรียน — BNKAcademicHub" />
+<meta property="og:title" content="หลักสูตรสถานศึกษา — BNKAcademicHub" />
 <meta property="og:description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
 <meta property="og:url" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/timetable.html" />
 <meta property="og:image" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/assets/og.jpg?v=2.31.1" />
@@ -27,29 +27,35 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.39.5.011226" />
-<link rel="stylesheet" href="assets/substitute.css?v=2.39.5.011226" />
-<link rel="stylesheet" href="assets/timetable.css?v=2.39.5.011226" />
-<script src="assets/pages/common-2ec322a4.js?v=2.39.5.011226"></script>
+<link rel="stylesheet" href="assets/style.css?v=2.40.0.021226" />
+<link rel="stylesheet" href="assets/substitute.css?v=2.40.0.021226" />
+<link rel="stylesheet" href="assets/timetable.css?v=2.40.0.021226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.40.0.021226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
-  <!-- 2.20.0: ระบบจัดตารางเรียน / ตารางสอน — ฉบับร่างหลายฉบับ · จัดอัตโนมัติบนเบราว์เซอร์ · ประกาศใช้ (ส่งให้เว็บเช็คชื่อ) เมื่อเปิดระบบแล้ว
+  <!-- 2.20.0: ระบบจัดตารางเรียน / ตารางสอน (2.40.0: อยู่ในแท็บ "จัดตารางเรียน" ของหน้าหลักสูตรสถานศึกษา) — ฉบับร่างหลายฉบับ · จัดอัตโนมัติบนเบราว์เซอร์ · ประกาศใช้ (ส่งให้เว็บเช็คชื่อ) เมื่อเปิดระบบแล้ว
        ปิดอยู่ (ค่าเริ่มต้น) = เห็นเฉพาะผู้ดูแลระบบสูงสุด / แอดมินระบบ · โค้ดอยู่ที่ assets/timetable.js · timetable.css -->
   <div class="container">
     <div class="page-header">
       <div>
-        <h1><i class="fa-solid fa-table-cells-large ui-icon" style="color:var(--primary)" aria-hidden="true"></i> จัดตารางเรียน</h1>
-        <p>ฉบับร่างตารางเรียน / ตารางสอน · จัดอัตโนมัติตามเงื่อนไข · แก้เองได้ · ประกาศใช้ส่งไปเว็บเช็คชื่อ</p>
+        <h1><i class="fa-solid fa-table-cells-large ui-icon" style="color:var(--primary)" aria-hidden="true"></i> หลักสูตรสถานศึกษา</h1>
+        <p id="ttLead">โครงสร้างหลักสูตร · ตารางเรียน · ตารางสอน</p>
       </div>
     </div>
-    <div id="ttOff"></div>
-    <div id="ttDraft"></div>
-    <div class="tabs" id="ttTabs" role="tablist"></div>
-    <div id="ttBody"><div class="loading">กำลังโหลด...</div></div>
+    <!-- 2.40.0: หลักสูตรสถานศึกษา — แท็บบน: โครงสร้างหลักสูตร · ตารางเรียน · ตารางสอน (ครูทุกคนเมื่อเปิด) · จัดตารางเรียน (แอดมิน / ผู้ดูแล) -->
+    <div class="tt-top" id="ttTop" role="tablist"></div>
+    <div id="ttV"><div class="loading">กำลังโหลด...</div></div>
+    <div id="ttMk" hidden>
+      <div id="ttOff"></div>
+      <div id="ttDraft"></div>
+      <div class="tabs" id="ttTabs" role="tablist"></div>
+      <div id="ttBody"></div>
+    </div>
   </div>
   <div id="app-footer"></div>
-  <script src="assets/api.js?v=2.39.5.011226"></script>
-  <script src="assets/timetable.js?v=2.39.5.011226"></script>
+  <script src="assets/api.js?v=2.40.0.021226"></script>
+  <script src="assets/curriculum.js?v=2.40.0.021226"></script>
+  <script src="assets/timetable.js?v=2.40.0.021226"></script>
 </body>
 </html>

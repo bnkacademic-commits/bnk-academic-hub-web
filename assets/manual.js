@@ -393,6 +393,19 @@ MANUAL_TOPICS.push({
     'หน้าเว็บเช็คชื่อที่เปิดค้างไว้ก่อนประกาศ บันทึกข้อมูลอื่นได้ตามปกติ — ระบบใช้ตารางล่าสุดให้เอง (ไม่บันทึกตารางเก่าทับ)']
 });
 MANUAL_TOPICS.push({
+  id: 'curr', group: 'common', title: 'หลักสูตรสถานศึกษา · โครงสร้าง · ตารางเรียน / ตารางสอน', icon: 'fa-sitemap', roles: 'tseai', need: function (s) { return !!(s && s.tt); },
+  lead: 'เมนู "หลักสูตรสถานศึกษา" (2.40) — แท็บ โครงสร้างหลักสูตร · ตารางเรียน · ตารางสอน ครูทุกคนดูได้เมื่อผู้ดูแลเปิด · แท็บ "จัดตารางเรียน" เห็นเฉพาะแอดมิน / ผู้ดูแลการจัดตาราง',
+  figs: [],
+  tips: ['โครงสร้างหลักสูตร: เลือก ม.ต้น / ม.ปลาย → แผนการเรียน → รุ่น (ปีที่เข้า) → ม.1 / ม.2 / ม.3 · ภาค 1 และภาค 2 อยู่คู่กัน · คาบ/สัปดาห์ = ชม. ÷ 20 · ส่งออก Excel / รูป / PDF ได้',
+    'ผู้ดูแล: "นำเข้าจาก Excel" อ่านไฟล์โครงสร้างแบบแผ่นละแผน (หัว "… ปีการศึกษา 2569 - 2571" · "ชั้นมัธยมศึกษาปีที่ …" · หัวตาราง รหัสวิชา / ชื่อวิชา / นก. / ชม.) แล้วเลือกแผนที่ตรงกัน · แผน + รุ่น เดียวกัน = บันทึกทับ · "คัดลอกเป็นรุ่นใหม่" ใช้กับรุ่นถัดไป',
+    'ห้องใช้โครงสร้างตามแผนของห้อง (ตั้งค่า › ห้องเรียน) + รุ่นที่เข้า — ขึ้นปีใหม่ห้องเลื่อนชั้นแล้วยังใช้โครงสร้างรุ่นเดิมจนจบ',
+    'ภาระงานสอน: "ใส่วิชาตามแผนการเรียน" ห้องที่มีโครงสร้าง = ใส่ตามโครงสร้างของภาคเรียนนั้น · แถบ "โครงสร้าง …" บอกครบ / ขาด / คาบไม่ตรง · "ตรวจทุกห้อง" ดูรวมทุกห้อง',
+    'ตารางเรียน / ตารางสอน = ตารางที่ใช้อยู่ในเว็บเช็คชื่อ (ประกาศแล้วเท่านั้น ไม่เห็นฉบับร่าง) · มีตารางภาคเรียนหน้าที่ประกาศล่วงหน้า = มีปุ่มสลับดู · บันทึกเป็นรูป / PDF (A4)',
+    'เปิด / ปิดให้ครูดู: แถบด้านบนของแต่ละแท็บ หรือ จัดตารางเรียน › ตั้งค่า › ระบบ (แยกโครงสร้าง กับ ตาราง) · นักศึกษาฝึกสอนเห็นเฉพาะตารางสอนของตัวเอง + ครูพี่เลี้ยง',
+    'จัดตารางเรียน: แถบ "บันทึก" ติดขอบล่างจอ (แท็บจัดตาราง / ภาระงานสอน) · "ล้างการจัดลงตาราง" เอาคาบออกทุกห้องแต่เก็บรายวิชา / ครูไว้ (กดเลิกทำได้) · ตัวกรองกลุ่มสาระ + เรียงตามรหัส / ชื่อ · ภาระงานสอนเลือก "ทุกห้อง" ดูทีละกลุ่มสาระได้',
+    'คลังรายวิชา: "นำเข้า Excel" (ไฟล์สำรวจรายวิชา / ฟอร์ม / ไฟล์ที่ส่งออก) อ่านรหัส · ชื่อ · หน่วยกิต — วิชาที่ซ้ำ / ใกล้เคียงต้องเลือกทีละรายการ · "ส่งออก" เก็บไว้ · "ฟอร์ม" ฟอร์มเปล่า']
+});
+MANUAL_TOPICS.push({
   id: 'students', group: 'staff', title: 'ข้อมูลนักเรียน · คลังรายวิชา', icon: 'fa-id-card', roles: 'tsea', need: function (s) { return !!(s && (s.stu || s.tt)); },
   lead: 'เมนู "ข้อมูลนักเรียน" (2.38) — รายชื่อนักเรียน · นำเข้าจาก Excel · เลื่อนชั้น · ครูที่ปรึกษา แก้ที่นี่ที่เดียว (ข้อมูลอยู่ที่เว็บเช็คชื่อ ใช้ร่วมกับ Care Center / ชุมนุม / แนะแนว) · และแท็บ "คลังรายวิชา" ในหน้าจัดตารางเรียน',
   figs: [
@@ -419,7 +432,7 @@ MANUAL_TOPICS.push({
     'ใบลา: ผู้บังคับบัญชา 1 = รองฯ กลุ่มบริหารงานบุคคล · ผู้บังคับบัญชา 2 = ผู้อำนวยการ · ผู้ตรวจสอบสถิติพิมพ์ในตั้งค่าหน้าแจ้งลา',
     'ช่องชื่อที่เคยพิมพ์ไว้ (ข้อมูลหัวกระดาษ ผอ. / ตั้งค่าใบลา) จะถูกใช้เป็นผู้ลงนามแทน — ลบให้ว่างเพื่อใช้ชื่อจากบัญชี']
 });
-var MANUAL_SLOT = { homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttver: 'timetable', ttmid: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
+var MANUAL_SLOT = { homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttver: 'timetable', ttmid: 'timetable', curr: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
   directory: 'directory', orders: 'orders', certs: 'certs', gallery: 'gallery', bell: '_last', report: '_last', tips: '_last' };
 // 2.34.4: คู่มือ 3 เล่ม — เว็บส่งงาน (hub) · เว็บเช็คชื่อ (att) · BNK Care Center (care) · หัวข้อที่ไม่มี book = เว็บส่งงาน
 var MANUAL_BOOKS = [

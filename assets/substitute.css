@@ -132,3 +132,10 @@ input[type="search"].sb-in { min-width: 200px; }
 [data-theme="dark"] .sb-tt summary i.k-o { background: #64748b; border-color: #64748b; }
 [data-theme="dark"] .sb-tt summary i.k-a { background: rgba(139, 92, 246, .3); border-color: #6d28d9; color: #ddd6fe; }
 [data-theme="dark"] .sb-ttx .k-s { color: #fdba74; } [data-theme="dark"] .sb-ttx .k-n { color: #fca5a5; } [data-theme="dark"] .sb-ttx .k-a { color: #c4b5fd; }
+
+/* 2.40.0: หน้าตั้งค่าสอนแทน — ข้อความไม่ถูกบีบ · ช่องกรอก / ปุ่มยาวลงบรรทัดของตัวเอง (เดิมเบียดจนตัดขอบ) */
+.sb-row > div:first-child { flex: 1 1 auto; min-width: 0; }
+.sb-row small { display: block; line-height: 1.5; }
+.sb-row.st { flex-direction: column; align-items: stretch; gap: 8px; }
+.sb-row.st .r { white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sb-row .switch { margin-left: 4px; }
