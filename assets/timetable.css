@@ -244,3 +244,9 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
 .tt-h4 { color: var(--text); font-size: .95rem; }
 .tt-tcinfo { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
 .tt-tcinfo i { color: var(--accent); width: 16px; } .tt-tcinfo li.no { color: var(--text-muted); } .tt-tcinfo li.no i { color: var(--danger); }
+/* 2.39.5: บันทึกแผนการเรียนของห้อง · ช่องจำนวนห้องไม่ล้นกรอบ */
+.tt-rpbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.tt-grades { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+.tt-grades label { min-width: 0; flex-wrap: nowrap; }
+.tt-grades label span { flex: 0 0 auto; }
+.tt-grades .sb-num { width: 64px !important; flex: 0 0 64px; min-width: 0; }
