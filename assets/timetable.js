@@ -184,16 +184,16 @@
   }
   // 2.39.1: เรียงแท็บตามลำดับงาน · ห้องเรียน / โครงคาบ / เงื่อนไข / ห้องคอม / ระบบ = แท็บย่อยของ "ตั้งค่า"
   function tabList() { if (!D) return [['cat', 'fa-book', 'คลังรายวิชา'], ['term', 'fa-tower-broadcast', 'การแสดงผล (เว็บเช็คชื่อ)'], ['set', 'fa-gear', 'ตั้งค่า']]; return [['grid', 'fa-table-cells', 'จัดตาราง'], ['load', 'fa-list-check', 'ภาระงานสอน'], ['cat', 'fa-book', 'คลังรายวิชา'], ['term', 'fa-tower-broadcast', 'การแสดงผล (เว็บเช็คชื่อ)'], ['pub', 'fa-paper-plane', 'ประกาศใช้'], ['set', 'fa-gear', 'ตั้งค่า']]; }
-  function subList() { if (!D) return [['sys', 'fa-user-shield', 'ระบบ']]; return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['comp', 'fa-computer', 'ห้องคอมพิวเตอร์' + (D.rules.compOn ? '' : ' <span class="tt-off">ปิด</span>')], ['sys', 'fa-user-shield', 'ระบบ']]; }
+  function subList() { if (!D) return [['tch', 'fa-chalkboard-user', 'ครู (เว็บเช็คชื่อ)'], ['sys', 'fa-user-shield', 'ระบบ']]; return [['rooms', 'fa-door-open', 'ห้องเรียน (' + rooms().length + ')'], ['frame', 'fa-clock', 'โครงคาบ'], ['rule', 'fa-ban', 'เงื่อนไข / กันเวลา'], ['comp', 'fa-computer', 'ห้องคอมพิวเตอร์' + (D.rules.compOn ? '' : ' <span class="tt-off">ปิด</span>')], ['tch', 'fa-chalkboard-user', 'ครู (เว็บเช็คชื่อ)'], ['sys', 'fa-user-shield', 'ระบบ']]; }
   function subBar() { if (st.tab !== 'set') return ''; return '<div class="tt-sub" role="tablist">' + subList().map(function (x) { return '<button type="button" class="tt-subb' + (x[0] === st.sub ? ' on' : '') + '" data-tt-sub="' + x[0] + '">' + ic(x[1]) + ' ' + x[2] + '</button>'; }).join('') + '</div>'; }
   function isSub(k) { return st.tab === 'set' && st.sub === k; }
   function show() {
     paintDraftBar();
-    if (['rooms', 'frame', 'rule', 'comp', 'sys'].indexOf(st.tab) !== -1) { st.sub = st.tab; st.tab = 'set'; }
+    if (['rooms', 'frame', 'rule', 'comp', 'tch', 'sys'].indexOf(st.tab) !== -1) { st.sub = st.tab; st.tab = 'set'; }
     if (!tabList().some(function (x) { return x[0] === st.tab; })) st.tab = tabList()[0][0];
     if (st.tab === 'set' && !subList().some(function (x) { return x[0] === st.sub; })) st.sub = subList()[0][0];
     tabsEl.innerHTML = tabList().map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-tt-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
-    if (st.tab === 'set') { ({ rooms: showRooms, frame: showFrame, rule: showRule, comp: showComp, sys: showSys })[st.sub](); return; }
+    if (st.tab === 'set') { ({ rooms: showRooms, frame: showFrame, rule: showRule, comp: showComp, tch: showTch, sys: showSys })[st.sub](); return; }
     ({ load: showLoad, grid: showGrid, pub: showPub, term: showTerm, cat: showCat })[st.tab]();
   }
 
@@ -456,6 +456,21 @@
       '<div class="sb-row"><div><b>ผู้ดูแลการจัดตาราง</b><small>' + (B.managers.length ? B.managers.map(function (m) { return esc((PMAP[m.id] || {}).name || m.id); }).join(' · ') : 'ยังไม่มี') + '</small></div><a class="btn btn-secondary btn-sm" href="settings.html#managers">' + ic('fa-user-shield') + ' ตั้งที่จัดการผู้ดูแล</a></div>' +
       '<div class="sb-row"><div><b>' + ic('fa-lock') + ' ล็อกคลังรายวิชา</b><small>ล็อก = ซ่อนปุ่ม "ลบทั้งหมด" ในคลังรายวิชา (แก้ / เพิ่ม / ลบทีละวิชา ได้ตามปกติ)</small></div><div class="r"><label class="switch"><input type="checkbox" id="ttCatLock"' + (CATLOCK ? ' checked' : '') + ' /><span class="slider"></span></label></div></div>'
       : '<p class="cb-mut">ตั้งค่าได้เฉพาะผู้ดูแลระบบสูงสุด · ตอนนี้ระบบ' + (B.enabled ? 'เปิด' : 'ปิด') + 'อยู่ · คลังรายวิชา' + (CATLOCK ? 'ล็อกอยู่' : 'ไม่ได้ล็อก') + '</p>') + '</div>';
+    body.innerHTML = subBar() + h;
+  }
+  // 2.39.2: แท็บย่อย ครู (เว็บเช็คชื่อ) — เว็บส่งงานเป็นต้นทาง · ผู้บริหาร / เจ้าหน้าที่ที่มีคาบสอน · ครูที่ไม่มีบัญชีตั้งย้ายออกได้
+  var TC = null, tcBusy = false;
+  async function showTch(fresh) {
+    if (!TC || fresh) { body.innerHTML = subBar() + '<div class="loading">กำลังโหลดรายชื่อครู...</div>'; try { TC = await apiCall('ttTeachGet', {}); } catch (e) { body.innerHTML = subBar() + '<div class="card">' + err(e.message) + '</div>'; return; } }
+    if (!isSub('tch')) return;
+    var att = TC.att, un = att ? att.filter(function (t) { return !t.hubId && !t.sys; }).sort(function (a, b) { return (a.inactive - b.inactive) || a.name.localeCompare(b.name, 'th'); }) : [], sys = att ? att.filter(function (t) { return t.sys; }) : [], linked = att ? att.filter(function (t) { return t.hubId; }).length : 0;
+    var h = '<div class="card ro-ok"><h3 style="margin-top:0">' + ic('fa-arrows-rotate ui-icon') + ' ครูในเว็บเช็คชื่อ — ตามเว็บส่งงาน</h3><p class="cb-mut" style="margin-top:-4px">สร้างบัญชี · แก้ชื่อ · เปลี่ยนกลุ่มสาระ · ย้ายออก / คืนสิทธิ์ ที่ จัดการบัญชี → ส่งไปเว็บเช็คชื่อให้ทันที (ครูใหม่ขึ้นแม้ยังไม่มีคาบสอน · ตารางเปลี่ยนเมื่อประกาศใช้เท่านั้น) · เปลี่ยนชื่อ = ชื่อในวิชาเปลี่ยนตาม · ครูสมมติไม่ยุ่ง</p>' +
+      '<div class="tt-tcs"><span class="sb-chip ok">' + ic('fa-users') + ' ส่งจากเว็บส่งงาน ' + TC.roster + ' คน</span>' + (att ? '<span class="sb-chip gr">' + ic('fa-link') + ' เชื่อมแล้วในเว็บเช็คชื่อ ' + linked + ' คน</span><span class="sb-chip">' + ic('fa-user-slash') + ' ไม่มีบัญชี ' + un.length + '</span><span class="sb-chip">' + ic('fa-gear') + ' ครูสมมติ ' + sys.length + '</span>' : '<span class="sb-chip bad">เชื่อมเว็บเช็คชื่อไม่ได้</span>') + '<span class="sb-sp"></span><button type="button" class="btn btn-secondary btn-sm" data-tc-sync>' + ic('fa-paper-plane') + ' ส่งรายชื่อตอนนี้</button></div></div>';
+    h += '<div class="sb-2col"><div class="card ro-ok"><h3 style="margin-top:0">' + ic('fa-user-tie ui-icon') + ' ผู้บริหาร / เจ้าหน้าที่ที่มีคาบสอน</h3><p class="cb-mut" style="margin-top:-4px">ครูทุกคนส่งไปให้เอง · ผู้บริหารและเจ้าหน้าที่ส่งเฉพาะคนที่ติ๊ก (เลือกเป็นผู้สอนในเว็บเช็คชื่อได้)</p><div class="tt-tcl">' +
+      (TC.staff.length ? TC.staff.map(function (u) { return '<label class="tt-ck tt-tcr"><input type="checkbox" data-tc-on="' + esc(u.id) + '"' + (u.on ? ' checked' : '') + ' /> <span><b>' + esc(u.name) + '</b><small>' + esc(u.kind + (u.pos ? ' · ' + u.pos : '')) + '</small></span></label>'; }).join('') : '<p class="cb-mut">ไม่มี</p>') +
+      '</div><button type="button" class="btn btn-success btn-sm" data-tc-save style="margin-top:10px">' + ic('fa-floppy-disk') + ' บันทึก + ส่งรายชื่อ</button></div>';
+    h += '<div class="card ro-ok"><h3 style="margin-top:0">' + ic('fa-user-slash ui-icon') + ' ครูที่ไม่มีบัญชีในเว็บส่งงาน</h3><p class="cb-mut" style="margin-top:-4px">เช่น ครูที่ย้ายก่อนมีระบบ · ครูต่างชาติ — "ย้ายออก" = ไม่ขึ้นในรายการเลือกครู (ประวัติเช็คชื่อยังอยู่ · กดอีกครั้งเพื่อกู้คืน) · มีผลทันที</p>' +
+      (!att ? err('เชื่อมเว็บเช็คชื่อไม่ได้') : un.length ? '<div class="tt-tcl">' + un.map(function (t) { return '<div class="tt-tcu' + (t.inactive ? ' off' : '') + '"><span><b>' + esc(t.name) + '</b><small>' + esc(t.dept || 'ไม่ระบุกลุ่มสาระ') + (t.foreign ? ' · ครูต่างชาติ' : '') + (t.inactive ? ' · ย้ายออกแล้ว' : '') + '</small></span><button type="button" class="btn btn-sm ' + (t.inactive ? 'btn-secondary' : 'btn-ghost tt-danger') + '" data-tc-act="' + esc(t.id) + '|' + (t.inactive ? 0 : 1) + '" data-tc-name="' + esc(t.name) + '">' + ic(t.inactive ? 'fa-rotate-left' : 'fa-user-minus') + ' ' + (t.inactive ? 'กู้คืน' : 'ย้ายออก') + '</button></div>'; }).join('') + '</div>' : '<p class="cb-mut">ไม่มี — ครูทุกคนในเว็บเช็คชื่อเชื่อมบัญชีแล้ว (ยกเว้นครูสมมติ)</p>') + '</div></div>';
     body.innerHTML = subBar() + h;
   }
   function groupsAll() { var g = {}; B.people.forEach(function (p) { if (p.group) g[p.group] = 1; }); return Object.keys(g).sort(); }
@@ -1030,7 +1045,7 @@
   });
   body.addEventListener('change', function (e) { if (st.tab === 'term' && e.target.id === 'tmSY') { tmYear = e.target.value; showTerm(); } });
   // ---------- แท็บ ประกาศใช้ ----------
-  function bName(k) { if (!k) return ''; if (k.indexOf('x:') === 0) return k.slice(2); return D.bnames[k] || tName(k); }
+  function bName(k) { if (!k) return ''; if (k.indexOf('x:') === 0) return k.slice(2); return PMAP[k] ? PMAP[k].name : (D.bnames[k] || tName(k)); } // 2.39.2: ชื่อตามบัญชีปัจจุบัน (เว็บเช็คชื่อชื่อเดียวกันแล้ว)
   function pubSubjects() {
     return D.courses.map(function (c) {
       var sch = [];
@@ -1174,9 +1189,9 @@
     }
     if ((t = e.target.closest('[data-tt-tab]'))) { if (dirty) autoSave(); st.tab = t.getAttribute('data-tt-tab'); st.sel = null; show(); return; }
     if ((t = e.target.closest('[data-tt-sub]'))) { if (dirty) autoSave(); st.sub = t.getAttribute('data-tt-sub'); show(); return; }
-    if (!D) return;
+    if (!D && !isSub('tch')) return;
     // 2.39.0: ฉบับที่ประกาศแล้ว / ปีที่จัดเก็บ = ดูอย่างเดียว
-    if (RO && body.contains(e.target) && st.tab !== 'cat' && st.tab !== 'term' && !isSub('sys') && !e.target.closest('.ro-ok')) {
+    if (RO && body.contains(e.target) && st.tab !== 'cat' && st.tab !== 'term' && !isSub('sys') && !isSub('tch') && !e.target.closest('.ro-ok')) {
       var roBad = e.target.closest('[data-tt-addcat],[data-tt-addc],[data-tt-rmc],[data-tt-addx],[data-tt-rmx],[data-tt-copyroom],[data-tt-addb],[data-tt-rmb],[data-tt-auto],[data-tt-lock],[data-tt-unplace],[data-tt-pub],[data-blk],[data-blkdef],[data-blkapply]') || (st.tab === 'grid' && st.sel && e.target.closest('[data-cell]') && !e.target.closest('[data-seg="' + st.sel + '"]'));
       if (roBad) { showToast('ฉบับนี้ดูได้อย่างเดียว — กด "แก้ต่อเป็นฉบับใหม่" ถ้าจะแก้', true); return; }
     }
@@ -1204,6 +1219,13 @@
         others.forEach(function (r) { src.forEach(function (c) { var n = clone(c); n.id = uid(); n.room = r; delete n.src; D.courses.push(n); }); });
         setDirty(true); showLoad(); return;
       }
+    }
+    if (isSub('tch') && !tcBusy) { // 2.39.2
+      var tcR = null;
+      if (e.target.closest('[data-tc-sync]')) { tcR = await withProgress('กำลังส่งรายชื่อครูไปเว็บเช็คชื่อ', function () { return apiCall('ttTeachSync', {}); }, { successLabel: 'ส่งแล้ว' }); }
+      else if (e.target.closest('[data-tc-save]')) { var ids = Array.prototype.map.call(body.querySelectorAll('[data-tc-on]:checked'), function (x) { return x.getAttribute('data-tc-on'); }); tcR = await withProgress('กำลังบันทึก + ส่งรายชื่อครู', function () { return apiCall('ttTeachSave', { teachIds: ids }); }, { successLabel: 'บันทึกแล้ว' }); }
+      else if ((t = e.target.closest('[data-tc-act]'))) { var ta = t.getAttribute('data-tc-act').split('|'), tn = t.getAttribute('data-tc-name'); if (ta[1] === '1' && !(await askConfirm('ตั้ง <b>' + esc(tn) + '</b> เป็นย้ายออก?<br>ไม่ขึ้นในรายการเลือกครูของเว็บเช็คชื่อ · ประวัติยังอยู่ · กู้คืนได้', 'ย้ายออก'))) return; tcR = await withProgress(ta[1] === '1' ? 'กำลังตั้งย้ายออก' : 'กำลังกู้คืน', function () { return apiCall('ttTeachActive', { id: ta[0], on: ta[1] === '1', name: tn }); }, { successLabel: ta[1] === '1' ? 'ย้ายออกแล้ว' : 'กู้คืนแล้ว' }); }
+      if (tcR) { if (tcR.ok) { TC = tcR.data; var sy = tcR.data.sync; if (sy && sy.ok && (sy.added || sy.renamed || sy.updated || sy.linked || sy.inactive)) showToast('เว็บเช็คชื่อ: เพิ่ม ' + (sy.added || 0) + ' · เปลี่ยนชื่อ ' + (sy.renamed || 0) + ' · ปรับกลุ่มสาระ ' + (sy.updated || 0) + ' · เชื่อมใหม่ ' + (sy.linked || 0) + ' · ย้ายออก ' + (sy.inactive || 0)); showTch(); } return; }
     }
     if (isSub('rooms')) { // 2.39.1: รายการแผนการเรียน (ส่วนกลาง)
       if (e.target.closest('[data-plan-add]')) { var pn = document.getElementById('planNew').value.trim(); if (!pn) { showToast('ใส่ชื่อแผน', true); return; } if (PLANS.some(function (p) { return p.name === pn; })) { showToast('มีชื่อนี้แล้ว', true); return; } plansSave(PLANS.concat([{ id: uid(), name: pn, foreign: document.getElementById('planNewF').checked }])); return; }
@@ -1340,7 +1362,7 @@
   // ดูอย่างเดียว: ปิดช่องกรอก / ปุ่มแก้ในแท็บของฉบับ (ยกเว้นตัวเลือกมุมมอง)
   var RO_OK = { ttLoadRoom: 1, ttRoom: 1, ttTeach: 1, ttComp: 1 };
   function roPaint() {
-    var on = RO && st.tab !== 'cat' && st.tab !== 'term' && !isSub('sys');
+    var on = RO && st.tab !== 'cat' && st.tab !== 'term' && !isSub('sys') && !isSub('tch');
     body.classList.toggle('tt-ro', on); if (!on) return;
     Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, [data-tt-addcat], [data-tt-addc], [data-tt-rmc], [data-tt-addx], [data-tt-rmx], [data-tt-copyroom], [data-tt-addb], [data-tt-rmb], [data-tt-auto], [data-tt-lock], [data-tt-unplace], [data-tt-pub], [data-blk], [data-blkdef], [data-blkapply], [data-tt-byplan], [data-tt-catsync]'), function (x) { if (!RO_OK[x.id] && !x.closest('.ro-ok')) { x.disabled = true; x.title = 'ดูอย่างเดียว — กด "แก้ต่อเป็นฉบับใหม่" ถ้าจะแก้'; } });
     // 2.39.1: ป้ายบอกว่าดูอย่างเดียว (ช่องที่ถูกปิดกดแล้วไม่มีอะไรเกิดขึ้น)
