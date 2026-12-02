@@ -498,7 +498,7 @@
       '</tbody></table></div><div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ปิด</button></div></div>';
     document.body.appendChild(m); showModalEl(m);
     var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
-    m.addEventListener('click', function (e) { var g = e.target.closest('[data-go]'); if (e.target.closest('[data-x]') || g) close(); if (g) { st.loadRoom = g.getAttribute('data-go'); showLoad(); } });
+    m.addEventListener('click', function (e) { var g = e.target.closest('[data-go]'); if (e.target.closest('[data-x]') || g) close(); if (g) { st.loadRoom = g.getAttribute('data-go'); st.tab = 'load'; show(); } });
   }
   function loadSummary() {
     var m = {}; regular().forEach(function (c) { rt(c).forEach(function (k) { if (k) m[k] = (m[k] || 0) + (+c.n || 0); }); });
@@ -1352,11 +1352,18 @@
   function placeKey(k) { var a = String(k).split('#'), x = (D.place[a[0]] || [])[+a[1]]; return x ? x.d + '|' + x.p : ''; }
   function confMark() { var e0 = evaluate(); D.conf0 = {}; e0.conflictList.forEach(function (k) { var pk = placeKey(k); if (pk) D.conf0[k] = pk; }); }
   function confSplit(ev) { var c0 = D.conf0 || {}, old = 0; ev.conflictList.forEach(function (k) { if (c0[k] && c0[k] === placeKey(k)) old++; }); return { old: old, fresh: ev.conflictList.length - old }; }
+  // 2.40.1: สรุปตรวจกับโครงสร้างหลักสูตรก่อนประกาศ (ไม่บล็อกการประกาศ)
+  var PUB_ST = 0;
+  function pubStructLi() {
+    if (!CUR.list().length) { if (!PUB_ST) { PUB_ST = 1; CUR.ensure().then(function () { if (st.tab === 'pub' && st.top === 'mk' && CUR.list().length) showPub(); }).catch(function () { /* ข้าม */ }); } return ''; }
+    var g = 0, b = 0, n = 0; rooms().forEach(function (r) { var k = structCheck(r); if (!k) n++; else if (!k.miss.length && !k.extra.length && !k.diff.length) g++; else b++; });
+    return '<li class="' + (b ? 'wt' : 'ok') + '">' + ic(b ? 'fa-circle-info' : 'fa-check') + ' โครงสร้างหลักสูตร: ตรง ' + g + ' ห้อง' + (b ? ' · ไม่ตรง ' + b + ' ห้อง' : '') + (n ? ' · ไม่มีโครงสร้าง ' + n + ' ห้อง' : '') + (b ? ' (ไม่บล็อกการประกาศ)' : '') + ' <button type="button" class="btn btn-ghost btn-sm" data-tt-sckall>ดูรายห้อง</button></li>';
+  }
   function showPub() {
     var ev = evaluate(), cf = confSplit(ev), ok = !ev.unplaced && !cf.fresh, canPub = B.canPub || B.isSuper;
     var h = '<div class="sb-2col"><div class="card"><h3 style="margin-top:0">' + ic('fa-paper-plane ui-icon') + ' ประกาศใช้ตารางนี้</h3>' +
       '<div class="tt-pubterm">' + (META ? '<b>' + vName(dOf(META.id) || META) + '</b> · ' : '') + (D.year ? 'ภาคเรียนที่ <b>' + esc(D.term + '/' + D.year) + '</b> <small class="cb-mut">(ตามฉบับ — เปลี่ยนไม่ได้)</small>' : '<label>ภาคเรียนที่ <select id="ttT" class="sb-in">' + ['1', '2', '3'].map(function (t) { return '<option' + (D.term === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></label><label>ปีการศึกษา <input id="ttY" class="sb-num" style="width:90px" value="' + esc(D.year) + '" maxlength="4" /></label>') + '</div>' +
-      (META && META.publishedAt ? pubInfoHtml() : ('<ul class="tt-chk"><li class="' + (ev.unplaced ? 'no' : 'ok') + '">' + ic(ev.unplaced ? 'fa-xmark' : 'fa-check') + ' ลงครบทุกคาบ' + (ev.unplaced ? ' (ยังขาด ' + ev.unplaced + ')' : '') + '</li><li class="' + (cf.fresh ? 'no' : 'ok') + '">' + ic(cf.fresh ? 'fa-xmark' : 'fa-check') + ' ไม่มีช่องชนใหม่' + (cf.fresh ? ' (' + cf.fresh + ')' : '') + '</li>' + (cf.old ? '<li class="wt">' + ic('fa-circle-info') + ' ช่องชนเดิม ' + cf.old + ' จุด (มีอยู่แล้วในตารางที่ใช้อยู่ — ไม่บล็อกการประกาศ)</li>' : '') + '<li class="' + (B.enabled ? 'ok' : 'no') + '">' + ic(B.enabled ? 'fa-check' : 'fa-xmark') + ' เปิดระบบจัดตารางเรียนแล้ว</li></ul>' +
+      (META && META.publishedAt ? pubInfoHtml() : ('<ul class="tt-chk"><li class="' + (ev.unplaced ? 'no' : 'ok') + '">' + ic(ev.unplaced ? 'fa-xmark' : 'fa-check') + ' ลงครบทุกคาบ' + (ev.unplaced ? ' (ยังขาด ' + ev.unplaced + ')' : '') + '</li><li class="' + (cf.fresh ? 'no' : 'ok') + '">' + ic(cf.fresh ? 'fa-xmark' : 'fa-check') + ' ไม่มีช่องชนใหม่' + (cf.fresh ? ' (' + cf.fresh + ')' : '') + '</li>' + pubStructLi() + (cf.old ? '<li class="wt">' + ic('fa-circle-info') + ' ช่องชนเดิม ' + cf.old + ' จุด (มีอยู่แล้วในตารางที่ใช้อยู่ — ไม่บล็อกการประกาศ)</li>' : '') + '<li class="' + (B.enabled ? 'ok' : 'no') + '">' + ic(B.enabled ? 'fa-check' : 'fa-xmark') + ' เปิดระบบจัดตารางเรียนแล้ว</li></ul>' +
       // 2.37.0: เปลี่ยนตารางกลางภาคเรียน — เลือกวันที่เริ่มใช้ (ก่อนวันนั้นใช้ตารางเดิม · ประวัติเช็คชื่อต่อเนื่อง)
       '<div class="tt-eff"><label for="ttEff"><b>วันที่เริ่มใช้ตารางนี้</b></label><input type="date" id="ttEff" class="sb-in" min="' + esc(todayYmd()) + '" />' +
         '<small>ภาคเรียนที่เช็คชื่อแล้ว ต้องเลือกวันที่เริ่มใช้ — ก่อนวันนั้นใช้ตารางเดิม · วิชาเดิมประวัติเช็คชื่อต่อเนื่อง · วิชาที่ตัดออกยังดูประวัติได้ · ภาคเรียนที่ยังไม่เริ่มเช็คชื่อ เว้นว่างได้ (แทนตารางเดิมทั้งหมด)</small></div>' +
@@ -1548,6 +1555,7 @@
     }
     if (st.tab === 'pub') {
       if ((t = e.target.closest('[data-tt-print]'))) { printAll(t.getAttribute('data-tt-print')); return; }
+      if (e.target.closest('[data-tt-sckall]')) { structAll(); return; }
       if ((t = e.target.closest('[data-tt-rmm]'))) { var mid = t.getAttribute('data-tt-rmm'); cfgSave({ managers: B.managers.filter(function (m) { return m.id !== mid; }) }); return; }
       if (e.target.closest('[data-tt-pub]')) {
         if (dirty && !(await saveDraft(false))) return;
@@ -1683,7 +1691,7 @@
   async function start() {
     try { VW = await apiCall('ttView', {}); }
     catch (e) { vEl.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
-    CUR.init(VW, vEl, function (what) { if (what === 'plans' && B) { PLANS = VW.plans || PLANS; B.plans = PLANS; } });
+    CUR.init(VW, vEl, function (what) { if (what === 'plans' && B) { PLANS = VW.plans || PLANS; B.plans = PLANS; } if (what === 'cat') CAT = null; });
     var lead = document.getElementById('ttLead');
     if (lead) lead.textContent = VW.role === 'm' ? 'โครงสร้างหลักสูตร · ตารางเรียน · ตารางสอน · จัดตารางเรียน (ฉบับร่าง · จัดอัตโนมัติ · ประกาศใช้ส่งไปเว็บเช็คชื่อ)' : VW.role === 'i' ? 'ตารางสอนของคุณและครูพี่เลี้ยง (จากเว็บเช็คชื่อ)' : [VW.canStruct ? 'โครงสร้างหลักสูตร' : '', VW.canTT ? 'ตารางเรียน · ตารางสอน ของทุกห้อง (จากเว็บเช็คชื่อ)' : ''].filter(Boolean).join(' · ');
     var h = (location.hash || '').replace('#', ''), sv = ''; try { sv = localStorage.getItem('ttTop') || ''; } catch (e) { /* ข้าม */ }

@@ -406,3 +406,30 @@ table.cv-grid td.lu span { display: block; font-weight: 700; color: var(--text-m
 [data-theme="dark"] .cv-c.sys { background: #1e293b; color: #94a3b8; }
 [data-theme="dark"] .cv-c { filter: saturate(.9) brightness(.92); }
 @media (max-width: 640px) { .tt-topb { white-space: nowrap; font-size: .84rem; gap: 6px; } }
+
+/* 2.40.1: โครงสร้างหลักสูตร — รุ่นก่อน · เส้นทางห้อง 3 ปี · วิชาที่ไม่มีในคลัง */
+.cv-chip.done { opacity: .75; }
+.cv-chip.ghost { border-style: dashed; color: var(--text-muted); }
+.cv-seg2 button:disabled { opacity: .4; cursor: default; }
+.cv-yt button em { font-style: normal; font-size: .72rem; font-weight: 800; color: #fff; background: var(--primary); border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; }
+.cv-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 0; font-size: .88rem; color: var(--text); }
+.cv-path > b { margin-right: 4px; color: var(--text-muted); font-weight: 700; }
+.cv-pth { display: inline-flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; padding: 4px 10px; background: var(--surface); line-height: 1.25; }
+.cv-pth small { font-size: .74rem; color: var(--text-muted); }
+.cv-pth b { font-size: .9rem; }
+.cv-pth.now { border-color: var(--primary); background: var(--primary-light); box-shadow: 0 0 0 1px var(--primary) inset; }
+.cv-pth.now small, .cv-pth.now b { color: var(--primary); }
+.cv-pth.past { opacity: .8; }
+.cv-pth.fut b { color: var(--text-muted); font-weight: 600; }
+.cv-arr { color: var(--text-muted); font-size: .8rem; }
+.cv-nocat { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; border: 1px dashed #f59e0b; background: #fffbeb; color: #b45309; border-radius: 8px; padding: 2px 8px; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
+.cv-nocat:hover { background: #fef3c7; }
+[data-theme="dark"] .cv-nocat { background: rgba(217, 119, 6, .14); color: #fcd34d; border-color: #92400e; }
+table.cv-st tr.add td .btn { margin-right: 4px; }
+/* แก้ไขโครงสร้าง: ภาค 1 / ภาค 2 เรียงบน-ล่าง (ช่องกรอกไม่ล้นจอ) */
+.cv-edit .cv-2t { grid-template-columns: 1fr; }
+.cv-edit table.cv-st { table-layout: fixed; }
+.cv-edit table.cv-st .cd { width: 110px; }
+.cv-edit table.cv-st .n { width: 72px; }
+.cv-edit table.cv-st th:last-child { width: 40px; }
+.cv-edit table.cv-st td .sb-in { width: 100% !important; max-width: none !important; box-sizing: border-box; }

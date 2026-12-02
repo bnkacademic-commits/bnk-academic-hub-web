@@ -45,7 +45,7 @@
   // ดูอย่างเดียว: ปิดช่องแก้ทั้งหมด (ยกเว้นเลือกห้อง / ภาคเรียน) · ซ่อนปุ่มบันทึก / เพิ่ม / ลบ — เซิร์ฟเวอร์ปฏิเสธการบันทึกอยู่แล้ว
   function roLock() {
     if (!D || D.role !== 'v') return;
-    body.querySelectorAll('input, select, textarea').forEach(function (x) { if (!/^(stRoom|rsTerm|stTerm)$/.test(x.id || '')) x.disabled = true; });
+    body.querySelectorAll('input, select, textarea').forEach(function (x) { if (!/^(stRoom|rsTerm|stTerm|stQ)$/.test(x.id || '')) x.disabled = true; });
     body.querySelectorAll('[data-st-save], [data-st-add], [data-st-del], [data-st-renum], [data-rs-adv], [data-rs-rc], [data-rs-th]').forEach(function (b) { b.remove(); });
   }
 
@@ -53,20 +53,22 @@
   function roomRows() { if (!ed.rows) ed.rows = D.students.map(function (x) { return Object.assign({}, x); }); return ed.rows; }
   function showList() {
     if (!D.rooms.length) { body.innerHTML = '<div class="card">' + err('ยังไม่ได้ตั้งจำนวนห้อง — ไปที่แท็บ "ห้องและครูที่ปรึกษา"') + '</div>'; return; }
-    var all = roomRows(), L = all.filter(function (x) { return x.roomId === st.room && !ed.del[x.id]; }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
+    // 2.40.1: ค้นหาจากชื่อ / เลขประจำตัว (ทุกห้อง) — ไม่พิมพ์ = รายห้องเหมือนเดิม
+    var q = String(st.q || '').replace(/\s+/g, '').toLowerCase(), rk = function (r) { var m = /m(\d)_(\d+)/.exec(r || ''); return m ? +m[1] * 100 + +m[2] : 0; };
+    var all = roomRows(), L = all.filter(function (x) { return !ed.del[x.id] && (q ? (String(x.name || '') + String(x.code || '')).replace(/\s+/g, '').toLowerCase().indexOf(q) !== -1 : x.roomId === st.room); }).sort(function (a, b) { return (q ? rk(a.roomId) - rk(b.roomId) : 0) || (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
     var nums = {}, dupN = {}; L.forEach(function (x) { if (x.status === 'resigned' || !x.number) return; if (nums[x.number]) dupN[x.number] = 1; nums[x.number] = 1; });
     var roomOpts = D.rooms.map(function (r) { var n = all.filter(function (x) { return x.roomId === r && !ed.del[x.id] && x.status !== 'resigned'; }).length; return [r, rn(r) + ' (' + n + ')']; });
-    var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-users ui-icon') + ' รายชื่อนักเรียน</h3>' + sel('id="stRoom" aria-label="ห้อง"', roomOpts, st.room) +
+    var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-users ui-icon') + ' รายชื่อนักเรียน</h3>' + sel('id="stRoom" aria-label="ห้อง"', roomOpts, st.room) + '<input type="search" id="stQ" class="sb-in st-q" placeholder="ค้นหาชื่อ / เลขประจำตัว (ทุกห้อง)" value="' + esc(st.q || '') + '" aria-label="ค้นหานักเรียน" />' + (q ? '<span class="sb-chip gr">พบ ' + L.length + ' คน</span>' : '') +
       '<span class="sb-sp"></span><button type="button" class="btn btn-ghost btn-sm" data-st-renum>' + ic('fa-arrow-down-1-9') + ' เรียงเลขที่ใหม่</button><button type="button" class="btn btn-secondary btn-sm" data-st-add>' + ic('fa-user-plus') + ' เพิ่มนักเรียน</button>' +
       '<button type="button" class="btn btn-success btn-sm" data-st-save' + (ed.dirty ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก</button></div>' +
       (Object.keys(dupN).length ? '<div class="st-warn">' + ic('fa-triangle-exclamation') + ' เลขที่ซ้ำ: ' + Object.keys(dupN).join(', ') + '</div>' : '') +
-      '<div class="sb-tw"><table class="sb-tb st-tb"><thead><tr><th class="c">เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th>ย้ายห้อง</th><th></th></tr></thead><tbody>' +
+      '<div class="sb-tw"><table class="sb-tb st-tb"><thead><tr>' + (q ? '<th>ห้อง</th>' : '') + '<th class="c">เลขที่</th><th>เลขประจำตัว</th><th>ชื่อ-สกุล</th><th>สถานะ</th><th>ย้ายห้อง</th><th></th></tr></thead><tbody>' +
       L.map(function (x) {
-        return '<tr data-sid="' + esc(x.id) + '" class="' + (x.status === 'resigned' ? 'st-off' : x.status === 'hidden' ? 'st-hid' : '') + (x._d ? ' st-dirty' : '') + '"><td class="c"><input class="sb-num st-no' + (dupN[x.number] && x.status !== 'resigned' ? ' bad' : '') + '" data-sf="number" value="' + esc(x.number) + '" inputmode="numeric" maxlength="3" /></td>' +
+        return '<tr data-sid="' + esc(x.id) + '" class="' + (x.status === 'resigned' ? 'st-off' : x.status === 'hidden' ? 'st-hid' : '') + (x._d ? ' st-dirty' : '') + '">' + (q ? '<td><b>' + esc(rn(x.roomId)) + '</b></td>' : '') + '<td class="c"><input class="sb-num st-no' + (dupN[x.number] && x.status !== 'resigned' ? ' bad' : '') + '" data-sf="number" value="' + esc(x.number) + '" inputmode="numeric" maxlength="3" /></td>' +
           '<td><input class="sb-in st-code" data-sf="code" value="' + esc(x.code) + '" maxlength="20" inputmode="numeric" /></td><td><input class="sb-in st-nm" data-sf="name" value="' + esc(x.name) + '" maxlength="120" /></td>' +
           '<td>' + sel('data-sf="status"', STS, x.status) + '</td><td>' + sel('data-sf="roomId"', D.rooms.map(function (r) { return [r, rn(r)]; }), x.roomId) + '</td>' +
           '<td><button type="button" class="btn btn-ghost btn-sm st-del" data-st-del="' + esc(x.id) + '" title="ลบ">' + ic('fa-trash-can') + '</button></td></tr>';
-      }).join('') + (L.length ? '' : '<tr><td colspan="6" class="cb-mut">ยังไม่มีนักเรียนในห้องนี้ — เพิ่มทีละคน หรือนำเข้าจาก Excel</td></tr>') + '</tbody></table></div>' +
+      }).join('') + (L.length ? '' : '<tr><td colspan="7" class="cb-mut">' + (q ? 'ไม่พบนักเรียนที่ชื่อ / เลขประจำตัวตรงกับ "' + esc(st.q) + '"' : 'ยังไม่มีนักเรียนในห้องนี้ — เพิ่มทีละคน หรือนำเข้าจาก Excel') + '</td></tr>') + '</tbody></table></div>' +
       '<p class="cb-mut sb-leg">สถานะ: ปกติ · ไม่ขึ้นหน้าเช็คชื่อ (ยังอยู่ในรายชื่อ) · ย้ายออก (ไม่นับในห้อง · ประวัติยังอยู่) — นักเรียนที่ออกแล้วแนะนำให้ตั้ง "ย้ายออก" แทนการลบ (ลบ = ชื่อหายจากประวัติการเช็คชื่อ) · ย้ายห้องแล้วกดบันทึก = ไปอยู่ห้องใหม่</p></div>';
     body.innerHTML = h;
   }
@@ -227,7 +229,7 @@
   body.addEventListener('change', async function (e) {
     var t = e.target;
     if (st.tab === 'list') {
-      if (t.id === 'stRoom') { st.room = t.value; showList(); roLock(); return; }
+      if (t.id === 'stRoom') { st.room = t.value; st.q = ''; showList(); roLock(); return; }
       var tr = t.closest('tr[data-sid]'), f = t.getAttribute('data-sf'); if (!tr || !f) return;
       var x = roomRows().filter(function (y) { return y.id === tr.getAttribute('data-sid'); })[0]; if (!x) return;
       x[f] = f === 'number' ? String(t.value).replace(/\D/g, '') : f === 'code' ? String(t.value).replace(/\s+/g, '') : t.value; x._d = true; markDirty();
@@ -246,7 +248,10 @@
       ['adv', 'rc', 'th'].forEach(function (k) { var b = body.querySelector('[data-rs-' + k + ']'); if (b && RS.dirty[k]) b.disabled = false; });
     }
   });
-  body.addEventListener('input', function (e) { if (st.tab === 'promote' && e.target.id === 'prTo') { PR.to = e.target.value.trim(); PR.pv = null; } });
+  body.addEventListener('input', function (e) {
+    if (st.tab === 'promote' && e.target.id === 'prTo') { PR.to = e.target.value.trim(); PR.pv = null; }
+    if (st.tab === 'list' && e.target.id === 'stQ') { st.q = e.target.value; var pos = e.target.selectionStart; showList(); roLock(); var q2 = document.getElementById('stQ'); if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (x) { /* ข้าม */ } } }
+  });
   body.addEventListener('click', async function (e) {
     var t;
     if (st.tab === 'list') {
