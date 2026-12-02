@@ -5877,6 +5877,10 @@ body.login-page .login-wrap { justify-content: center; }
 .st-tb .st-code { width: 120px; }
 .st-tb .st-nm { min-width: 200px; }
 .st-tb .st-no.bad { border-color: #ef4444; }
+.st-nw { display: inline-flex; align-items: center; gap: 4px; } /* 2.40.5: ↑ ↓ เลขที่ */
+.st-mv { display: inline-flex; flex-direction: column; } .st-mv button { border: 0; background: none; color: var(--text-muted); width: 22px; height: 16px; padding: 0; font-size: 0.7rem; cursor: pointer; border-radius: 4px; line-height: 1; }
+.st-mv button:hover { background: var(--primary-light); color: var(--primary); }
+.st-tb tr.st-moved td { animation: stMoved 1.2s ease; } @keyframes stMoved { from { background: var(--primary-light); } to { background: transparent; } }
 .st-tb tr.st-off td { opacity: 0.55; }
 .st-tb tr.st-hid td:nth-child(3) input { font-style: italic; }
 .st-tb tr.st-dirty td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
