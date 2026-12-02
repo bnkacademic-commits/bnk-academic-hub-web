@@ -5935,7 +5935,8 @@ body.login-page .login-wrap { justify-content: center; }
 @media (max-width: 560px) { .aj-nbtn span { display: none; } }
 
 /* 2.40.1: ข้อมูลนักเรียน — ช่องค้นหาชื่อ */
-.st-q { width: 280px !important; max-width: 100%; }
+.st-q { width: 380px !important; max-width: 100%; flex: 0 1 380px; } /* 2.40.4: กว้างขึ้น อ่านคำแนะนำในช่องครบ */
+.st-hide-list { display: flex; flex-direction: column; gap: 6px; } .st-hide-it { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 /* 2.40.2: ตั้งค่า › จัดการผู้ดูแล — ย่อเป็นแถว กดค่อยขยาย */
 .mg-search { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .mg-search i { color: var(--text-muted); }

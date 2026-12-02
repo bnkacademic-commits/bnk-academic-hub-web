@@ -33,12 +33,12 @@
       (D.hubStudents || D.role !== 'm' ? '' : '<span class="sb-chip wt">' + ic('fa-circle-info') + ' บันทึกจากที่นี่ครั้งแรกแล้ว เว็บเช็คชื่อจะแก้ส่วนนี้ไม่ได้ (แก้ที่นี่ที่เดียว)</span>') +
       (D.localEdit ? '<span class="sb-chip wt">' + ic('fa-triangle-exclamation') + ' เว็บเช็คชื่อเปิดแก้ชั่วคราวอยู่</span>' : '') +
       (D.role === 'v' || D.role === 'i' ? '<span class="sb-chip">' + ic('fa-eye') + ' ดูอย่างเดียว' + (D.role === 'i' ? ' · ห้องที่สอน' : '') + '</span>' : '') +
-      '<span class="sb-sp"></span>' + (D.backup && D.isSuper ? '<button type="button" class="btn btn-ghost btn-sm" data-st-restore title="' + esc(D.backup.why) + '">' + ic('fa-rotate-left') + ' ย้อนกลับการแก้ล่าสุด</button>' : '') + '</div>';
+      '<span class="sb-sp"></span>' + (D.role === 'm' && (D.yearsAll || []).length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-st-hide>' + ic('fa-eye-slash') + ' ซ่อนปีการศึกษา' + ((D.hiddenYears || []).length ? ' (' + D.hiddenYears.length + ')' : '') + '</button>' : '') + (D.backup && D.isSuper ? '<button type="button" class="btn btn-ghost btn-sm" data-st-restore title="' + esc(D.backup.why) + '">' + ic('fa-rotate-left') + ' ย้อนกลับการแก้ล่าสุด</button>' : '') + '</div>';
   }
   function show() {
     paintBar();
     var T = [['list', 'fa-users', 'รายชื่อ'], ['import', 'fa-file-import', 'นำเข้า'], ['promote', 'fa-arrow-up-wide-short', 'เลื่อนชั้น'], ['rooms', 'fa-door-open', 'ห้องและครูที่ปรึกษา']];
-    if (D.role === 'v') { T = T.filter(function (x) { return x[0] === 'list' || x[0] === 'rooms'; }); if (st.tab !== 'list' && st.tab !== 'rooms') st.tab = 'list'; } // 2.38.0: ดูอย่างเดียว
+    if (D.role === 'v') { T = T.filter(function (x) { return x[0] === 'list'; }); st.tab = 'list'; } // 2.38.0: ดูอย่างเดียว · 2.40.4: ไม่แสดงแท็บห้องและครูที่ปรึกษา (เฉพาะผู้ดูแล)
     if (D.role === 'i') { T = T.filter(function (x) { return x[0] === 'list'; }); st.tab = 'list'; } // 2.40.2: นักศึกษาฝึกสอน = รายชื่อห้องที่สอน
     tabsEl.innerHTML = T.map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-st-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
     ({ list: showList, import: showImport, promote: showPromote, rooms: showRooms })[st.tab]();
@@ -340,7 +340,25 @@
     if (ed.dirty && !(await askConfirm('รายชื่อที่แก้ยังไม่ได้บันทึก — เปลี่ยนปีเลยไหม?', 'เปลี่ยนปีการศึกษา'))) { e.target.value = st.year; return; }
     PR.from = ''; PR.to = ''; load(e.target.value, '');
   });
+  // 2.40.4: ซ่อนปีการศึกษา (เช่น ปีทดลอง) — ข้อมูลยังอยู่ที่เว็บเช็คชื่อ ไม่ลบ · เลิกซ่อนได้ทุกเมื่อ · ปีปัจจุบันซ่อนไม่ได้
+  function openHide() {
+    var hid = (D.hiddenYears || []).slice(), m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-eye-slash') + ' ซ่อนปีการศึกษา</h3>' +
+      '<p class="cb-mut" style="margin:0 0 10px">ปีที่ติ๊กจะไม่แสดงในช่องเลือกปีของหน้านี้ (ทุกบัญชี) · ข้อมูลยังอยู่ ไม่ถูกลบ · เลิกติ๊กเพื่อแสดงอีกครั้ง</p><div class="st-hide-list">' +
+      D.yearsAll.map(function (y) { var cur = String(y.year) === String(D.curYear); return '<label class="tt-ck st-hide-it"><input type="checkbox" value="' + esc(y.year) + '"' + (hid.indexOf(String(y.year)) !== -1 && !cur ? ' checked' : '') + (cur ? ' disabled' : '') + ' /> ปีการศึกษา ' + esc(y.year) + (y.status === 'archived' ? ' <span class="cb-mut">(จัดเก็บแล้ว)</span>' : '') + (cur ? ' <span class="cb-mut">· ปีปัจจุบัน ซ่อนไม่ได้</span>' : '') + '</label>'; }).join('') +
+      '</div><div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-hide-save>' + ic('fa-floppy-disk') + ' บันทึก</button></div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
+    m.addEventListener('click', async function (e) {
+      if (e.target === m || e.target.closest('[data-x]')) { close(); return; }
+      if (!e.target.closest('[data-hide-save]')) return;
+      var ys = Array.prototype.map.call(m.querySelectorAll('.st-hide-it input:checked'), function (x) { return x.value; });
+      var r = await withProgress('กำลังบันทึก', function () { return apiCall('stuYearsHide', { hidden: ys }); }, { successLabel: 'บันทึกแล้ว' });
+      if (r.ok) { close(); load(ys.indexOf(String(st.year)) !== -1 ? '' : st.year, st.term); }
+    });
+  }
   barEl.addEventListener('click', async function (e) {
+    if (e.target.closest('[data-st-hide]')) { openHide(); return; }
     if (!e.target.closest('[data-st-restore]')) return;
     if (!(await askConfirm('ย้อนกลับไปก่อน "<b>' + esc(D.backup.why) + '</b>" (' + esc(formatDateTimeThai(D.backup.at)) + ')?<br>รายชื่อนักเรียน · ห้อง · ครูที่ปรึกษา · เกณฑ์ จะกลับเป็นแบบก่อนการแก้ครั้งนั้น', 'ย้อนกลับ'))) return;
     var r = await withProgress('กำลังย้อนกลับ', function () { return apiCall('stuRestore', {}); }, { successLabel: 'ย้อนกลับแล้ว' });
