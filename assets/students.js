@@ -73,7 +73,7 @@
           '<td>' + sel('data-sf="status"', STS, x.status) + '</td><td>' + sel('data-sf="roomId"', D.rooms.map(function (r) { return [r, rn(r)]; }), x.roomId) + '</td>' +
           '<td><button type="button" class="btn btn-ghost btn-sm st-del" data-st-del="' + esc(x.id) + '" title="ลบ">' + ic('fa-trash-can') + '</button></td></tr>';
       }).join('') + (L.length ? '' : '<tr><td colspan="7" class="cb-mut">' + (q ? 'ไม่พบนักเรียนที่ชื่อ / เลขประจำตัวตรงกับ "' + esc(st.q) + '"' : 'ยังไม่มีนักเรียนในห้องนี้ — เพิ่มทีละคน หรือนำเข้าจาก Excel') + '</td></tr>') + '</tbody></table></div>' +
-      '<p class="cb-mut sb-leg">สถานะ: ปกติ · ไม่ขึ้นหน้าเช็คชื่อ (ยังอยู่ในรายชื่อ · อยู่ท้ายตาราง · ไม่นับเลขที่ซ้ำ) · ย้ายออก (ไม่นับในห้อง · ประวัติยังอยู่) — นักเรียนที่ออกแล้วแนะนำให้ตั้ง "ย้ายออก" แทนการลบ (ลบ = ชื่อหายจากประวัติการเช็คชื่อ) · ย้ายห้องแล้วกดบันทึก = ไปอยู่ห้องใหม่</p></div>';
+      '<p class="cb-mut sb-leg"><span class="st-legc" style="--c:#22c55e"><i></i><b>ปกติ</b></span><span class="st-legc" style="--c:#f59e0b"><i></i><b>ไม่ขึ้นหน้าเช็คชื่อ</b></span><span class="st-legc" style="--c:#ef4444"><i></i><b>ย้ายออก</b></span><br>ไม่ขึ้นหน้าเช็คชื่อ = ยังอยู่ในรายชื่อ · อยู่ท้ายตาราง · ไม่นับเลขที่ซ้ำ · ย้ายออก = ไม่นับในห้อง · ชื่อยังอยู่ในประวัติเว็บเช็คชื่อ — นักเรียนที่ออกแล้วแนะนำให้ตั้ง "ย้ายออก" แทนการลบ (ลบ = ชื่อหายจากประวัติการเช็คชื่อ) · ย้ายห้องแล้วกดบันทึก = ไปอยู่ห้องใหม่</p></div>';
     body.innerHTML = h;
   }
   function hk(x) { return x.status === 'hidden' ? 1 : x.status === 'resigned' ? 2 : 0; }
@@ -407,7 +407,11 @@
     if (e.target.closest('[data-st-print]')) { openPrint(); return; }
     if (st.tab === 'list') {
       if (e.target.closest('[data-st-save]')) { saveList(); return; }
-      if (e.target.closest('[data-st-add]')) { var L = roomRows().filter(function (x) { return x.roomId === st.room && x.status !== 'resigned'; }), mx = L.reduce(function (a, x) { return Math.max(a, +x.number || 0); }, 0); roomRows().push({ id: uid(), _new: true, _d: true, roomId: st.room, number: String(mx + 1), code: '', name: '', status: 'active' }); markDirty(); showList(); var ins = body.querySelectorAll('.st-nm'); if (ins.length) ins[ins.length - 1].focus(); return; }
+      if (e.target.closest('[data-st-add]')) { // 2.41.0: เลขที่ต่อจากคนสถานะปกติ · โฟกัสแถวใหม่ (เดิมไปโฟกัสแถวสุดท้าย = คนที่ไม่ขึ้นหน้าเช็คชื่อ)
+        var L = roomRows().filter(function (x) { return x.roomId === st.room && !ed.del[x.id] && x.status === 'active'; }), mx = L.reduce(function (a, x) { return Math.max(a, +x.number || 0); }, 0), nid = uid();
+        if (st.q) { st.q = ''; }
+        roomRows().push({ id: nid, _new: true, _d: true, roomId: st.room, number: String(mx + 1), code: '', name: '', status: 'active' }); markDirty(); showList();
+        var ntr = body.querySelector('tr[data-sid="' + nid + '"]'); if (ntr) { ntr.classList.add('st-new'); var nin = ntr.querySelector('.st-code'); if (nin) { nin.focus(); ntr.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } return; }
       if ((t = e.target.closest('[data-st-mv]'))) { var tr0 = t.closest('tr[data-sid]'); if (tr0) moveRow(tr0.getAttribute('data-sid'), +t.getAttribute('data-st-mv')); return; }
       if ((t = e.target.closest('[data-st-del]'))) { var id = t.getAttribute('data-st-del'), x = roomRows().filter(function (y) { return y.id === id; })[0]; if (!x._new && !(await askConfirm('ลบ <b>' + esc(x.name) + '</b>?<br>ลบแล้วชื่อหายจากประวัติการเช็คชื่อ — นักเรียนที่ออกแล้วแนะนำให้ตั้งสถานะ "ย้ายออก" แทน', 'ลบนักเรียน'))) return; ed.del[id] = 1; markDirty(); showList(); return; }
       if (e.target.closest('[data-st-renum]')) { if (!(await askConfirm('เรียงเลขที่ของห้อง ' + rn(st.room) + ' ใหม่เป็น 1, 2, 3, ... ตามลำดับที่เห็นอยู่ (ไม่นับคนที่ย้ายออก / ไม่ขึ้นหน้าเช็คชื่อ)?<br><small>ประวัติการเช็คชื่อผูกกับตัวนักเรียน เปลี่ยนเลขที่แล้วข้อมูลเดิมไม่หาย</small>', 'เรียงเลขที่ใหม่'))) return; var LL = roomRows().filter(function (x) { return x.roomId === st.room && !ed.del[x.id] && x.status !== 'resigned' && x.status !== 'hidden'; }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); }); LL.forEach(function (x, i) { if (x.number !== String(i + 1)) { x.number = String(i + 1); x._d = true; } }); markDirty(); showList(); return; }

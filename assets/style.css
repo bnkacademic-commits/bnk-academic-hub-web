@@ -5881,9 +5881,18 @@ body.login-page .login-wrap { justify-content: center; }
 .st-mv { display: inline-flex; flex-direction: column; } .st-mv button { border: 0; background: none; color: var(--text-muted); width: 22px; height: 16px; padding: 0; font-size: 0.7rem; cursor: pointer; border-radius: 4px; line-height: 1; }
 .st-mv button:hover { background: var(--primary-light); color: var(--primary); }
 .st-tb tr.st-moved td { animation: stMoved 1.2s ease; } @keyframes stMoved { from { background: var(--primary-light); } to { background: transparent; } }
-.st-tb tr.st-off td { opacity: 0.55; }
-.st-tb tr.st-hid td:nth-child(3) input { font-style: italic; }
-.st-tb tr.st-dirty td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+/* 2.41.0: สีกรอบตามสถานะ — เขียว = ปกติ · ส้ม = ไม่ขึ้นหน้าเช็คชื่อ · แดง = ย้ายออก (ยังมีชื่อในประวัติเว็บเช็คชื่อ) */
+.st-tb tr { --st-c: #22c55e; --st-bg: rgba(34, 197, 94, 0.10); }
+.st-tb tr.st-hid { --st-c: #f59e0b; --st-bg: rgba(245, 158, 11, 0.13); }
+.st-tb tr.st-off { --st-c: #ef4444; --st-bg: rgba(239, 68, 68, 0.11); }
+.st-tb tr td input.sb-in, .st-tb tr td input.sb-num, .st-tb tr td select { border-color: var(--st-c) !important; border-width: 1.5px; }
+.st-tb tr td select[data-sf="status"] { background-color: var(--st-bg); font-weight: 600; }
+.st-tb tr.st-off td input, .st-tb tr.st-off td select:not([data-sf="status"]) { color: var(--text-muted, #64748b); }
+.st-tb tr td input.st-no.bad { border-color: #dc2626 !important; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25); }
+.st-tb tr.st-dirty td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.st-tb tr.st-new td { animation: stMoved 1.6s ease; }
+.st-legc { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; white-space: nowrap; }
+.st-legc i { width: 14px; height: 14px; border-radius: 4px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); display: inline-block; }
 .st-tb .st-del { color: #dc2626; }
 .st-warn { background: rgba(245, 158, 11, 0.14); color: #b45309; border-radius: 10px; padding: 8px 12px; font-size: 0.86rem; margin: 8px 0; }
 [data-theme="dark"] .st-warn { color: #fbbf24; }
