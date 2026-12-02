@@ -87,7 +87,7 @@
   // ---------- 2.40.2: พิมพ์รายชื่อนักเรียน (ตัวอย่างก่อนพิมพ์ · พิมพ์ / PDF · ห้องละ 1 หน้า A4) ----------
   var PO = { scope: 'room', cols: 0, heads: [], title: '', code: true, adv: true, plan: true, out: false, font: 'm', orient: 'p', pg: 0 };
   try { Object.assign(PO, JSON.parse(localStorage.getItem('stPrint') || '{}')); PO.pg = 0; } catch (e) { /* ข้าม */ }
-  function poKeep() { try { localStorage.setItem('stPrint', JSON.stringify(Object.assign({}, PO, { pg: 0 }))); } catch (e) { /* ข้าม */ } }
+  function poKeep() { try { var o = Object.assign({}, PO, { pg: 0 }); delete o.stamp; delete o.per; delete o.room; delete o.grade; localStorage.setItem('stPrint', JSON.stringify(o)); } catch (e) { /* ข้าม */ } } // 2.40.3: เวลาพิมพ์ / จำนวนหน้าต่อห้อง / ห้องที่เลือก ไม่จำ (กลับเป็นค่าเริ่มต้นทุกครั้ง)
   var SP_CSS = '.sp-page{background:#fff;color:#0f172a;box-sizing:border-box;overflow:hidden;font-family:"Sarabun","TH Sarabun New","Noto Sans Thai",sans-serif;position:relative}' +
     '.sp-page.p{width:794px;height:1123px;padding:42px 46px}.sp-page.l{width:1123px;height:794px;padding:34px 42px}' +
     '.sp-in{transform-origin:top left}.sp-page h1{font-size:1.35em;margin:0;text-align:center;font-weight:800}.sp-sub{text-align:center;font-size:.95em;color:#334155;margin:3px 0 12px}' +
@@ -96,20 +96,26 @@
     '.sp-page .sp-ft{display:flex;justify-content:space-between;margin-top:8px;font-size:.85em;color:#475569}' +
     '.sp-page.fs{font-size:13px}.sp-page.fm{font-size:15px}.sp-page.fl{font-size:17.5px}';
   (function () { if (document.getElementById('spCss')) return; var x = document.createElement('style'); x.id = 'spCss'; x.textContent = SP_CSS; document.head.appendChild(x); })();
-  function poRooms() { var g = st.room.split('_')[0]; return PO.scope === 'all' ? D.rooms.slice() : PO.scope === 'grade' ? D.rooms.filter(function (r) { return r.indexOf(g + '_') === 0; }) : [st.room]; }
+  function poRooms() { return PO.scope === 'all' ? D.rooms.slice() : PO.scope === 'grade' ? D.rooms.filter(function (r) { return r.indexOf('m' + PO.grade + '_') === 0; }) : [PO.room || st.room]; }
+  function poPages() { var o = []; poRooms().forEach(function (r) { pagesOf(r).forEach(function (h, i, a) { o.push({ r: r, i: i, n: a.length, h: h }); }); }); return o; }
   function sex(n) { n = String(n || '').trim(); return /^(ด\.ช\.|ด\.ช|เด็กชาย|นาย)/.test(n) ? 'm' : /^(ด\.ญ\.|ด\.ญ|เด็กหญิง|นางสาว|น\.ส\.|นาง)/.test(n) ? 'f' : ''; }
-  function pageHtml(r) {
+  function pagesOf(r) {
     var L = roomRows().filter(function (x) { return x.roomId === r && !ed.del[x.id] && (PO.out || x.status !== 'resigned'); }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
     var m = /m(\d)_(\d+)/.exec(r) || [], adv = ((D.advisors || {})[r] || []).filter(Boolean), pl = (D.roomPlan || {})[r], act = L.filter(function (x) { return x.status !== 'resigned'; });
     var nM = act.filter(function (x) { return sex(x.name) === 'm'; }).length, nF = act.filter(function (x) { return sex(x.name) === 'f'; }).length;
-    var nc = Math.max(0, Math.min(20, +PO.cols || 0)), wN = 7, wC = PO.code ? 13 : 0, wName = nc ? Math.max(26, 100 - wN - wC - nc * (PO.orient === 'l' ? 4.2 : 4.6)) : 100 - wN - wC, wE = nc ? (100 - wN - wC - wName) / nc : 0;
-    var h = '<div class="sp-page ' + (PO.orient === 'l' ? 'l' : 'p') + ' f' + PO.font + '"><div class="sp-in"><h1>' + esc(PO.title || 'รายชื่อนักเรียน') + ' ชั้นมัธยมศึกษาปีที่ ' + (m[1] || '') + '/' + (m[2] || '') + (PO.plan && pl ? ' · แผนการเรียน ' + esc(pl) : '') + '</h1>' +
-      '<div class="sp-sub">ภาคเรียนที่ ' + esc(D.term || '-') + ' ปีการศึกษา ' + esc(D.year) + ' · โรงเรียนบุ่งคล้านคร' + (PO.adv && adv.length ? ' · ครูที่ปรึกษา ' + esc(adv.join(' · ')) : '') + '</div>' +
-      '<table><colgroup><col style="width:' + wN + '%">' + (PO.code ? '<col style="width:' + wC + '%">' : '') + '<col style="width:' + wName + '%">' + Array(nc + 1).join('<col style="width:' + wE + '%">') + '</colgroup><thead><tr><th>ที่</th>' + (PO.code ? '<th>เลขประจำตัว</th>' : '') + '<th>ชื่อ - สกุล</th>' +
+    var nc = Math.max(0, Math.min(20, +PO.cols || 0)), wN = 7, wC = PO.code ? 16 : 0, wName = nc ? Math.max(26, 100 - wN - wC - nc * (PO.orient === 'l' ? 4.2 : 4.6)) : 100 - wN - wC, wE = nc ? (100 - wN - wC - wName) / nc : 0;
+    var per = Math.max(1, Math.min(3, +PO.per || 1)), sz = Math.max(1, Math.ceil(L.length / per)), parts = []; for (var q = 0; q < per; q++) { var ch = L.slice(q * sz, (q + 1) * sz); if (ch.length || !q) parts.push(ch); }
+    return parts.map(function (LL, pi) { return pageOne(r, LL, pi, parts.length, m, adv, pl, act, nM, nF, nc, wN, wC, wName, wE); });
+  }
+  function pageOne(r, L, pi, pn, m, adv, pl, act, nM, nF, nc, wN, wC, wName, wE) {
+    var fz = ({ s: 13, m: 15, l: 17.5 })[PO.font] || 15, kz = pn > 1 ? Math.min(1.5, Math.max(1, (pn === 2 ? 1.3 : 1.5))) : 1; /* 2.40.3: แบ่ง 2–3 หน้า = ตัวหนังสือใหญ่ขึ้น (ย่อเองถ้ายังล้น) */
+    var h = '<div class="sp-page ' + (PO.orient === 'l' ? 'l' : 'p') + '" style="font-size:' + (fz * kz).toFixed(1) + 'px"><div class="sp-in"><h1>' + esc(PO.title || 'รายชื่อนักเรียน') + ' ชั้นมัธยมศึกษาปีที่ ' + (m[1] || '') + '/' + (m[2] || '') + (PO.plan && pl ? ' · แผนการเรียน ' + esc(pl) : '') + '</h1>' +
+      '<div class="sp-sub">ภาคเรียนที่ ' + esc(D.term || '-') + ' ปีการศึกษา ' + esc(D.year) + ' · โรงเรียนบุ่งคล้านคร' + (PO.adv && adv.length ? ' · ครูที่ปรึกษา ' + esc(adv.join(' · ')) : '') + (pn > 1 ? ' · หน้า ' + (pi + 1) + '/' + pn : '') + '</div>' +
+      '<table><colgroup><col style="width:' + wN + '%">' + (PO.code ? '<col style="width:' + wC + '%">' : '') + '<col style="width:' + wName + '%">' + Array(nc + 1).join('<col style="width:' + wE + '%">') + '</colgroup><thead><tr><th>ที่</th>' + (PO.code ? '<th style="white-space:nowrap;font-size:.82em">เลขประจำตัว</th>' : '') + '<th>ชื่อ - สกุล</th>' +
       (function () { var o = ''; for (var i = 0; i < nc; i++) o += '<th>' + esc((PO.heads || [])[i] || '') + '</th>'; return o; })() + '</tr></thead><tbody>' +
-      L.map(function (x, i) { var o = '<tr' + (x.status === 'resigned' ? ' class="out"' : '') + '><td class="c">' + esc(x.number || i + 1) + '</td>' + (PO.code ? '<td class="c">' + esc(x.code) + '</td>' : '') + '<td>' + esc(x.name) + '</td>'; for (var k = 0; k < nc; k++) o += '<td></td>'; return o + '</tr>'; }).join('') +
+      L.map(function (x) { var o = '<tr' + (x.status === 'resigned' ? ' class="out"' : '') + '><td class="c">' + esc(x.number || '') + '</td>' + (PO.code ? '<td class="c">' + esc(x.code) + '</td>' : '') + '<td>' + esc(x.name) + '</td>'; for (var k = 0; k < nc; k++) o += '<td></td>'; return o + '</tr>'; }).join('') +
       (L.length ? '' : '<tr><td colspan="' + (2 + (PO.code ? 1 : 0) + nc) + '" class="c">ยังไม่มีนักเรียน</td></tr>') + '</tbody></table>' +
-      '<div class="sp-ft"><span>' + (nM || nF ? 'ชาย ' + nM + ' · หญิง ' + nF + ' · ' : '') + 'รวม ' + act.length + ' คน</span><span>พิมพ์เมื่อ ' + esc(formatDateThai(todayYmd())) + ' · BNKAcademicHub</span></div></div></div>';
+      '<div class="sp-ft"><span>' + (pi === pn - 1 ? (nM || nF ? 'ชาย ' + nM + ' · หญิง ' + nF + ' · ' : '') + 'รวม ' + act.length + ' คน' : 'ต่อหน้าถัดไป') + '</span><span>' + (PO.stamp ? 'พิมพ์เมื่อ ' + esc(formatDateThai(todayYmd())) + ' · BNKAcademicHub' : '') + '</span></div></div></div>';
     return h;
   }
   function fitPages(root) { // ย่อทั้งห้องให้อยู่ใน 1 หน้า
@@ -123,20 +129,24 @@
     var m = document.createElement('div'); m.className = 'modal-backdrop';
     var R = function () { return poRooms(); };
     var opt = function (name, v, label) { return '<label class="tt-ck"><input type="radio" name="' + name + '" value="' + v + '"' + (String(PO[name]) === String(v) ? ' checked' : '') + ' /> ' + label + '</label>'; };
-    var g = st.room.split('_')[0].slice(1);
+    PO.stamp = false; PO.per = 1; PO.room = st.room; PO.grade = st.room.charAt(1); PO.pg = 0;
+    var GS = D.rooms.map(function (r) { return r.charAt(1); }).filter(function (x, i, a) { return a.indexOf(x) === i; });
     var paintOpts = function () {
-      return '<div class="sp-opt"><b>ห้อง</b>' + opt('scope', 'room', 'ห้องนี้ (' + rn(st.room) + ')') + opt('scope', 'grade', 'ทั้งระดับ ม.' + g + ' (' + D.rooms.filter(function (r) { return r.indexOf('m' + g + '_') === 0; }).length + ' ห้อง)') + opt('scope', 'all', (D.role === 'i' ? 'ทุกห้องที่สอน' : 'ทุกห้อง') + ' (' + D.rooms.length + ' ห้อง)') +
+      return '<div class="sp-opt"><b>ห้อง</b><div class="sp-row">' + opt('scope', 'room', 'ห้อง') + '<select class="sb-in sp-sel" data-po="room">' + D.rooms.map(function (r) { return '<option value="' + r + '"' + (r === PO.room ? ' selected' : '') + '>' + rn(r) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="sp-row">' + opt('scope', 'grade', 'ทั้งระดับ') + '<select class="sb-in sp-sel" data-po="grade">' + GS.map(function (x) { return '<option value="' + x + '"' + (x === String(PO.grade) ? ' selected' : '') + '>ม.' + x + ' (' + D.rooms.filter(function (r) { return r.charAt(1) === x; }).length + ' ห้อง)</option>'; }).join('') + '</select></div>' + opt('scope', 'all', (D.role === 'i' ? 'ทุกห้องที่สอน' : 'ทุกห้อง') + ' (' + D.rooms.length + ' ห้อง)') +
         '<b>หัวเรื่อง</b><input class="sb-in" data-po="title" maxlength="60" placeholder="รายชื่อนักเรียน" value="' + esc(PO.title) + '" />' +
         '<b>ช่องว่าง (ใบเช็ค / กรอกคะแนน)</b><div class="sp-row"><input type="number" class="sb-num" data-po="cols" min="0" max="20" value="' + (+PO.cols || 0) + '" /> ช่อง <small class="cb-mut">0 = รายชื่ออย่างเดียว</small></div>' +
         (+PO.cols ? '<div class="sp-heads">' + (function () { var o = ''; for (var i = 0; i < +PO.cols; i++) o += '<input class="sb-in" data-head="' + i + '" maxlength="16" placeholder="ช่อง ' + (i + 1) + '" value="' + esc((PO.heads || [])[i] || '') + '" />'; return o; })() + '</div><small class="cb-mut">หัวช่องปล่อยว่างได้ (เขียนเองบนกระดาษ)</small>' : '') +
         '<b>แสดง</b><label class="tt-ck"><input type="checkbox" data-pc="code"' + (PO.code ? ' checked' : '') + ' /> เลขประจำตัว</label><label class="tt-ck"><input type="checkbox" data-pc="adv"' + (PO.adv ? ' checked' : '') + ' /> ครูที่ปรึกษา</label><label class="tt-ck"><input type="checkbox" data-pc="plan"' + (PO.plan ? ' checked' : '') + ' /> แผนการเรียน</label><label class="tt-ck"><input type="checkbox" data-pc="out"' + (PO.out ? ' checked' : '') + ' /> นักเรียนที่ย้ายออก (ขีดฆ่า)</label>' +
         '<b>ขนาดตัวอักษร</b><div class="sp-row">' + opt('font', 's', 'เล็ก') + opt('font', 'm', 'กลาง') + opt('font', 'l', 'ใหญ่') + '</div>' +
-        '<b>กระดาษ A4</b><div class="sp-row">' + opt('orient', 'p', 'แนวตั้ง') + opt('orient', 'l', 'แนวนอน') + '</div></div>';
+        '<b>กระดาษ A4</b><div class="sp-row">' + opt('orient', 'p', 'แนวตั้ง') + opt('orient', 'l', 'แนวนอน') + '</div>' +
+        '<b>จำนวนหน้าต่อห้อง</b><div class="sp-row">' + opt('per', '1', '1 หน้า') + opt('per', '2', '2 หน้า') + opt('per', '3', '3 หน้า') + '</div><small class="cb-mut">ตัวหนังสือเล็กไป = แบ่งเป็น 2–3 หน้า (ตัวใหญ่ขึ้น)</small>' +
+        '<label class="tt-ck" style="margin-top:8px"><input type="checkbox" data-pc="stamp"' + (PO.stamp ? ' checked' : '') + ' /> แสดงวันที่พิมพ์ (มุมขวาล่าง)</label></div>';
     };
     var paintPv = function () {
-      var RR = R(); if (PO.pg >= RR.length) PO.pg = 0;
+      var RR = poPages(); if (PO.pg >= RR.length) PO.pg = 0;
       var pv = m.querySelector('.sp-pv'); if (!pv) return;
-      pv.innerHTML = '<div class="sp-nav">' + (RR.length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-pg="-1"' + (PO.pg ? '' : ' disabled') + '>' + ic('fa-angle-left') + '</button><span>หน้า ' + (PO.pg + 1) + ' / ' + RR.length + ' · ' + rn(RR[PO.pg]) + '</span><button type="button" class="btn btn-ghost btn-sm" data-pg="1"' + (PO.pg < RR.length - 1 ? '' : ' disabled') + '>' + ic('fa-angle-right') + '</button>' : '<span>' + rn(RR[0]) + ' · 1 หน้า</span>') + '</div><div class="sp-sheet"><div class="sp-scale">' + pageHtml(RR[PO.pg]) + '</div></div>';
+      pv.innerHTML = '<div class="sp-nav">' + (RR.length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-pg="-1"' + (PO.pg ? '' : ' disabled') + '>' + ic('fa-angle-left') + '</button><span>หน้า ' + (PO.pg + 1) + ' / ' + RR.length + ' · ' + rn(RR[PO.pg].r) + (RR[PO.pg].n > 1 ? ' (' + (RR[PO.pg].i + 1) + '/' + RR[PO.pg].n + ')' : '') + '</span><button type="button" class="btn btn-ghost btn-sm" data-pg="1"' + (PO.pg < RR.length - 1 ? '' : ' disabled') + '>' + ic('fa-angle-right') + '</button>' : '<span>' + rn(RR[0].r) + ' · 1 หน้า</span>') + '</div><div class="sp-sheet"><div class="sp-scale">' + RR[PO.pg].h + '</div></div>';
       var sh = pv.querySelector('.sp-sheet'), sc = pv.querySelector('.sp-scale'), pg = pv.querySelector('.sp-page');
       fitPages(pv); var k = Math.min(1, (sh.clientWidth - 2) / pg.offsetWidth); sc.style.transform = 'scale(' + k + ')'; sh.style.height = Math.ceil(pg.offsetHeight * k) + 'px';
       var nb = m.querySelector('[data-sp-n]'); if (nb) nb.textContent = RR.length + ' หน้า';
@@ -153,7 +163,9 @@
     });
     m.addEventListener('change', function (e) {
       var t = e.target, v;
-      if (t.type === 'radio') { PO[t.name] = t.value; if (t.name === 'scope') PO.pg = 0; rerender(false); return; }
+      if (t.type === 'radio') { PO[t.name] = t.value; PO.pg = 0; rerender(false); return; }
+      if (t.getAttribute('data-po') === 'room') { PO.room = t.value; PO.scope = 'room'; PO.pg = 0; rerender(true); return; }
+      if (t.getAttribute('data-po') === 'grade') { PO.grade = t.value; PO.scope = 'grade'; PO.pg = 0; rerender(true); return; }
       if ((v = t.getAttribute('data-pc'))) { PO[v] = t.checked; rerender(false); return; }
       if (t.getAttribute('data-po') === 'cols') { PO.cols = Math.max(0, Math.min(20, +t.value || 0)); if (PO.cols > 8 && PO.orient === 'p') PO.orient = 'l'; rerender(true); }
     });
@@ -168,9 +180,9 @@
     window.addEventListener('resize', function rs() { if (!document.body.contains(m)) { window.removeEventListener('resize', rs); return; } paintPv(); });
   }
   async function printOut(kind) {
-    var RR = poRooms(), land = PO.orient === 'l';
+    var RR = poPages(), land = PO.orient === 'l';
     var styles = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return '<link rel="stylesheet" href="' + l.href + '">'; }).join('');
-    var html = '<!doctype html><html lang="th" data-theme="light"><head><meta charset="utf-8"><title>' + esc(PO.title || 'รายชื่อนักเรียน') + '</title>' + styles + '<style>' + SP_CSS + '@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:0}html,body{margin:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sp-page{page-break-after:always;break-after:page}.sp-page:last-child{page-break-after:auto;break-after:auto}</style></head><body>' + RR.map(pageHtml).join('') + '</body></html>';
+    var html = '<!doctype html><html lang="th" data-theme="light"><head><meta charset="utf-8"><title>' + esc(PO.title || 'รายชื่อนักเรียน') + '</title>' + styles + '<style>' + SP_CSS + '@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:0}html,body{margin:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.sp-page{page-break-after:always;break-after:page}.sp-page:last-child{page-break-after:auto;break-after:auto}</style></head><body>' + RR.map(function (x) { return x.h; }).join('') + '</body></html>';
     var fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true');
     fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + (land ? 1160 : 830) + 'px;height:1200px;border:0;';
     document.body.appendChild(fr);
@@ -184,7 +196,7 @@
       var pdf = new window.jspdf.jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true }), W = land ? 297 : 210, H = land ? 210 : 297;
       var pages = d.querySelectorAll('.sp-page');
       for (var i = 0; i < pages.length; i++) { var cv = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', logging: false }); if (i) pdf.addPage('a4', land ? 'landscape' : 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, W, H); }
-      var nm = (PO.title || 'รายชื่อนักเรียน') + '-' + (RR.length === 1 ? rn(RR[0]).replace('/', '-') : PO.scope === 'grade' ? 'ม.' + RR[0].charAt(1) : 'ทุกห้อง') + '-' + D.term + '-' + D.year + '.pdf';
+      var nm = (PO.title || 'รายชื่อนักเรียน') + '-' + (PO.scope === 'room' ? rn(RR[0].r).replace('/', '-') : PO.scope === 'grade' ? 'ม.' + RR[0].r.charAt(1) : 'ทุกห้อง') + '-' + D.term + '-' + D.year + '.pdf';
       downloadBlob(pdf.output('blob'), nm.replace(/[\\/:*?"<>|\s]+/g, '-')); showToast('ดาวน์โหลด PDF แล้ว (' + RR.length + ' หน้า)');
     } finally { fr.remove(); }
   }

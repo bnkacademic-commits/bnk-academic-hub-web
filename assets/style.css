@@ -5978,3 +5978,9 @@ body.login-page .login-wrap { justify-content: center; }
 @media (max-width: 860px) { .sp-grid { grid-template-columns: 1fr; } .sp-left { max-height: none; } }
 @media (max-width: 640px) { .mg-hd > b { flex: 1; } }
 :root[data-theme="dark"] .mg-acc.mg-empty .mg-ic { background: rgba(217, 119, 6, .18); color: #fdba74; }
+/* 2.40.3: ตัวเลือกกับตัวอย่างสูงเท่ากัน เลื่อนแยกกัน (เดิมฝั่งซ้ายสั้นกว่าตัวอย่าง) */
+.sp-grid { height: calc(100vh - 235px); align-items: stretch; }
+.sp-left { max-height: none; height: 100%; }
+.sp-pv { overflow: auto; height: 100%; box-sizing: border-box; }
+.sp-sel { width: auto !important; min-width: 120px; padding: 4px 8px !important; }
+@media (max-width: 860px) { .sp-grid { height: auto; } .sp-left, .sp-pv { height: auto; } }
