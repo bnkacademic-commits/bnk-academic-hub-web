@@ -1680,7 +1680,7 @@
     if (st.top === 'struct' && k !== 'struct' && CUR.editing() && !(await askConfirm('โครงสร้างหลักสูตรที่แก้ยังไม่ได้บันทึก — ออกจากหน้าแก้ไขเลยไหม?', 'ออกจากการแก้ไข'))) return;
     if (k !== 'struct') CUR.cancelEdit();
     var was = st.top; st.top = k; paintTop();
-    try { localStorage.setItem('ttTop', k); history.replaceState(null, '', '#' + k); } catch (e) { /* ข้าม */ }
+    try { history.replaceState(null, '', '#' + k); } catch (e) { /* ข้าม */ }
     var fadeIn = function (x) { x.classList.remove('tt-fade'); void x.offsetWidth; x.classList.add('tt-fade'); };
     if (k === 'mk') { vEl.hidden = true; mkEl.hidden = false; if (!B) boot(); else if (was !== 'mk') { CUR.setPlans(null, null); fadeIn(mkEl); } return; }
     mkEl.hidden = true; vEl.hidden = false; if (!first && was !== k) fadeIn(vEl);
@@ -1694,9 +1694,9 @@
     CUR.init(VW, vEl, function (what) { if (what === 'plans' && B) { PLANS = VW.plans || PLANS; B.plans = PLANS; } if (what === 'cat') CAT = null; });
     var lead = document.getElementById('ttLead');
     if (lead) lead.textContent = VW.role === 'm' ? 'โครงสร้างหลักสูตร · ตารางเรียน · ตารางสอน · จัดตารางเรียน (ฉบับร่าง · จัดอัตโนมัติ · ประกาศใช้ส่งไปเว็บเช็คชื่อ)' : VW.role === 'i' ? 'ตารางสอนของคุณและครูพี่เลี้ยง (จากเว็บเช็คชื่อ)' : [VW.canStruct ? 'โครงสร้างหลักสูตร' : '', VW.canTT ? 'ตารางเรียน · ตารางสอน ของทุกห้อง (จากเว็บเช็คชื่อ)' : ''].filter(Boolean).join(' · ');
-    var h = (location.hash || '').replace('#', ''), sv = ''; try { sv = localStorage.getItem('ttTop') || ''; } catch (e) { /* ข้าม */ }
+    var h = (location.hash || '').replace('#', ''); // 2.41.0: เปิดจากเมนู = แท็บแรก (โครงสร้างหลักสูตร) เสมอ · มี #แท็บ (รีเฟรชหน้า) = อยู่แท็บเดิม
     var T = topList(); if (!T.length) { vEl.innerHTML = '<div class="card">' + err('หน้านี้ยังไม่เปิดให้ดู') + '</div>'; return; }
-    var pick = [h, sv, VW.role === 'm' ? 'mk' : ''].filter(function (k) { return T.some(function (x) { return x[0] === k; }); })[0] || T[0][0];
+    var pick = [h].filter(function (k) { return T.some(function (x) { return x[0] === k; }); })[0] || T[0][0];
     goTop(pick, true);
   }
   start();

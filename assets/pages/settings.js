@@ -95,7 +95,7 @@
 
     // ---------- 2.02.4: จัดการผู้ดูแล (ชุมนุม / คลังรูปภาพ / การแจ้งลา-ไปราชการ) — งานนิเทศใช้ส่วน supPerm ด้านล่าง ----------
     var MG = { people: [], nm: {}, dep: {}, data: { club: [], gallery: [], leave: [], care: [], guide: [], att: [], reqtime: [], stu: [], tt: [], sub: [] }, dirty: {} };
-    var MG_TWO = { club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
+    var MG_TWO = { club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1, plan: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
     async function loadMgrAll() {
       try {
         var d = await apiCall('managersGet', {});
@@ -110,9 +110,10 @@
         MG.data.tt = (d.tt || []).map(function (id) { return { id: id, manage: true, view: true }; }); // 2.38.8
         MG.data.sub = (d.sub || []).map(function (id) { return { id: id, manage: true, view: true }; }); // 2.38.9
         MG.data.stu = (d.stu || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.38.0
+        MG.data.plan = (d.plan || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.41.0: โครงการและงบประมาณ
         var lvSw = document.getElementById('lvOnSwitch'); if (lvSw) { lvSw.checked = !!d.leaveOn; lvOnPaint(); } // 2.16.0
         var rtSel = document.getElementById('rtModeSel'); if (rtSel) { rtSel.value = d.rtMode || (d.rtOn ? 'approve' : 'off'); rtSel.dataset.cur = rtSel.value; rtModePaint(); } // 2.18.0 · 2.34.0 โหมด
-        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'att', 'reqtime', 'stu', 'tt', 'sub'].forEach(renderMgr);
+        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'att', 'reqtime', 'stu', 'tt', 'sub', 'plan'].forEach(renderMgr);
       } catch (e) { document.querySelectorAll('.mg-card .mg-wrap').forEach(function (w) { w.innerHTML = '<div class="error-box">' + escapeHtml(e.message) + '</div>'; }); }
     }
     function renderMgr(k) {
@@ -191,6 +192,7 @@
         : k === 'att' ? function () { return apiCall('attViewersSave', { managers: list.map(function (m) { return m.id; }) }); }
         : k === 'reqtime' ? function () { return apiCall('rtCfgSave', { managers: list }); }
         : k === 'stu' ? function () { return apiCall('stuMgrSave', { managers: list }); }
+        : k === 'plan' ? function () { return apiCall('planCfgSave', { managers: list }); } // 2.41.0
         : k === 'sub' ? function () { return apiCall('subCfgSave', { managers: list.map(function (m) { return { id: m.id, manage: true, view: true }; }) }); }
         : k === 'tt' ? function () { return apiCall('ttCfgSave', { managers: list.map(function (m) { return { id: m.id, manage: true, view: true }; }) }); }
         : function () { return apiCall('leaveCfgSave', { managers: list }); };
