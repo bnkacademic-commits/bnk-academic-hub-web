@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.40.1';
-var APP_VERSION = '2.40.1.021226';
+var WORKER_MIN_VERSION = '2.40.2';
+var APP_VERSION = '2.40.2.021226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -334,14 +334,14 @@ function homePageFor(session) {
 }
 
 // 2.02.0: หน้าที่นักศึกษาฝึกสอนเปิดได้ (หน้าอื่นพากลับหน้าแรกของนักศึกษา) — ส่วน Worker ปฏิเสธคำสั่งอื่นอีกชั้น
-var INTERN_PAGES = ['intern', 'teach', 'club', 'schoolcalendar', 'supervision', 'directory', 'gallery', 'settings'];
+var INTERN_PAGES = ['intern', 'teach', 'club', 'schoolcalendar', 'supervision', 'directory', 'gallery', 'settings', 'timetable', 'students']; // 2.40.2: + ตารางสอน / รายชื่อนักเรียน (เมื่อมีสิทธิ์)
 function internPerm(s, k) { var p = s && s.intern && s.intern.perm; return !!(p && p[k]); }
 function requireLogin() {
   var s = getSession();
   if (!s || !getToken()) { location.href = 'index.html'; return null; }
   if (s.role === 'intern') {
     var pg = (location.pathname.split('/').pop() || '').replace(/\.html$/, '');
-    if (INTERN_PAGES.indexOf(pg) === -1 || (pg === 'schoolcalendar' && !internPerm(s, 'cal')) || (pg === 'supervision' && !internPerm(s, 'sup'))) { location.href = 'intern.html'; return null; }
+    if (INTERN_PAGES.indexOf(pg) === -1 || (pg === 'schoolcalendar' && !internPerm(s, 'cal')) || (pg === 'supervision' && !internPerm(s, 'sup')) || (pg === 'timetable' && !s.tt) || (pg === 'students' && !s.stu)) { location.href = 'intern.html'; return null; }
   }
   return s;
 }
@@ -2034,6 +2034,7 @@ function navLinksFor(session) {
     links.push({ href: 'teach.html', label: 'วิชาที่สอน', key: 'teach', icon: 'teach', slot: 'teach' });
     if (session.intern && session.intern.club) links.push({ href: 'club.html', label: 'ชุมนุม', key: 'club', icon: 'club', slot: 'club' });
     if (session.tt) links.push({ href: 'timetable.html', label: 'ตารางสอน', key: 'timetable', icon: 'timetable', slot: 'timetable' }); // 2.40.0: ตารางสอนของตัวเอง + ครูพี่เลี้ยง (เมื่อเปิดให้ดู)
+    if (session.stu) links.push({ href: 'students.html', label: 'รายชื่อนักเรียน', key: 'students', icon: 'students', slot: 'students' }); // 2.40.2: ห้องที่สอน (ดูอย่างเดียว · พิมพ์ได้)
     if (internPerm(session, 'cal')) links.push({ href: 'schoolcalendar.html', label: 'ปฏิทินโรงเรียน', key: 'schoolcal', icon: 'schoolcal', slot: 'schoolcal' });
     if (internPerm(session, 'sup')) links.push({ href: 'supervision.html', label: 'นิเทศการสอน', key: 'supervision', icon: 'supervision', slot: 'supervision' });
     links.push({ href: 'directory.html', label: 'ทำเนียบบุคลากร', key: 'directory', icon: 'directory', slot: 'directory' });

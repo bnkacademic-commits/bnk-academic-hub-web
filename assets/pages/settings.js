@@ -117,6 +117,7 @@
     }
     function renderMgr(k) {
       var card = document.querySelector('.mg-card[data-mgk="' + k + '"]'); if (!card) return;
+      setTimeout(function () { mgSum(k); mgFilter(); }, 0);
       var list = MG.data[k], two = !!MG_TWO[k];
       var ck = function (i, f, v, dis) { return '<input type="checkbox" class="sup-ck" data-mg-i="' + i + '" data-mg-f="' + f + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + ' aria-label="' + (f === 'manage' ? 'จัดการ' : 'ดูผล') + '" />'; };
       var rows = list.map(function (m, i) {
@@ -127,6 +128,49 @@
       card.querySelector('.mg-wrap').innerHTML = (list.length ? '<div class="sup-ptbl-wrap"><table class="sup-ptbl"><thead><tr><th>ชื่อ</th>' + (two ? '<th>จัดการ</th><th>ดูผล</th>' : '') + '<th>เอาออก</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="hint">ยังไม่มีรายชื่อ — ผู้ดูแลระบบสูงสุดดูแลคนเดียว</p>') +
         '<div class="mg-add"><select data-mg-add aria-label="เพิ่มผู้ดูแล"><option value="">+ เพิ่มคนจากรายชื่อในระบบ</option>' + MG.people.filter(function (u) { return !have[u.id]; }).map(function (u) { return '<option value="' + escapeHtml(u.id) + '">' + escapeHtml(u.name) + (u.department ? ' · ' + escapeHtml(groupLabel(u.department)) : '') + '</option>'; }).join('') + '</select>' +
         (MG.dirty[k] ? '<span class="mg-dirty"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> ยังไม่ได้บันทึก</span>' : '') + '</div>';
+    }
+    // 2.40.2: แต่ละระบบย่อเป็นแถวเดียว (ชื่อระบบ · จำนวน · รายชื่อย่อ) กดค่อยขยายแก้ · ค้นหาชื่อครูดูว่าดูแลอะไรบ้าง
+    var MG_OPEN = '';
+    (function accInit() {
+      var tab = document.getElementById('tab-managers'); if (!tab || tab.querySelector('.mg-search')) return;
+      var hint = tab.querySelector(':scope > p.hint');
+      var sb = document.createElement('div'); sb.className = 'mg-search';
+      sb.innerHTML = '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="mgQ" placeholder="ค้นหาชื่อครู — ดูว่าดูแลระบบอะไรบ้าง" aria-label="ค้นหาชื่อครู" /><span class="mg-qn" id="mgQn"></span>';
+      if (hint) hint.after(sb); else tab.prepend(sb);
+      Array.prototype.forEach.call(tab.querySelectorAll(':scope > .card'), function (card, i) {
+        var tt = card.querySelector('.section-title'); if (!tt) return;
+        card.classList.add('mg-acc'); if (!card.hasAttribute('data-mgk')) card.setAttribute('data-acc', 'sup');
+        var bd = document.createElement('div'); bd.className = 'mg-body';
+        while (tt.nextSibling) bd.appendChild(tt.nextSibling);
+        card.appendChild(bd);
+        var hd = document.createElement('button'); hd.type = 'button'; hd.className = 'mg-hd'; hd.setAttribute('aria-expanded', 'false');
+        var ico = tt.querySelector('i'); hd.innerHTML = '<span class="mg-ic">' + (ico ? ico.outerHTML : '') + '</span><b>' + escapeHtml((tt.textContent || '').replace(/\s*\(.*$/, '').trim()) + '</b><span class="mg-sum"></span><i class="fa-solid fa-chevron-down mg-chev" aria-hidden="true"></i>';
+        tt.replaceWith(hd);
+      });
+      tab.addEventListener('click', function (e) {
+        var hd = e.target.closest('.mg-hd'); if (!hd) return;
+        var card = hd.closest('.mg-acc'), k = card.getAttribute('data-mgk') || 'sup', open = !card.classList.contains('open');
+        Array.prototype.forEach.call(tab.querySelectorAll('.mg-acc.open'), function (c) { c.classList.remove('open'); c.querySelector('.mg-hd').setAttribute('aria-expanded', 'false'); });
+        if (open) { card.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); MG_OPEN = k; } else MG_OPEN = '';
+      });
+      document.getElementById('mgQ').addEventListener('input', mgFilter);
+      var ss = tab.querySelector('[data-acc="sup"] .mg-sum'); if (ss) ss.innerHTML = '<span class="mg-nm">กำหนดสิทธิ์รายคน (จัดการ / ดูผล)</span>';
+    })();
+    function mgSum(k) {
+      var card = document.querySelector('.mg-card[data-mgk="' + k + '"]'); if (!card) return; var el = card.querySelector('.mg-sum'); if (!el) return;
+      var L = MG.data[k] || [], two = !!MG_TWO[k], nm = L.map(function (m) { return MG.nm[m.id] || '?'; });
+      var nM = L.filter(function (m) { return m.manage; }).length, nV = L.filter(function (m) { return !m.manage && m.view; }).length;
+      el.innerHTML = (L.length ? (two ? '<em class="mg-p">จัดการ ' + nM + '</em>' + (nV ? '<em class="mg-p v">ดูผล ' + nV + '</em>' : '') : '<em class="mg-p">' + L.length + ' คน</em>') : '<em class="mg-p z">ยังไม่มีผู้ดูแล</em>') +
+        (MG.dirty[k] ? '<em class="mg-p w">ยังไม่บันทึก</em>' : '') + '<span class="mg-nm">' + escapeHtml(k === 'stu' && !L.length ? 'ครูทุกคนดูรายชื่อ + พิมพ์ได้อยู่แล้ว' : nm.join(' · ')) + '</span>';
+      card.classList.toggle('mg-empty', !L.length);
+    }
+    function mgFilter() {
+      var q = String((document.getElementById('mgQ') || {}).value || '').replace(/\s+/g, '').toLowerCase(), n = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('#tab-managers .mg-acc'), function (card) {
+        var k = card.getAttribute('data-mgk'), hit = !q || (k && (MG.data[k] || []).some(function (m) { return String(MG.nm[m.id] || '').replace(/\s+/g, '').toLowerCase().indexOf(q) !== -1; }));
+        card.hidden = !hit; if (hit && q) n++;
+      });
+      var qn = document.getElementById('mgQn'); if (qn) qn.textContent = q ? (n ? 'ดูแล ' + n + ' ระบบ' : 'ไม่พบ') : '';
     }
     document.getElementById('tab-managers').addEventListener('change', function (e) {
       var card = e.target.closest('.mg-card'); if (!card) return; var k = card.getAttribute('data-mgk'), list = MG.data[k];
