@@ -342,10 +342,14 @@ p.tt-sck.none { color: var(--text-muted); border-style: dashed; align-items: cen
 .cv-use { margin: 10px 0 0; font-size: .86rem; color: var(--text-muted); }
 .cv-sheet { margin-top: 14px; background: var(--surface); }
 .cv-sttl { font-weight: 800; font-size: 1.02rem; color: var(--text); margin: 0 0 8px; }
-.cv-yt { display: flex; gap: 2px; border-bottom: 2px solid var(--border); margin: 4px 0 12px; overflow-x: auto; }
-.cv-yt button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--text-muted); padding: 8px 14px; border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; white-space: nowrap; transition: color .2s ease, border-color .2s ease; }
+/* 2.41.3: แท็บปี ม.1–3 เป็นกล่อง — แท็บที่เลือกพื้นสีหลัก ตัวหนังสือขาว (เดิมเปลี่ยนแค่สีตัวหนังสือ เห็นไม่ชัด) */
+.cv-yt { display: flex; gap: 8px; margin: 6px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.cv-yt button { border: 1.5px solid var(--border); background: var(--surface); font: inherit; font-weight: 700; color: var(--text-muted); padding: 7px 16px; border-radius: 10px; cursor: pointer; white-space: nowrap; transition: background .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.cv-yt button:hover { border-color: var(--primary); color: var(--primary); }
 .cv-yt button small { font-weight: 600; color: #d97706; }
-.cv-yt button.on { color: var(--primary); border-bottom-color: var(--primary); }
+.cv-yt button.on { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 3px 10px color-mix(in srgb, var(--primary) 35%, transparent); }
+.cv-yt button.on small { color: #fff; opacity: .9; }
+.cv-yt button.on em { background: #fff; color: var(--primary); }
 .cv-2t { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .cv-2t h4 { margin: 0 0 6px; font-size: .95rem; color: var(--text); }
 @media (max-width: 900px) { .cv-2t { grid-template-columns: 1fr; } }
@@ -421,6 +425,8 @@ table.cv-grid td.lu span { display: block; font-weight: 700; color: var(--text-m
 .cv-pth.now small, .cv-pth.now b { color: var(--primary); }
 .cv-pth.past { opacity: .8; }
 .cv-pth.fut b { color: var(--text-muted); font-weight: 600; }
+.cv-pth.past.none b { color: var(--text-muted); font-weight: 600; font-size: .84rem; }
+.cv-pth.past.none b i { color: #16a34a; margin-right: 2px; }
 .cv-arr { color: var(--text-muted); font-size: .8rem; }
 .cv-nocat { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; border: 1px dashed #f59e0b; background: #fffbeb; color: #b45309; border-radius: 8px; padding: 2px 8px; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
 .cv-nocat:hover { background: #fef3c7; }

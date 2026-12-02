@@ -97,7 +97,7 @@ var CUR = (function () {
   function pathHtml(x) {
     if (!x.plan) return '<p class="cv-use">' + ic('fa-door-open') + ' ห้องที่ไม่ได้ตั้งแผน (ปกติ) ของรุ่นนี้</p>';
     return '<div class="cv-path"><b>' + ic('fa-door-open') + ' ห้องที่ใช้</b>' + roomPath(x).map(function (o) {
-      return '<span class="cv-pth ' + o.st + '"><small>ม.' + o.g + ' · ' + o.y + (o.st === 'now' ? ' (ปีนี้)' : '') + '</small><b>' + (o.rooms && o.rooms.length ? esc(o.rooms.join(', ')) : o.st === 'fut' ? 'ยังไม่ตั้ง' : '—') + '</b></span>';
+      return '<span class="cv-pth ' + o.st + (o.rooms && o.rooms.length ? '' : ' none') + '"><small>ม.' + o.g + ' · ' + o.y + (o.st === 'now' ? ' (ปีนี้)' : '') + '</small><b>' + (o.rooms && o.rooms.length ? esc(o.rooms.join(', ')) : o.st === 'fut' ? 'ยังไม่ตั้ง' : o.st === 'past' ? ic('fa-check') + ' ผ่านมาแล้ว' : '—') + '</b></span>';
     }).join('<i class="fa-solid fa-angle-right cv-arr" aria-hidden="true"></i>') + '</div>';
   }
   // รวมโครงสร้างที่ซ้ำ (แผน + รุ่น + ระดับเดียวกัน) — ปี / ภาคที่มีวิชามากกว่าเป็นหลัก
