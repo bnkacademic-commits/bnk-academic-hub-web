@@ -236,7 +236,11 @@
   // ---------- ตั้งค่า (งานแผน) ----------
   function showSet() {
     var c = SET || (SET = JSON.parse(JSON.stringify(B.cfg))), r = R(), people = [['', '— ไม่มี (ไม่ต้องผ่านหัวหน้ากลุ่ม) —']].concat((B.people || []).map(function (u) { return [u.id, u.name]; }));
-    var per = function (k, o, lbl) { return '<div class="pj-fg"><label>' + lbl + ' — ชื่อ<input class="pj-in" data-sp="' + k + '.name" value="' + esc(o.name) + '" /></label><label class="w2">ตำแหน่ง (บรรทัดใต้ชื่อ)<input class="pj-in" data-sp="' + k + '.title" value="' + esc(o.title) + '" /></label></div>'; };
+    // 2.41.1: ผู้ลงนามเลือกจากบัญชี (ไม่ต้องพิมพ์ชื่อ) · รองผอ. / ผอ. = บัญชีผู้บริหาร · ชื่อเก่าที่พิมพ์ไว้ (ยังไม่เลือกบัญชี) ยังใช้ได้
+    var P = B.people || [], EX = P.filter(function (u) { return u.ex; });
+    var opts = function (list, o, none) { var L = [['', none]].concat(list.map(function (u) { return [u.id, u.name + (u.pos ? ' · ' + u.pos : '')]; })); if (!o.id && o.name) L.splice(1, 0, ['~', o.name + ' (พิมพ์ไว้เดิม)']); return L; };
+    var cur = function (o) { return o.id || (o.name ? '~' : ''); };
+    var per = function (k, o, lbl, list) { return '<div class="pj-fg"><label>' + lbl + sel('class="pj-in" data-sp="' + k + '.id"', opts(list, o, '— เลือกบัญชี —'), cur(o)) + '</label><label class="w2">ตำแหน่ง (บรรทัดใต้ชื่อ)<input class="pj-in" data-sp="' + k + '.title" value="' + esc(o.title) + '" /></label></div>'; };
     body.innerHTML = (r.sup ? '<div class="card pj-onoff"><label class="pj-sw"><input type="checkbox" id="pjOn"' + (c.enabled ? ' checked' : '') + ' /> <b>เปิดใช้ระบบโครงการและงบประมาณ</b></label><p class="pj-mut">ปิดอยู่ = ใช้ได้เฉพาะแอดมิน / ผู้ดูแลโครงการและงบประมาณ (เตรียมข้อมูล) · เปิด = ครูทุกคนเห็นเมนู เขียนโครงการที่ได้รับมอบหมาย และขอโครงการเพิ่มเติมได้ · มีแจ้งเตือนเมื่อส่ง / อนุมัติ / ส่งกลับ (เปิด/ปิดได้เฉพาะผู้ดูแลระบบสูงสุด · ผู้ดูแลตั้งที่ ตั้งค่าระบบ › จัดการผู้ดูแล)</p></div>' : '') +
       '<div class="card"><h3 class="pj-h0">' + ic('fa-calendar') + ' ปีงบประมาณและกติกา</h3><div class="pj-fg"><label>ปีงบประมาณปัจจุบัน (พ.ศ.)<input class="pj-in" data-sv="year" value="' + esc(c.year) + '" inputmode="numeric" maxlength="4" /></label><label>วันสิ้นสุดโครงการไม่เกิน<input type="date" class="pj-in" data-sv="endDate" value="' + esc(c.endDate) + '" /></label><label>ชื่อโรงเรียน (หัวฟอร์ม)<input class="pj-in" data-sv="school" value="' + esc(c.school) + '" /></label></div>' +
       '<p class="pj-mut">วันสิ้นสุด: ระบบเตือนเมื่อโครงการจบเกินวันนี้ (ยกเว้นลักษณะ "งานประจำ") · ปีงบประมาณใหม่ = เปลี่ยนเลขปี แล้วนำเข้าแผนของปีนั้น (โครงการปีเก่ายังดูได้ และคัดลอกเนื้อหามาใช้ได้)</p>' +
@@ -245,11 +249,11 @@
       '<div class="card"><h3 class="pj-h0">' + ic('fa-sitemap') + ' กลุ่มบริหารงานและผู้ลงนาม</h3><p class="pj-mut">หัวหน้ากลุ่ม (บัญชี) = คนอนุมัติต่อที่ 1 ของโครงการเพิ่มเติม · ชื่อ / ตำแหน่ง = ช่องลงนามในฟอร์ม · โครงการของกลุ่มสาระให้อยู่ในกลุ่มบริหารงานวิชาการ</p>' +
       c.groups.map(function (g, i) {
         return '<div class="pj-gbox" data-gi="' + i + '"><div class="pj-fg"><label class="w2">ชื่อกลุ่ม<input class="pj-in" data-sg="n" value="' + esc(g.n) + '" /></label><label>รหัสย่อ<input class="pj-in" data-sg="code" value="' + esc(g.code) + '" maxlength="6" /></label><label>หัวหน้ากลุ่ม (บัญชีที่อนุมัติ)' + sel('class="pj-in" data-sg="headId"', people, g.headId) + '</label></div>' +
-          '<div class="pj-fg"><label>ผู้เห็นชอบช่อง 2 — ชื่อ<input class="pj-in" data-sg="head.name" value="' + esc(g.head.name) + '" /></label><label class="w2">ตำแหน่ง<input class="pj-in" data-sg="head.title" value="' + esc(g.head.title) + '" /></label></div>' +
-          '<div class="pj-fg"><label>รองผู้อำนวยการ (ช่อง 4) — ชื่อ<input class="pj-in" data-sg="vice.name" value="' + esc(g.vice.name) + '" /></label><label class="w2">ตำแหน่ง<input class="pj-in" data-sg="vice.title" value="' + esc(g.vice.title) + '" /></label></div>' +
+          '<div class="pj-fg"><label class="w3">ตำแหน่งหัวหน้ากลุ่ม (ช่อง 2 · ชื่อตามบัญชีหัวหน้ากลุ่มที่เลือกด้านบน)<input class="pj-in" data-sg="head.title" value="' + esc(g.head.title) + '" /></label></div>' +
+          '<div class="pj-fg"><label>รองผู้อำนวยการ (ช่อง 4)' + sel('class="pj-in" data-sg="vice.id"', opts(EX.length ? EX : P, g.vice, '— เลือกผู้บริหาร —'), cur(g.vice)) + '</label><label class="w2">ตำแหน่ง<input class="pj-in" data-sg="vice.title" value="' + esc(g.vice.title) + '" /></label></div>' +
           '<button type="button" class="btn btn-ghost btn-sm pj-danger" data-gdel="' + i + '">' + ic('fa-trash-can') + ' ลบกลุ่มนี้</button></div>';
       }).join('') + '<button type="button" class="btn btn-ghost btn-sm" data-gadd>' + ic('fa-plus') + ' เพิ่มกลุ่ม</button>' +
-      '<h4 class="pj-h4">ผู้ลงนามที่ใช้ทุกโครงการ</h4>' + per('planHead', c.planHead, 'งานแผน (ช่อง 3)') + per('director', c.director, 'ผู้อนุมัติ (ผู้อำนวยการ)') + '</div>' +
+      '<h4 class="pj-h4">ผู้ลงนามที่ใช้ทุกโครงการ</h4>' + per('planHead', c.planHead, 'งานแผน (ช่อง 3)', P) + per('director', c.director, 'ผู้อนุมัติ (ผู้อำนวยการ)', EX.length ? EX : P) + '</div>' +
       '<div class="card"><h3 class="pj-h0">' + ic('fa-list-ul') + ' ตัวเลือกในหัวฟอร์ม</h3><p class="pj-mut">หนึ่งบรรทัด = หนึ่งตัวเลือก (ครูติ๊กเลือก · เลขข้อและข้อความตรงกันทุกโครงการ)</p><div class="pj-lists">' +
       LISTS.map(function (l) { return '<label>' + l[1] + '<textarea class="pj-in" rows="6" data-sl="' + l[0] + '">' + esc(c.lists[l[0]].join('\n')) + '</textarea></label>'; }).join('') + '</div></div>' +
       '<div class="pj-bar"><button type="button" class="btn btn-success" data-set-save>' + ic('fa-floppy-disk') + ' บันทึกการตั้งค่า</button></div>';
@@ -258,9 +262,10 @@
     var c = SET; if (!c) return;
     body.querySelectorAll('[data-sv]').forEach(function (el) { var k = el.getAttribute('data-sv'); c[k] = k === 'kinds' ? el.value.split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean) : el.value.trim(); });
     body.querySelectorAll('[data-ss]').forEach(function (el) { c.sources[+el.getAttribute('data-ss')] = el.value.trim(); });
-    body.querySelectorAll('[data-sp]').forEach(function (el) { var k = el.getAttribute('data-sp').split('.'); c[k[0]][k[1]] = el.value.trim(); });
+    var setP = function (o, k, v) { if (k !== 'id') { o[k] = v; return; } if (v === '~') return; o.id = v; o.name = v ? ((B.people || []).filter(function (u) { return u.id === v; })[0] || {}).name || '' : ''; };
+    body.querySelectorAll('[data-sp]').forEach(function (el) { var k = el.getAttribute('data-sp').split('.'); setP(c[k[0]], k[1], el.value.trim()); });
     body.querySelectorAll('[data-sl]').forEach(function (el) { c.lists[el.getAttribute('data-sl')] = el.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); });
-    body.querySelectorAll('.pj-gbox').forEach(function (bx) { var g = c.groups[+bx.getAttribute('data-gi')]; bx.querySelectorAll('[data-sg]').forEach(function (el) { var k = el.getAttribute('data-sg').split('.'); if (k.length > 1) g[k[0]][k[1]] = el.value.trim(); else g[k[0]] = el.value.trim(); }); });
+    body.querySelectorAll('.pj-gbox').forEach(function (bx) { var g = c.groups[+bx.getAttribute('data-gi')]; bx.querySelectorAll('[data-sg]').forEach(function (el) { var k = el.getAttribute('data-sg').split('.'); if (k.length > 1) setP(g[k[0]], k[1], el.value.trim()); else g[k[0]] = el.value.trim(); }); g.head.name = g.headId ? ((B.people || []).filter(function (u) { return u.id === g.headId; })[0] || {}).name || '' : ''; });
   }
 
   // ---------- ตัวแก้ฟอร์ม ----------
