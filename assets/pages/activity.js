@@ -17,6 +17,8 @@
   function thRange(a, b) { if (!b || b === a) return thD(a, true); var x = d8(a), y = d8(b); return x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear() ? x.getDate() + '–' + y.getDate() + ' ' + MS[y.getMonth()] + ' ' + (y.getFullYear() + 543) : thD(a) + ' – ' + thD(b); }
   function thDT(s) { return s ? thShort(s.slice(0, 10)) + ' ' + (d8(s.slice(0, 10)).getFullYear() + 543) + ' ' + s.slice(11, 16) + ' น.' : ''; }
   function lvTxt(L) { if (!L || !L.length || L.length === 6) return 'ทุกระดับ'; var s = L.join(''); if (s === '123') return 'ม.ต้น'; if (s === '456') return 'ม.ปลาย'; if (L.length > 1 && +L[L.length - 1] - +L[0] === L.length - 1) return 'ม.' + L[0] + '–ม.' + L[L.length - 1]; return L.map(function (x) { return 'ม.' + x; }).join(', '); }
+  var RS = ['ชนะเลิศ', 'รองชนะเลิศอันดับ 1', 'รองชนะเลิศอันดับ 2', 'รองชนะเลิศอันดับ 3', 'ชมเชย'];
+  function resTag(v) { var i = RS.indexOf(v); return '<span class="ev-res r' + (i < 0 ? 4 : i) + '">' + (i >= 0 && i < 4 ? ic(i === 0 ? 'fa-trophy' : 'fa-medal') + ' ' : '') + esc(v) + '</span>'; }
   function unit(it) { return it.kind === 'team' ? 'ทีม' : 'คน'; }
   function stateTag(it) {
     if (it.state === 'open') return '<span class="ev-sp sp-o">' + (it.regTo ? 'เปิดรับสมัคร ถึง ' + esc(thShort(it.regTo.slice(0, 10))) : 'เปิดรับสมัคร') + '</span>';
@@ -73,7 +75,7 @@
         (chips.length > 1 ? '<div class="ac-chips">' + chips.map(function (c) { return '<button type="button" class="ac-chip' + (FLT === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' : '') +
         shown.map(function (it) {
           var meta = [lvTxt(it.levels), it.kind === 'none' ? 'ไม่ต้องสมัคร' : KIND[it.kind], it.date ? thShort(it.date) + (it.time ? ' ' + it.time : '') : ''].filter(Boolean).join(' · ');
-          return '<a class="ac-item" href="#i=' + esc(it.id) + '" style="--ic:' + esc(it.color) + '"><span class="ev-iic">' + ic(it.icon) + '</span><span class="t"><b>' + esc(it.name) + '</b><small>' + esc(meta) + '</small><span class="ac-tags">' + stateTag(it) + quotaTag(it) + '</span></span></a>';
+          return '<a class="ac-item" href="#i=' + esc(it.id) + '" style="--ic:' + esc(it.color) + '"><span class="ev-iic">' + ic(it.icon) + '</span><span class="t"><b>' + esc(it.name) + '</b><small>' + esc(meta) + '</small><span class="ac-tags">' + (it.results && it.results.length ? '<span class="ev-sp sp-q">' + ic('fa-trophy') + ' ประกาศผลแล้ว</span>' : stateTag(it) + quotaTag(it)) + '</span></span></a>';
         }).join('') + (shown.length ? '' : '<div class="ac-empty" style="padding:20px">ไม่มีรายการในหมวดนี้</div>') : '') +
       (e.schedule && e.schedule.length ? '<div class="ac-h"><h2>กำหนดการ</h2></div><div class="ac-card ac-sched">' + e.schedule.map(function (s) { return '<div><b>' + esc(s.t) + '</b><span>' + esc(s.x) + '</span></div>'; }).join('') + '</div>' : '') +
       (D.album ? '<div class="ac-h"><h2>อัลบั้มรูป</h2><a href="photos.html">คลังรูปภาพ ' + ic('fa-chevron-right') + '</a></div><a class="ac-card ac-alb" href="' + esc(D.album.url || 'photos.html') + '" target="_blank" rel="noopener">' +
@@ -91,6 +93,7 @@
     var h = '<button type="button" class="ac-back" data-back>' + ic('fa-chevron-left') + ' ' + esc(D.ev.title) + '</button>' +
       '<div class="ac-dh" style="--ic:' + esc(it.color) + '">' + stateTag(it) + '<h1>' + esc(it.name) + '</h1></div>' +
       '<div class="ac-card ac-dinfo" style="--ic:' + esc(it.color) + '">' + info.map(function (x) { return '<div>' + ic(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
+      (it.results && it.results.length ? '<div class="ac-h"><h2>' + ic('fa-trophy') + ' ผลการแข่งขัน</h2></div><div class="ac-card ac-res">' + it.results.map(function (g) { return '<div>' + resTag(g.result) + '<span class="n">' + (g.team ? '<b>' + esc(g.team) + '</b> · ' : '') + g.names.map(esc).join(', ') + '</span><span class="r">' + esc(g.room) + '</span></div>'; }).join('') + '</div>' : '') +
       (it.rules ? '<div class="ac-h"><h2>กติกา / รายละเอียด</h2></div><div class="ac-card ev-pre">' + esc(it.rules) + '</div>' : '');
     if (reg) {
       h += '<div class="ac-h"><h2>' + (it.kind === 'none' ? '' : 'สมัคร' + (isTeam ? 'ทีม' : 'แข่งขัน')) + '</h2></div><div class="ac-card ac-reg" style="--ic:' + esc(it.color) + '" id="acReg">' + regBox(it, ref) + '</div>';

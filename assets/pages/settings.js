@@ -290,8 +290,8 @@
     if (session && !isAdminSession) {
       // ครู/ผู้บริหาร: ซ่อนทุกแท็บ เหลือ "ข้อมูลระบบ" (มีแค่การ์ดเครดิต — การ์ดพื้นที่เป็น super-admin-only ถูกลบไปแล้ว) (ซ่อนแทนการลบ เพราะสคริปต์ด้านล่างผูก event กับองค์ประกอบในแท็บอื่นไว้ — ข้อมูลจริงฝั่ง Worker ป้องกันสิทธิ์อยู่แล้ว)
       document.querySelectorAll('.super-admin-only').forEach(function (el) { el.remove(); });
-      document.querySelectorAll('.tab-btn').forEach(function (b) { var t = b.getAttribute('data-tab'), keep = t === 'sysinfo' || t === 'devices'; b.hidden = !keep; b.classList.toggle('active', t === 'devices'); });
-      document.querySelectorAll('.tab-panel').forEach(function (p) { var keep = p.id === 'tab-sysinfo' || p.id === 'tab-devices'; p.hidden = !keep; p.classList.toggle('active', p.id === 'tab-devices'); });
+      document.querySelectorAll('.tab-btn').forEach(function (b) { var t = b.getAttribute('data-tab'), keep = t === 'sysinfo' || t === 'devices' || t === 'tg'; b.hidden = !keep || (t === 'tg' && b.hidden); b.classList.toggle('active', t === 'devices'); });
+      document.querySelectorAll('.tab-panel').forEach(function (p) { var keep = p.id === 'tab-sysinfo' || p.id === 'tab-devices' || p.id === 'tab-tg'; p.hidden = !keep; p.classList.toggle('active', p.id === 'tab-devices'); });
       document.getElementById('settingsIntro').textContent = 'อุปกรณ์ที่เข้าสู่ระบบ และข้อมูลเกี่ยวกับระบบ';
       setTimeout(function () { loadTabIfNeeded('devices'); }, 0);
     }
@@ -345,7 +345,8 @@
       log: function () { return loadLog(); },
       systemlog: function () { return loadSystemLog(); },
       sysinfo: function () { return isSuperAdminSession ? loadSysInfo() : Promise.resolve(); },
-      devices: function () { return loadDevices(); }
+      devices: function () { return loadDevices(); },
+      tg: function () { return window.TgTab ? window.TgTab.load() : null; } // 2.44.0
     };
     // ---------- 2.02.0: อุปกรณ์ที่เข้าสู่ระบบ ----------
     var DV_IC = { mobile: 'fa-mobile-screen', tablet: 'fa-tablet-screen-button', desktop: 'fa-desktop' };

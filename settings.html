@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.43.0.031226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.44.0.031226"></script>
 <title>ตั้งค่าระบบ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.43.0.031226" />
+<link rel="stylesheet" href="assets/style.css?v=2.44.0.031226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.43.0.031226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.44.0.031226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -68,6 +68,7 @@
       <button class="tab-btn" data-tab="systemlog"><i class="fa-solid fa-scroll" aria-hidden="true"></i> ประวัติระบบ</button>
       <!-- ข้อมูลระบบ (1.46.121026): ทุกบัญชีเห็นแท็บนี้ — ส่วนพื้นที่เก็บข้อมูลเห็นเฉพาะ Super Admin ส่วน "เครดิต" ทุกคนเห็น
            (ครู/ผู้บริหารเข้าหน้าตั้งค่าระบบได้ แต่เห็นเฉพาะแท็บนี้) — เดิม 1.45 เป็นแท็บ Signature Credit แยก -->
+      <button class="tab-btn" data-tab="tg" id="tgTabBtn" hidden><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> แจ้งเตือน Telegram</button><!-- 2.44.0 -->
       <button class="tab-btn" data-tab="devices"><i class="fa-solid fa-laptop" aria-hidden="true"></i> อุปกรณ์ที่เข้าสู่ระบบ</button>
       <button class="tab-btn" data-tab="sysinfo"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ข้อมูลระบบ</button>
     </div>
@@ -843,6 +844,9 @@
       </div>
     </div>
 
+    <!-- 2.44.0: แจ้งเตือนผ่าน Telegram (ครูเลือกเปิดเอง · ผู้ดูแลระบบสูงสุดตั้งบอท) — assets/telegram.js -->
+    <div class="tab-panel" id="tab-tg"><div id="tgBody"><div class="loading">กำลังโหลด</div></div></div>
+
     <!-- 2.02.0: อุปกรณ์ที่เข้าสู่ระบบ (ทุกบัญชี) — เข้าพร้อมกันได้ 3 เครื่อง (Super Admin 1) · ออกจากเครื่องที่เลือก / เครื่องอื่นทั้งหมด / ทุกเครื่อง -->
     <div class="tab-panel" id="tab-devices">
       <div class="card dv-card">
@@ -1496,9 +1500,10 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.43.0.031226"></script>
-  <script src="assets/gallery.js?v=2.43.0.031226"></script>
-  <script src="assets/pages/settings.js?v=2.43.0.031226"></script>
-  <script src="assets/pages/acad.js?v=2.43.0.031226"></script>
+  <script src="assets/api.js?v=2.44.0.031226"></script>
+  <script src="assets/gallery.js?v=2.44.0.031226"></script>
+  <script src="assets/telegram.js?v=2.44.0.031226"></script>
+<script src="assets/pages/settings.js?v=2.44.0.031226"></script>
+  <script src="assets/pages/acad.js?v=2.44.0.031226"></script>
 </body>
 </html>

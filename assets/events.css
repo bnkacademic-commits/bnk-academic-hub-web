@@ -136,3 +136,25 @@ table.ev-t tr.out td { opacity: .55; } table.ev-t tr.out td:last-child { opacity
 table.ev-t td:nth-child(3) { min-width: 150px; } table.ev-t td { white-space: normal; }
 .ac-hero h1, .ac-hero p { padding-right: 64px; }
 @media (max-width: 640px) { .ev-sec-h h3 { flex-basis: 100%; } .ev-sum-r { gap: 6px 12px; font-size: .88rem; } }
+/* 2.44.0: ผลการแข่งขัน · เกียรติบัตร · ค่าย */
+.ev-res { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 800; padding: 2px 9px; border-radius: 99px; white-space: nowrap; background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
+.ev-res.r0 { background: #fef3c7; color: #92400e; border-color: #fcd34d; } .ev-res.r1, .ev-res.r2, .ev-res.r3 { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
+[data-theme="dark"] .ev-res.r0 { background: rgba(217, 119, 6, .2); color: #fcd34d; border-color: #92400e; } [data-theme="dark"] .ev-res.r1, [data-theme="dark"] .ev-res.r2, [data-theme="dark"] .ev-res.r3 { background: rgba(2, 132, 199, .2); color: #7dd3fc; border-color: #075985; }
+.ev-resin { width: 170px; }
+.ev-rescard .ev-resrow { font-size: .94rem; }
+.ev-cprev { margin-top: 12px; } .ev-cprev canvas { border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); }
+.ev-ctabs { margin: 4px 0 12px; }
+.ev-gchip { display: inline-block; font-size: .8rem; font-weight: 800; padding: 2px 10px; border-radius: 99px; color: #fff; background: var(--c); white-space: nowrap; }
+.ev-attg { margin: 14px 0 6px; } .ev-attr { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--border); } .ev-attr .nm { flex: 1; min-width: 0; } .ev-attr small { color: var(--text-muted); }
+.ev-attb { display: inline-flex; gap: 4px; flex: none; } .ev-attb button { border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 9px; padding: 6px 11px; font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; min-width: 46px; }
+.ev-attb button.ok.on { background: #16a34a; border-color: #16a34a; color: #fff; } .ev-attb button.lt.on { background: #d97706; border-color: #d97706; color: #fff; } .ev-attb button.ab.on { background: #dc2626; border-color: #dc2626; color: #fff; } .ev-attb button.lv.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.ev-attsum { color: var(--text-muted); font-size: .88rem; font-weight: 600; }
+.ev-base { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+.ev-slot-t td { vertical-align: middle; } .ev-slot-t select, .ev-slot-t input { min-width: 90px; }
+.ev-grid-t td { text-align: center; } .ev-grid-t td:nth-child(2) { text-align: left; }
+.ev-letter-prev { margin-top: 14px; border: 1px solid var(--border); border-radius: 10px; padding: 26px 30px; background: #fff; color: #111; max-height: 520px; overflow: auto; font-size: .95rem; line-height: 1.7; }
+.ev-letter-prev .lt-h { text-align: center; margin-bottom: 10px; } .ev-letter-prev .lt-p { text-indent: 2.5em; margin: 6px 0; } .ev-letter-prev .lt-sign { margin: 16px 0 0 50%; text-align: center; } .ev-letter-prev .lt-sign .ln { height: 30px; }
+.ev-letter-prev .lt-cut { margin-top: 18px; border-top: 1px dashed #999; padding-top: 10px; font-size: .88rem; } .ev-letter-prev .lt-t { border-collapse: collapse; width: 100%; } .ev-letter-prev .lt-t td, .ev-letter-prev .lt-t th { border: 1px solid #999; padding: 2px 6px; text-align: left; }
+.ac-res { display: flex; flex-direction: column; gap: 6px; } .ac-res > div { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); } .ac-res > div:last-child { border-bottom: 0; } .ac-res .n { flex: 1; min-width: 0; } .ac-res .r { color: var(--text-muted); font-size: .86rem; }
+@media (max-width: 640px) { .ev-attr { flex-wrap: wrap; } .ev-attb { width: 100%; } .ev-attb button { flex: 1; } }
+.ev-base .ev-sr input[type="text"]:first-child { width: auto; flex: 1; }

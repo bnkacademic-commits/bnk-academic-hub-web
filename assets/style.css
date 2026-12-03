@@ -6181,3 +6181,15 @@ body.login-page .login-wrap { justify-content: center; }
 .cert-xbar i.fa-file-excel { color: #16a34a; }
 .cert-xbar small { display: block; color: var(--text-muted); font-size: .78rem; }
 .cert-xbar .sp { flex: 1; }
+/* 2.44.0: แจ้งเตือน Telegram (ตั้งค่าระบบ) */
+.tg-steps { margin: 6px 0 12px; padding-left: 22px; line-height: 1.8; } .tg-steps code { background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
+.tg-row { display: grid; grid-template-columns: 210px 1fr; gap: 10px; align-items: center; margin: 8px 0; } .tg-row label { font-weight: 700; } .tg-row small { color: var(--text-muted); font-weight: 500; }
+.tg-stat { color: var(--text-muted); font-size: .9rem; margin: 6px 0 4px; } .tg-err { color: #dc2626; }
+.tg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tg-ok { color: #15803d; font-weight: 700; margin: 8px 0; } [data-theme="dark"] .tg-ok { color: #86efac; }
+.tg-topics { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; } .tg-topics label { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 640px) { .tg-row { grid-template-columns: 1fr; gap: 4px; } }
+/* 2.44.0: วิชาที่สอน — ดูภาคเรียนย้อนหลัง */
+.tc-tysel { width: auto !important; display: inline-block; font: inherit; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; max-width: 100%; }
+.tc-past { margin: 6px 0 4px; padding: 8px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; font-weight: 600; font-size: .92rem; }
+[data-theme="dark"] .tc-past { background: rgba(217, 119, 6, .18); color: #fcd34d; }

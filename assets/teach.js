@@ -7,7 +7,8 @@
   mountChrome('teach'); if (typeof mountFooter === 'function') mountFooter();
   var body = document.getElementById('cbBody'), tabsEl = document.getElementById('cbTabs');
   var ATT_OK = (session.role === 'admin' && !session.hasHub) || !!session.isSysAdmin || !!session.attView; // 2.10.0: การเช็คชื่อประจำสัปดาห์ = Super Admin + แอดมินระบบ · 2.11.1: + ครูที่ Super Admin ให้สิทธิ์ดู
-  var B = null, S = null, st = { sub: '', forUser: '', view: location.hash === '#miss' ? 'miss' : 'slots', page: location.hash === '#subs' ? 'subs' : location.hash === '#week' ? 'week' : location.hash === '#att' && ATT_OK ? 'att' : location.hash === '#interns' ? 'interns' : 'teach', wk: '' };
+  var B = null, S = null, st = { sub: '', forUser: '', view: location.hash === '#miss' ? 'miss' : 'slots', page: location.hash === '#subs' ? 'subs' : location.hash === '#week' ? 'week' : location.hash === '#att' && ATT_OK ? 'att' : location.hash === '#interns' ? 'interns' : 'teach', wk: '', ty: '' };
+  function TY(o) { return st.ty ? Object.assign(o || {}, { ty: st.ty }) : (o || {}); } // 2.44.0: ภาคเรียนที่เลือกดู
   // 2.02.0: แท็บ "นักศึกษาฝึกสอน" (ครูพี่เลี้ยง) — แสดงเมื่อมีนักศึกษาในความดูแล
   var MENT = null;
   async function mountAtt() { tabsEl.innerHTML = pageTabs(); body.innerHTML = '<div class="card xw-card" id="tcAtt"><div class="loading">กำลังโหลด...</div></div>'; try { if (!window.mountExecWeekly) await loadScriptOnce('assets/weekly.js?v=' + APP_VERSION); window.mountExecWeekly(document.getElementById('tcAtt')); } catch (e) { body.innerHTML = '<div class="card"><div class="error-box">' + esc(e.message) + '</div></div>'; } }
@@ -39,7 +40,7 @@
   async function boot() {
     layout();
     var main = document.getElementById('tcMain'), tok = ++loadTok, t = slowLoading(main, 'กำลังโหลดวิชาจากเว็บเช็คชื่อ...');
-    var nb; try { nb = await apiCall('teachBoot', st.forUser ? { forUser: st.forUser } : {}); } catch (e) { clearTimeout(t); main.innerHTML = err(e.message); return; } clearTimeout(t);
+    var nb; try { nb = await apiCall('teachBoot', TY(st.forUser ? { forUser: st.forUser } : {})); } catch (e) { clearTimeout(t); main.innerHTML = err(e.message); return; } clearTimeout(t);
     if (tok !== loadTok) return;
     B = nb; cache = {};
     renderTabs();
@@ -88,13 +89,25 @@
     return need.length ? (miss ? { c: 'wait', t: 'ค้าง ' + miss } : { c: 'ok', t: 'ครบ' }) : { c: 'off', t: 'ยังไม่ถึง' };
   }
   var SYS_IC = { 'เข้าแถว': 'flag', 'โฮมรูม': 'house-user', 'เขตพื้นที่': 'map-location-dot' };
+  // 2.44.0: เลือกภาคเรียน (ภาคปัจจุบัน + ย้อนหลังไม่เกิน 1 ปี)
+  function termPick() {
+    var T = (B && B.terms) || [], v = B.term.year + '-' + B.term.term;
+    if (T.length < 2) return 'ภาคเรียนที่ ' + esc(B.term.term) + '/' + esc(B.term.year);
+    return '<select class="tc-tysel" data-tc-ty aria-label="ภาคเรียน">' + T.map(function (x) { var k = x.y + '-' + x.t; return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>ภาคเรียนที่ ' + x.t + '/' + x.y + (x.cur ? ' (ปัจจุบัน)' : '') + '</option>'; }).join('') + '</select>';
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t.matches || !t.matches('[data-tc-ty]')) return;
+    var cur = (B.terms || []).filter(function (x) { return x.cur; })[0];
+    st.ty = cur && t.value === cur.y + '-' + cur.t ? '' : t.value; B = null; S = null; st.sub = ''; Object.keys(cache).forEach(function (k) { delete cache[k]; }); boot();
+  });
   function renderCards() {
     var el = document.getElementById('tcCards'); if (!el) return;
     var sys = B.subjects.filter(function (s) { return s.system; }), reg = B.subjects.filter(function (s) { return !s.system && !s.substituteOnly; }); // 2.19.0: คาบสอนแทนอยู่แท็บ "คาบสอนแทน"
     var groups = [], gmap = {};
     reg.forEach(function (s) { var k = (s.code || '') + '|' + s.name; if (!gmap[k]) { gmap[k] = { code: s.code, name: s.name, list: [] }; groups.push(gmap[k]); } gmap[k].list.push(s); });
-    var W = B.window, h = '<div class="card tc-card"><h3>วิชาที่สอน · ภาคเรียนที่ ' + esc(B.term.term) + '/' + esc(B.term.year) + (B.teacherName ? ' · ' + esc(B.teacherName) : '') + '</h3>' +
-      '<p class="cb-mut tc-win"><i class="fa-solid fa-calendar-check"></i> ระยะเวลาการเช็คชื่อ ' + thDate(W.from) + ' – ' + (W.to ? thDate(W.to) : 'วันนี้') + (W.set ? '' : ' (ยังไม่ได้ตั้ง · ใช้วันเริ่มภาคเรียน)') + ' · กดวิชา/ห้องเพื่อดูและบันทึก</p>';
+    var W = B.window, h = '<div class="card tc-card"><h3>วิชาที่สอน · ' + termPick() + (B.teacherName ? ' · ' + esc(B.teacherName) : '') + '</h3>' +
+      (B.past ? '<div class="tc-past"><i class="fa-solid fa-box-archive"></i> ดูย้อนหลัง ภาคเรียนที่ ' + esc(B.term.term) + '/' + esc(B.term.year) + ' — ดูได้อย่างเดียว แก้ไขไม่ได้</div>' :
+      '<p class="cb-mut tc-win"><i class="fa-solid fa-calendar-check"></i> ระยะเวลาการเช็คชื่อ ' + thDate(W.from) + ' – ' + (W.to ? thDate(W.to) : 'วันนี้') + (W.set ? '' : ' (ยังไม่ได้ตั้ง · ใช้วันเริ่มภาคเรียน)') + ' · กดวิชา/ห้องเพื่อดูและบันทึก</p>');
     if (sys.length) {
       var rooms = {}; sys.forEach(function (s) { rooms[s.room] = 1; });
       h += '<div class="tc-sec"><i class="fa-solid fa-user-group"></i> คาบระบบ · ครูที่ปรึกษา ' + esc(Object.keys(rooms).join(', ')) + '</div><div class="tc-sys">' + sys.map(function (s) {
@@ -119,7 +132,7 @@
     document.querySelectorAll('#tcCards [data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === id); });
     if (cache[id]) { S = cache[id]; _occ = null; render(); return; }
     var t = slowLoading(main, 'กำลังโหลดการเช็คชื่อ...');
-    var ns; try { ns = await apiCall('teachSubject', Object.assign({ subjectId: id }, st.forUser ? { forUser: st.forUser } : {})); } catch (e) { clearTimeout(t); if (tok === loadTok) main.innerHTML = err(e.message); return; }
+    var ns; try { ns = await apiCall('teachSubject', TY(Object.assign({ subjectId: id }, st.forUser ? { forUser: st.forUser } : {}))); } catch (e) { clearTimeout(t); if (tok === loadTok) main.innerHTML = err(e.message); return; }
     clearTimeout(t);
     cache[id] = ns; if (tok !== loadTok) return;
     S = ns; _occ = null; render();
@@ -358,7 +371,7 @@
       if ((t = e.target.closest('[data-ph-rm]'))) { var bx = t.closest('[data-ph]'); delete ph[bx.closest('[data-rec]').getAttribute('data-rec')]; bx.querySelector('[data-ph-prev]').innerHTML = ''; return; }
       if ((t = e.target.closest('[data-ph-view]'))) {
         var pv = t.closest('[data-ph]').querySelector('[data-ph-prev]'); pv.innerHTML = '<span class="cb-mut"><i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลดรูปเดิม…</span>';
-        try { var img = await apiCall('teachPhoto', Object.assign({ subjectId: S.subject.id, id: t.getAttribute('data-ph-view') }, st.forUser ? { forUser: st.forUser } : {})); pv.innerHTML = '<a href="' + img.image + '" target="_blank" rel="noopener"><img src="' + img.image + '" alt="รูปเดิม" /></a>'; }
+        try { var img = await apiCall('teachPhoto', TY(Object.assign({ subjectId: S.subject.id, id: t.getAttribute('data-ph-view') }, st.forUser ? { forUser: st.forUser } : {}))); pv.innerHTML = '<a href="' + img.image + '" target="_blank" rel="noopener"><img src="' + img.image + '" alt="รูปเดิม" /></a>'; }
         catch (er) { pv.innerHTML = err(er.message); }
       }
     };
@@ -387,6 +400,7 @@
     }
     document.getElementById('cbModalActions').onclick = async function (e) {
       if (!e.target.closest('[data-tc-save]')) return;
+      if (B && B.past) { showToast('ภาคเรียนที่ผ่านมาแล้ว ดูได้อย่างเดียว', true); return; }
       var records = {}, empty = 0; mb.querySelectorAll('#tcRows tr').forEach(function (tr) { var on = tr.querySelector('button.on'); if (on) records[tr.getAttribute('data-sid')] = on.getAttribute('data-st'); else empty++; });
       if (!Object.keys(records).length) { showToast('ยังไม่ได้เช็คชื่อนักเรียน', true); return; }
       var re = recErr(); if (re) { showToast(re, true); var sec = mb.querySelector('.tc-rec'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -436,7 +450,7 @@
     var a = k.split('|'), sid = a[0];
     if (!cache[sid]) {
       var old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังโหลด'; }
-      try { cache[sid] = await apiCall('teachSubject', Object.assign({ subjectId: sid }, st.forUser ? { forUser: st.forUser } : {})); } catch (e) { showToast(e.message, true); return; }
+      try { cache[sid] = await apiCall('teachSubject', TY(Object.assign({ subjectId: sid }, st.forUser ? { forUser: st.forUser } : {}))); } catch (e) { showToast(e.message, true); return; }
       finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
     }
     S = cache[sid]; st.sub = sid; _occ = null;
