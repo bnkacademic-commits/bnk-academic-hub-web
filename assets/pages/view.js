@@ -106,7 +106,7 @@
       return '<div class="vmf-grid">' + box.items.map(function (it, i) {
         var e = box.entries[i];
         var title = box.isCerts ? it.activity + (it.competition ? ' · ' + it.competition : '') : it.title;
-        var meta = box.isCerts ? [it.award, it.awardLevel, certDateText(it), it.certNo ? 'เลขที่ ' + it.certNo : ''].filter(Boolean).join(' · ')
+        var meta = box.isCerts ? [it.role, it.award, it.place, it.awardLevel, certDateText(it), it.certNo ? 'เลขที่ ' + it.certNo : ''].filter(Boolean).join(' · ')
           : [formatDateThai(it.uploadedAt), customFieldsText(it.customFieldValues)].filter(Boolean).join(' · ');
         return '<div class="vmf">' +
           '<button type="button" class="vmf-frame" data-open="' + i + '"' + (e ? '' : ' disabled') + ' aria-label="ดู ' + escapeHtml(title) + '">' +

@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.41.3.021226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.42.0.031226"></script>
 <title>ตั้งค่าระบบ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.41.3.021226" />
+<link rel="stylesheet" href="assets/style.css?v=2.42.0.031226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.41.3.021226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.42.0.031226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -58,6 +58,7 @@
          "ภาคเรียน/ปีการศึกษาปัจจุบัน" ได้ด้วยตามที่ผู้ใช้ขอ (ส่วนอื่นของ "ทั่วไป" เช่น ชื่อเว็บ/โลโก้/ไอคอน ยังเป็น Super Admin เท่านั้นเหมือนเดิม) -->
     <div class="tabs">
       <button class="tab-btn active super-admin-only" data-tab="general"><i class="fa-solid fa-sliders" aria-hidden="true"></i> ทั่วไป</button>
+      <button class="tab-btn" data-tab="acad" id="acadTabBtn"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ปีการศึกษา</button>
       <button class="tab-btn" data-tab="website"><i class="fa-solid fa-database" aria-hidden="true"></i> ข้อมูลหลัก</button>
       <button class="tab-btn memo-feature" data-tab="deptinfo"><i class="fa-solid fa-sitemap" aria-hidden="true"></i> ข้อมูลกลุ่มบริหารงาน</button>
       <button class="tab-btn super-admin-only" data-tab="accounts"><i class="fa-solid fa-users-gear" aria-hidden="true"></i> จัดการบัญชี</button>
@@ -73,7 +74,7 @@
 
     <!-- General tab (เฉพาะ Super Admin) -->
     <div class="tab-panel active super-admin-only" id="tab-general">
-      <div class="card">
+      <div class="card" id="siteNameCard">
         <div class="section-title"><i class="fas fa-tag ui-icon" style="font-size:17px" aria-hidden="true"></i> ชื่อเว็บไซต์</div>
         <div id="generalError" class="error-box" hidden></div>
         <form id="generalForm">
@@ -226,7 +227,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="summerCard">
         <div class="section-title"><i class="fas fa-sun ui-icon" style="font-size:17px" aria-hidden="true"></i> ภาคฤดูร้อน</div>
         <p class="hint" style="margin-top:-8px; margin-bottom:14px;">ปิดตัวเลือกนี้ได้หากโรงเรียนไม่มีภาคฤดูร้อน — เมื่อปิดแล้ว จะซ่อนตัวเลือก "ภาคฤดูร้อน" ออกจากช่องเลือกภาคเรียนทั้งหมดในระบบ (ข้อมูลเก่าที่เคยบันทึกไว้เป็นภาคฤดูร้อนจะยังแสดงผลตามปกติ)</p>
         <!-- 1.49.121026: สวิตช์เลื่อนแทนเช็คบ็อกซ์ (ยังถามยืนยันก่อนบันทึกเหมือนเดิม) -->
@@ -337,7 +338,7 @@
         </form>
       </div>
 
-      <div class="card">
+      <div class="card" id="iconCard">
         <div class="section-title"><i class="fas fa-image ui-icon" style="font-size:17px" aria-hidden="true"></i> ไอคอนเว็บ (Favicon)</div>
         <div id="iconError" class="error-box" hidden></div>
         <div class="file-input-row">
@@ -355,7 +356,7 @@
         <div class="hint">แนะนำไฟล์สี่เหลี่ยมจัตุรัส — เลือกไฟล์ใหญ่แค่ไหนก็ได้ ระบบจะปรับขนาดให้เล็กลงอัตโนมัติก่อนอัปโหลด</div>
       </div>
 
-      <div class="card">
+      <div class="card" id="logoCard">
         <div class="section-title"><i class="fas fa-palette ui-icon" style="font-size:17px" aria-hidden="true"></i> โลโก้เว็บ</div>
         <div id="logoError" class="error-box" hidden></div>
         <div class="file-input-row">
@@ -429,15 +430,9 @@
           </div>
         </form>
       </div>
-      <!-- 2.12.4: ระยะเวลาการเช็คชื่อ (ช่วงที่นักเรียนมาเรียน) — ใช้เป็นหลักทุกเว็บ -->
-      <div class="card super-admin-only" id="attWinCard">
-        <div class="section-title"><i class="fas fa-calendar-check ui-icon" style="font-size:17px" aria-hidden="true"></i> ระยะเวลาการเช็คชื่อ</div>
-        <p class="hint" style="margin-top:-8px; margin-bottom:12px;">ช่วงที่<b>นักเรียนมาเรียน</b> (อยู่ภายในช่วงเปิดเทอมด้านบน — ครูเปิดก่อน/ปิดหลังได้) · ใช้เป็นหลักทุกเว็บ: <b>เว็บเช็คชื่อห้ามเช็คนอกช่วง</b> · สรุป/รายงานการเช็คชื่อ (ไม่เช็ค · เช็คย้อนหลัง) และเตือนในกระดิ่งไม่นับวันนอกช่วง · วิชาที่สอนเช็คย้อนหลังได้เฉพาะในช่วง · ยังไม่ตั้ง = ใช้วันเริ่มภาคเรียน</p>
-        <div class="aw-yr"><button type="button" class="btn btn-ghost btn-sm" data-aw-yr="-1" aria-label="ปีก่อน"><i class="fas fa-chevron-left"></i></button><b id="awYear">ปีการศึกษา –</b><button type="button" class="btn btn-ghost btn-sm" data-aw-yr="1" aria-label="ปีถัดไป"><i class="fas fa-chevron-right"></i></button></div>
-        <div id="awTerms" class="aw-terms"><p class="hint">กำลังโหลด...</p></div>
-      </div>
+      <!-- 2.42.0: ระยะเวลาการเช็คชื่อ → ตั้งที่แท็บ "ปีการศึกษา" (ปฏิทินการศึกษา) -->
       <!-- 2.02.4: ย้ายสวิตช์ระบบนิเทศการสอนมาจากแท็บนิเทศการสอนเดิม -->
-      <div class="card">
+      <div class="card" id="supCard">
         <div class="sup-onrow">
           <div><div class="section-title" style="margin:0"><span><i class="fa-solid fa-chalkboard-user ui-icon" aria-hidden="true"></i> ระบบนิเทศการสอน</span></div><p class="hint" style="margin:2px 0 0">ปิด = ซ่อนเมนู "นิเทศการสอน" จากทุกคน (ข้อมูลเดิมยังอยู่ เปิดใหม่ได้ทุกเมื่อ)</p></div>
           <label class="sup-switch"><input type="checkbox" id="supOnSwitch" /><i></i><span id="supOnLabel">เปิดใช้งาน</span></label>
@@ -452,6 +447,15 @@
     <!-- "ระบบเว็บ" tab (ตั้งแต่เวอร์ชันถัดไปหลัง 1.21) — แยกออกมาจาก "ทั่วไป" ไม่ใช่ super-admin-only: ทั้ง Super Admin และเจ้าหน้าที่ฝ่ายวิชาการจัดการได้
          ภาคเรียน/ปีการศึกษาปัจจุบัน (ตั้งแต่ V12.0) — เดิมคำนวณจากวันที่จริงอัตโนมัติเสมอ ตั้งเองได้ มีผลเป็นค่าเริ่มต้นของตัวกรองภาคเรียนปัจจุบันทั่วทั้งระบบ
          (ปฏิทิน/เช็คลิสต์/ตัวกรองหน้าฮับครู/หน้าแสดงผลงานสาธารณะ) ปล่อยว่างทั้งคู่ = กลับไปอัตโนมัติ -->
+    <!-- 2.42.0: ปีการศึกษา — ปฏิทินการศึกษา (ตั้งที่เดียว ทุกเว็บตาม) · ความพร้อมของข้อมูลปีใหม่ · ภาคเรียนที่จัดเก็บแล้ว (ผู้ดูแลระบบสูงสุด + แอดมินระบบ) -->
+    <div class="tab-panel" id="tab-acad">
+      <div id="acadBody"><div class="loading">กำลังโหลด</div></div>
+      <section class="sacc super-admin-only" id="acadAdv" data-sacc="acadadv" hidden>
+        <button type="button" class="sacc-h"><i class="fa-solid fa-sliders ic" aria-hidden="true"></i><b>ขั้นสูง</b><small>ภาคฤดูร้อน · ตั้งภาคเรียนเอง (กรณีพิเศษ) · วันเริ่มภาคเรียนสำรอง (ปีที่ยังไม่ได้ตั้งในปฏิทิน)</small><i class="fa-solid fa-chevron-down ch" aria-hidden="true"></i></button>
+        <div class="sacc-b" id="acadAdvBody"></div>
+      </section>
+    </div>
+
     <div class="tab-panel" id="tab-website">
 
       <!-- ข้อมูลหัวกระดาษ/ผู้ลงนามผู้อำนวยการ "บันทึกข้อความ" (ตั้งแต่ 1.25.081026) — ใช้พิมพ์ซ้ำอัตโนมัติในทุกใบบันทึกข้อความของทุกครูที่หน้า memo.html
@@ -1486,8 +1490,9 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.41.3.021226"></script>
-  <script src="assets/gallery.js?v=2.41.3.021226"></script>
-  <script src="assets/pages/settings.js?v=2.41.3.021226"></script>
+  <script src="assets/api.js?v=2.42.0.031226"></script>
+  <script src="assets/gallery.js?v=2.42.0.031226"></script>
+  <script src="assets/pages/settings.js?v=2.42.0.031226"></script>
+  <script src="assets/pages/acad.js?v=2.42.0.031226"></script>
 </body>
 </html>

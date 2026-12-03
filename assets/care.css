@@ -387,3 +387,8 @@
 .cc-row.cc-thr { flex-wrap: wrap; row-gap: 6px; }
 .cc-row.cc-thr .cc-num { width: 64px !important; }
 
+/* 2.42.0: ดูภาคเรียนเก่า */
+.cc-term { font-weight: 700; }
+.cc-term.past { border-color: #f59e0b; background: rgba(245, 158, 11, .1); }
+.cc-past { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-left: 4px solid #f59e0b; background: rgba(245, 158, 11, .1); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; font-weight: 700; }
+.cc-past .btn { margin-left: auto; }

@@ -10,7 +10,32 @@
   var body = document.getElementById('ccBody'), tabsEl = document.getElementById('ccTabs');
   // 2.12.1: กด Back ตอนดูสรุปห้องเดียว = กลับทุกห้อง
   if (window.BackNav) BackNav.sub(function () { return st.tab === 'rooms' && !!st.rroom && !!body.querySelector('[data-cc-room=""]'); }, function () { var b = body.querySelector('[data-cc-room=""]'); if (b) b.click(); });
-  var B = null, st = { tab: 'summary', late: 'overview', pg: 1, pp: (function () { try { var v = +localStorage.getItem('bnkah_cc_pp'); return [50, 100, 200, 0].indexOf(v) >= 0 && localStorage.getItem('bnkah_cc_pp') !== null ? v : 50; } catch (e) { return 50; } })(), allRows: false, range: 'week', from: '', to: '', grade: '', min: 3, room: '', q: '', rroom: '' }, C = { ov: {}, sc: {}, rm: {}, rd: {}, bh: {} }, ROSTER = null;
+  var B = null, st = { tab: 'summary', late: 'overview', pg: 1, pp: (function () { try { var v = +localStorage.getItem('bnkah_cc_pp'); return [50, 100, 200, 0].indexOf(v) >= 0 && localStorage.getItem('bnkah_cc_pp') !== null ? v : 50; } catch (e) { return 50; } })(), allRows: false, range: 'week', from: '', to: '', grade: '', ty: '', min: 3, room: '', q: '', rroom: '' }, C = { ov: {}, sc: {}, rm: {}, rd: {}, bh: {} }, ROSTER = null;
+  // 2.42.0: ดูภาคเรียนเก่า (st.ty = 'ปี-ภาค' · ภาคว่าง = ทั้งปี) — ส่งต่อให้ Care Center · ดูอย่างเดียว
+  var CALY = null; getSiteSettings().then(function (s) { CALY = s && s.acadCal && s.acadCal.years || null; });
+  function RNOW() { return st.ty ? 'ณ สิ้นภาคเรียน' : 'รอบปัจจุบัน'; }
+  function ccCall(a, p) { p = p || {}; if (st.ty) p.ty = st.ty; return apiCall(a, p); }
+  function tyCur() {
+    if (!st.ty || !B) return null; var m = st.ty.split('-'), L = (B.terms || []).filter(function (x) { return x.year === m[0] && (!m[1] || x.term === m[1]); });
+    if (!L.length) return null;
+    var cy = CALY && CALY[m[0]], cr = cy ? (m[1] ? cy['t' + m[1]] : (cy.t1 && { from: cy.t1.from, to: (cy.t2 || cy.t1).to })) : null; // ช่วงตามปฏิทินการศึกษา (ถ้าตั้งไว้)
+    if (cr && cr.from) { var f0 = L.reduce(function (a, x) { return x.from < a ? x.from : a; }, cr.from), t0 = L.reduce(function (a, x) { return x.to > a ? x.to : a; }, cr.to); return { year: m[0], term: m[1], from: f0, to: t0 < B.today ? t0 : B.today }; }
+    return { year: m[0], term: m[1], from: L.reduce(function (a, x) { return x.from < a ? x.from : a; }, L[0].from), to: L.reduce(function (a, x) { return x.to > a ? x.to : a; }, L[0].to) };
+  }
+  function tyLabel(T) { return T ? (T.term ? 'ภาคเรียนที่ ' + T.term + '/' + T.year : 'ปีการศึกษา ' + T.year + ' (ทั้งปี)') : 'ภาคเรียนที่ ' + B.term + '/' + B.year; }
+  function tySel() {
+    if (isAdv() || !B || !(B.terms || []).some(function (x) { return !(x.year === String(B.year) && x.term === String(B.term)); })) return '';
+    var ys = [], o = '<option value="">ภาคเรียน ' + esc(B.term + '/' + B.year) + ' (ปัจจุบัน)</option>';
+    (B.terms || []).forEach(function (x) { if (ys.indexOf(x.year) < 0) ys.push(x.year); });
+    ys.forEach(function (y) {
+      o += '<optgroup label="ปีการศึกษา ' + esc(y) + '">';
+      (B.terms || []).filter(function (x) { return x.year === y; }).forEach(function (x) { if (x.year === String(B.year) && x.term === String(B.term)) return; var v = x.year + '-' + x.term; o += '<option value="' + v + '"' + (st.ty === v ? ' selected' : '') + '>ภาคเรียน ' + esc(x.term + '/' + x.year) + '</option>'; });
+      o += '<option value="' + y + '-"' + (st.ty === y + '-' ? ' selected' : '') + '>ทั้งปีการศึกษา ' + esc(y) + '</option></optgroup>';
+    });
+    return '<select id="ccTerm" class="cc-term' + (st.ty ? ' past' : '') + '" aria-label="ภาคเรียน">' + o + '</select>';
+  }
+  function setIntro() { var T = tyCur(); document.getElementById('ccIntro').textContent = (isAdv() ? 'ห้องที่ปรึกษาของคุณ · ดูได้อย่างเดียว' : 'ข้อมูลการมาสายและคะแนนพฤติกรรมจาก BNK Care Center') + ' · ' + tyLabel(T) + (T ? ' · จัดเก็บแล้ว ดูอย่างเดียว' : ''); }
+  function setTy(v) { var was = st.ty; st.ty = v || ''; if (was === st.ty) return; Object.keys(C).forEach(function (k) { C[k] = {}; }); st.room = ''; st.rroom = ''; stuD = null; if (st.ty) { st.range = 'term'; if (st.tab === 'skip' || st.tab === 'settings') st.tab = 'summary'; } else st.range = 'week'; setIntro(); renderTabs(); show(); }
   var SK = { d: null, n: 0, cat: 'pend', sel: {}, busy: false, sub: 'ov', fqN: 10, rcN: 10 }; // 2.13.0: โดด / ขาดเรียน · 2.30.0 หน้าสถิติ
   var MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
   var PAL = ['#ef4444', '#f59e0b', '#3b82f6', '#8b5cf6', '#10b981', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
@@ -36,8 +61,9 @@
 
   // ---------- ช่วงวันที่ ----------
   var TERM_START = '', YEAR_START = '';
-  getSiteSettings().then(function (s) { try { var sch = termScheduleOf(s), now = new Date(), md = pad(now.getMonth() + 1) + '-' + pad(now.getDate()), y = now.getFullYear(); TERM_START = md >= sch.term2Start ? y + '-' + sch.term2Start : (md >= sch.term1Start ? y + '-' + sch.term1Start : (y - 1) + '-' + sch.term2Start); YEAR_START = (md >= sch.term1Start ? y : y - 1) + '-' + sch.term1Start; } catch (e) { TERM_START = ''; YEAR_START = ''; } });
+  getSiteSettings().then(function (s) { if (s && s.acadSpan && s.acadSpan.ts) { TERM_START = s.acadSpan.ts; YEAR_START = s.acadSpan.ys || ''; return; } /* 2.42.0: ปฏิทินการศึกษา */ try { var sch = termScheduleOf(s), now = new Date(), md = pad(now.getMonth() + 1) + '-' + pad(now.getDate()), y = now.getFullYear(); TERM_START = md >= sch.term2Start ? y + '-' + sch.term2Start : (md >= sch.term1Start ? y + '-' + sch.term1Start : (y - 1) + '-' + sch.term2Start); YEAR_START = (md >= sch.term1Start ? y : y - 1) + '-' + sch.term1Start; } catch (e) { TERM_START = ''; YEAR_START = ''; } });
   function rangeOf() {
+    var T = tyCur(); if (T) { if (st.range === 'custom' && st.from && st.to) return [st.from < T.from ? T.from : st.from, st.to > T.to ? T.to : st.to]; return [T.from, T.to]; } // 2.42.0: ภาคเรียนเก่า
     var t = B ? B.today : ymd(new Date()), d = dP(t);
     if (st.range === 'today') return [t, t];
     if (st.range === 'week') { var m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [ymd(m), t]; }
@@ -51,7 +77,7 @@
   // ---------- โหลด ----------
   async function boot() {
     try { B = await apiCall('careBoot', {}); } catch (e) { tabsEl.innerHTML = ''; body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
-    document.getElementById('ccIntro').textContent = (isAdv() ? 'ห้องที่ปรึกษาของคุณ · ดูได้อย่างเดียว' : 'ข้อมูลการมาสายและคะแนนพฤติกรรมจาก BNK Care Center') + ' · ภาคเรียนที่ ' + B.term + '/' + B.year;
+    setIntro();
     if (isAdv()) { // 2.31.0: ครูที่ปรึกษา = ห้องของฉันอย่างเดียว
       if (!(B.rooms || []).length) { tabsEl.innerHTML = ''; body.innerHTML = '<div class="card">' + err('ไม่พบห้องที่ปรึกษาของคุณในภาคเรียนนี้') + '</div>'; return; }
       st.tab = 'rooms'; if (!B.rooms.some(function (r) { return r.id === st.rroom; })) st.rroom = B.rooms[0].id;
@@ -193,7 +219,7 @@
   function renderTabs() {
     if (isAdv()) { tabsEl.innerHTML = '<button type="button" class="tab-btn active" data-cc-tab="rooms">' + ic('fa-door-open') + ' ห้องของฉัน</button>'; return; }
     var t = [['summary', 'fa-chart-pie', 'สรุปรวม'], ['scores', 'fa-star', 'คะแนนพฤติกรรม'], ['late', 'fa-clock', 'มาสาย']]; // 2.30.1: เรียง สรุปรวม · คะแนนพฤติกรรม · มาสาย · โดดเรียน · ตั้งค่า
-    if (B.role === 'm' && B.settings && B.settings.skipOn) t.push(['skip', 'fa-person-walking-arrow-right', skipName()]); // 2.13.0 · 2.29.0 ชื่อตามที่เปิด
+    if (B.role === 'm' && B.settings && B.settings.skipOn && !st.ty) t.push(['skip', 'fa-person-walking-arrow-right', skipName()]); // 2.13.0 · 2.29.0 ชื่อตามที่เปิด
     if (B.role === 'm') t.push(['settings', 'fa-sliders', 'ตั้งค่า']);
     var cur = isLate() ? 'late' : st.tab;
     tabsEl.innerHTML = t.map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === cur ? ' active' : '') + '" data-cc-tab="' + x[0] + '">' + ic(x[1]) + ' ' + x[2] + (x[0] === 'skip' ? '<span class="cc-skn" id="ccSkipN"' + (SK.n ? '' : ' hidden') + '>' + SK.n + '</span>' : '') + '</button>'; }).join('');
@@ -216,9 +242,9 @@
       '<button type="button" class="btn btn-sm btn-success" data-cc-ex="xls">' + ic('fa-file-excel') + ' Excel</button></span>';
   }
   function filterBar(extra, noRange) {
-    var r = rangeOf(), seg = [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['term', 'ภาคเรียนนี้'], ['year', 'ปีการศึกษานี้'], ['custom', 'กำหนดเอง']];
-    return subBar() + '<div class="cc-flt">' + (noRange ? '' : '<div class="cc-seg">' + seg.map(function (x) { return '<button type="button" data-cc-rg="' + x[0] + '" class="' + (st.range === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      (st.range === 'custom' ? '<input type="date" id="ccFrom" value="' + r[0] + '" max="' + B.today + '" /> – <input type="date" id="ccTo" value="' + r[1] + '" max="' + B.today + '" />' : '')) +
+    var r = rangeOf(), T = tyCur(), seg = T ? [['term', T.term ? 'ทั้งภาคเรียน' : 'ทั้งปีการศึกษา'], ['custom', 'กำหนดเอง']] : [['today', 'วันนี้'], ['week', 'สัปดาห์นี้'], ['month', 'เดือนนี้'], ['term', 'ภาคเรียนนี้'], ['year', 'ปีการศึกษานี้'], ['custom', 'กำหนดเอง']];
+    return subBar() + (T ? '<div class="cc-past">' + ic('fa-box-archive') + ' ' + esc(tyLabel(T)) + ' · จัดเก็บแล้ว ดูอย่างเดียว <button type="button" class="btn btn-ghost btn-sm" data-cc-tynow>' + ic('fa-rotate-left') + ' กลับภาคเรียนปัจจุบัน</button></div>' : '') + '<div class="cc-flt">' + tySel() + (noRange ? '' : '<div class="cc-seg">' + seg.map(function (x) { return '<button type="button" data-cc-rg="' + x[0] + '" class="' + (st.range === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (st.range === 'custom' ? '<input type="date" id="ccFrom" value="' + r[0] + '"' + (T ? ' min="' + T.from + '"' : '') + ' max="' + (T ? T.to : B.today) + '" /> – <input type="date" id="ccTo" value="' + r[1] + '"' + (T ? ' min="' + T.from + '"' : '') + ' max="' + (T ? T.to : B.today) + '" />' : '')) +
       (isAdv() || (st.tab === 'rooms' && st.rroom) ? '' : '<select id="ccGrade" aria-label="ระดับชั้น"><option value="">ทุกระดับชั้น</option>' + [1, 2, 3, 4, 5, 6].map(function (g) { return '<option value="m' + g + '"' + (st.grade === 'm' + g ? ' selected' : '') + '>ม.' + g + '</option>'; }).join('') + '</select>') + (extra || '') +
       '<span class="cc-sp"></span>' + (noRange ? '' : '<span class="cc-rtxt">' + rangeTxt() + '</span>') + exportBtns() + '</div>';
   }
@@ -229,7 +255,7 @@
   // ---------- สรุปรวม / สายบ่อย ----------
   async function loadOv() {
     var r = rangeOf(), k = r[0] + '|' + r[1] + '|' + st.grade;
-    if (!C.ov[k]) C.ov[k] = await apiCall('careOverview', { from: r[0], to: r[1], grade: st.grade });
+    if (!C.ov[k]) C.ov[k] = await ccCall('careOverview', { from: r[0], to: r[1], grade: st.grade });
     return C.ov[k];
   }
   // 2.13.0: โหลดข้อมูลชุดใหม่ = ของเดิมจางค้างไว้ (ไม่ล้างเป็น "กำลังโหลด" ให้กระพริบ) · วาดผลใหม่ทับเมื่อมาถึง
@@ -252,7 +278,7 @@
     var gr = {}; O.byRoom.forEach(function (x) { var g = /^m(\d)/.exec(x.roomId); g = g ? 'ม.' + g[1] : '-'; gr[g] = (gr[g] || 0) + x.n; });
     var gk = Object.keys(gr).sort(), gmx = Math.max.apply(null, [1].concat(gk.map(function (k) { return gr[k]; })));
     var h = capHead('สรุปการมาสาย') +
-      '<div class="cc-sts">' + stat('มาสายวันนี้', O.todayN) + stat('มาสายในช่วงที่เลือก (ครั้ง)', O.total, '', O.selfN ? 'นักเรียนแจ้งเอง ' + O.selfN + ' ครั้ง' : '') + stat('นักเรียนที่สาย (ไม่ซ้ำคน)', O.students) + stat('สาย ≥ ' + O.notifyN + ' ครั้งในเดือนนี้ (คน)', O.monthFreq, O.monthFreq ? '#b91c1c' : '') + '</div>';
+      '<div class="cc-sts">' + (st.ty ? '' : stat('มาสายวันนี้', O.todayN)) + stat('มาสายในช่วงที่เลือก (ครั้ง)', O.total, '', O.selfN ? 'นักเรียนแจ้งเอง ' + O.selfN + ' ครั้ง' : '') + stat('นักเรียนที่สาย (ไม่ซ้ำคน)', O.students) + stat('สาย ≥ ' + O.notifyN + ' ครั้งในเดือนนี้ (คน)', O.monthFreq, O.monthFreq ? '#b91c1c' : '') + '</div>';
     h += '<div class="cc-grid2 cc-eq">' + card('ld', ic('fa-chart-column') + ' จำนวนนักเรียนมาสายรายวัน',
       (O.byDay.length ? '<div class="cc-bars">' + O.byDay.slice(-31).map(function (x) { var d = dP(x.date); return '<div title="' + thD(x.date, true) + ' · ' + x.n + ' คน"><em>' + x.n + '</em><i style="height:' + Math.max(4, Math.round(x.n / mx * 130)) + 'px"></i>' + DW[d.getDay()] + ' ' + d.getDate() + '</div>'; }).join('') + '</div>' : '<p class="hint">ไม่มีการมาสายในช่วงนี้</p>'));
     h += card('lg', ic('fa-layer-group') + ' มาสายรายระดับชั้น',
@@ -287,11 +313,11 @@
     var kp = keepOf('ccBh');
     body.innerHTML = filterBar('') + '<div id="ccBh" class="cc-cap"><div class="loading">กำลังโหลด...</div></div>'; restore('ccBh', kp);
     var box = document.getElementById('ccBh'), S;
-    try { if (!C.bh[k]) C.bh[k] = await apiCall('careBehavior', { from: r[0], to: r[1], grade: st.grade }); S = C.bh[k]; } catch (e) { box.innerHTML = err(e.message); return; }
+    try { if (!C.bh[k]) C.bh[k] = await ccCall('careBehavior', { from: r[0], to: r[1], grade: st.grade }); S = C.bh[k]; } catch (e) { box.innerHTML = err(e.message); return; }
     if (st.tab !== 'summary') return;
     box.innerHTML = summaryHtml(S);
   }
-  function tagP(t) { return ' <span class="cc-pp' + (t === 'r' ? ' r' : '') + '">' + (t === 'r' ? 'ช่วงที่เลือก' : 'รอบปัจจุบัน') + '</span>'; }
+  function tagP(t) { return ' <span class="cc-pp' + (t === 'r' ? ' r' : '') + '">' + (t === 'r' ? 'ช่วงที่เลือก' : (st.ty ? 'ณ สิ้นภาคเรียน' : 'รอบปัจจุบัน')) + '</span>'; }
   function summaryHtml(S) {
     var sc = S.score, A = S.adj, ST = S.settings, pc = function (n) { return sc.n ? Math.round(n / sc.n * 100) + '%' : '-'; };
     var h = capHead('สรุปรวมคะแนนพฤติกรรม') + '<div class="cc-sts cc-sts6">' +
@@ -364,8 +390,8 @@
     body.innerHTML = filterBar('') + '<div id="ccRm" class="cc-cap"><div class="loading">กำลังโหลด...</div></div>'; restore('ccRm', kp);
     var box = document.getElementById('ccRm');
     try {
-      if (st.rroom) { var k = r[0] + '|' + r[1] + '|' + st.rroom; if (!C.rd[k]) C.rd[k] = await apiCall('careRoomDetail', { from: r[0], to: r[1], roomId: st.rroom }); if (st.tab === 'rooms') box.innerHTML = roomDetailHtml(C.rd[k]); return; }
-      var k2 = r[0] + '|' + r[1]; if (!C.rm[k2]) C.rm[k2] = await apiCall('careRooms', { from: r[0], to: r[1] });
+      if (st.rroom) { var k = r[0] + '|' + r[1] + '|' + st.rroom; if (!C.rd[k]) C.rd[k] = await ccCall('careRoomDetail', { from: r[0], to: r[1], roomId: st.rroom }); if (st.tab === 'rooms') box.innerHTML = roomDetailHtml(C.rd[k]); return; }
+      var k2 = r[0] + '|' + r[1]; if (!C.rm[k2]) C.rm[k2] = await ccCall('careRooms', { from: r[0], to: r[1] });
       if (st.tab === 'rooms') box.innerHTML = roomsHtml(C.rm[k2]);
     } catch (e) { box.innerHTML = err(e.message); }
   }
@@ -396,16 +422,18 @@
   // ---------- คะแนนพฤติกรรม ----------
   async function showScores() {
     var k = st.room || 'all';
-    body.innerHTML = '<div class="cc-flt"><select id="ccRoom" aria-label="ห้อง"><option value="">ทุกห้อง</option></select>' + sortSel() + '<input type="search" id="ccQ" placeholder="ค้นหาชื่อ" value="' + esc(st.q) + '" />' +
+    var T0 = tyCur();
+    body.innerHTML = (T0 ? '<div class="cc-past">' + ic('fa-box-archive') + ' ' + esc(tyLabel(T0)) + ' · จัดเก็บแล้ว ดูอย่างเดียว <button type="button" class="btn btn-ghost btn-sm" data-cc-tynow>' + ic('fa-rotate-left') + ' กลับภาคเรียนปัจจุบัน</button></div>' : '') + '<div class="cc-flt">' + tySel() + '<select id="ccRoom" aria-label="ห้อง"><option value="">ทุกห้อง</option></select>' + sortSel() + '<input type="search" id="ccQ" placeholder="ค้นหาชื่อ" value="' + esc(st.q) + '" />' +
       '<span class="cc-sp"></span><span class="cc-rtxt">' + esc(periodTxt()) + ' · เริ่มต้น ' + B.settings.startPoints + ' คะแนน · มาสาย −' + B.settings.latePoints + '/ครั้ง</span>' + exportBtns() + '</div><div id="ccSc" class="cc-cap"><div class="loading">กำลังโหลด...</div></div>';
     var box = document.getElementById('ccSc'), S;
-    try { if (!C.sc[k]) C.sc[k] = await apiCall('careScores', { roomId: st.room }); S = C.sc[k]; } catch (e) { box.innerHTML = err(e.message); return; }
+    try { if (!C.sc[k]) C.sc[k] = await ccCall('careScores', { roomId: st.room }); S = C.sc[k]; } catch (e) { box.innerHTML = err(e.message); return; }
     if (st.tab !== 'scores') return;
+    if (st.ty) { var rt = body.querySelector('.cc-rtxt'); if (rt) rt.textContent = periodTxt() + ' · เริ่มต้น ' + B.settings.startPoints + ' คะแนน · มาสาย −' + B.settings.latePoints + '/ครั้ง'; }
     document.getElementById('ccRoom').innerHTML = '<option value="">ทุกห้อง</option>' + S.rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === st.room ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('');
     renderScores();
   }
   function periodTxt() {
-    var P = B.periods || {}, g = /^m(\d)/.exec(st.room || ''), v = Object.keys(P).map(function (k) { return P[k]; });
+    var P = (st.ty && C.sc && C.sc[st.room || 'all'] && C.sc[st.room || 'all'].periods) || (st.ty && C.bh && Object.keys(C.bh).map(function (k) { return C.bh[k].periods; }).filter(Boolean)[0]) || B.periods || {}, g = /^m(\d)/.exec(st.room || ''), v = Object.keys(P).map(function (k) { return P[k]; });
     if (g) return 'นับ ' + (P['m' + g[1]] || '');
     return v.length && v.every(function (x) { return x === v[0]; }) ? 'นับ ' + v[0] : 'นับตามรอบของแต่ละชั้น';
   }
@@ -572,7 +600,7 @@
     document.getElementById('ccModalTitle').innerHTML = ic('fa-id-card') + ' รายงานพฤติกรรมนักเรียน';
     var mb = document.getElementById('ccModalBody'); mb.innerHTML = '<div class="loading">กำลังโหลด...</div>'; showModalEl(document.getElementById('ccModal'));
     try {
-      var d = await apiCall('careStudent', { key: key }); stuD = d; evPrefetch(d.hist || []);
+      var d = await ccCall('careStudent', { key: key }); stuD = d; evPrefetch(d.hist || []);
       mb.innerHTML = '<div class="cc-stu">' + scoreRing(d.score, (B.settings || {}).startPoints) + '<div><b style="font-size:1.1rem">' + esc(d.student.name) + '</b><div class="mut">' + esc(d.student.room) + ' เลขที่ ' + esc(d.student.no) + ' · ' + esc(d.period || ('ภาคเรียนที่ ' + d.term + '/' + d.year)) + '</div><span class="cc-tg ' + lvCls(d.level, d.score) + '">ระดับ ' + lvTxt(d.level) + '</span> <span class="cc-tg n">มาสาย ' + d.late + ' ครั้ง</span></div></div>' +
         (d.hist.length ? '<div class="cc-hist">' + d.hist.map(function (h) { var ph = h.photos || [], w = histWho(h); return '<div><span class="cc-pt ' + (h.delta < 0 ? 'm' : 'p') + '">' + sgn(h.delta) + '</span><span><span class="cc-hh"><span>' + histTitle(h) + (ph.length ? ' <button type="button" class="cc-phb" data-cc-ev="' + h.id + '" data-p="' + esc(ph.join(',')) + '">' + ic('fa-camera') + ' ' + ph.length + '</button>' : '') + '</span>' + whoTag(w) + '</span><small>' + histWhen(h) + histBy(w) + '</small><span class="cc-evs" id="ccEvs' + (h.id || '') + '"></span></span></div>'; }).join('') + '</div>' : '<p class="hint">ยังไม่มีประวัติในรอบนี้</p>') +
         '<div class="cc-mf"><label><input type="checkbox" id="ccShotBy" /> แสดงชื่อผู้บันทึก</label><span class="cc-mfb"><button type="button" class="btn btn-sm cc-ex-img" data-cc-shot>' + ic('fa-image') + ' บันทึกเป็นรูป / แชร์</button><button type="button" class="btn btn-sm cc-ex-pdf" data-cc-rpt>' + ic('fa-file-pdf') + ' รายงาน PDF</button></span></div>';
@@ -648,7 +676,7 @@
   async function lateDoc() {
     var r = rangeOf(), k = r[0] + '|' + r[1] + '|' + st.grade, O = C.ov[k]; if (!O) throw new Error('รอโหลดข้อมูลก่อน');
     C.ex = C.ex || {};
-    if (!C.ex[k]) { var d = await apiCall('careExport', { from: r[0], to: r[1] }); C.ex[k] = d.records.filter(function (x) { return !st.grade || String(x.roomId).indexOf(st.grade + '_') === 0; }); }
+    if (!C.ex[k]) { var d = await ccCall('careExport', { from: r[0], to: r[1] }); C.ex[k] = d.records.filter(function (x) { return !st.grade || String(x.roomId).indexOf(st.grade + '_') === 0; }); }
     var D = window.CCDoc, e = D.esc, recs = C.ex[k];
     // หน้าแรก: ตัวเลข · มาสายรายวัน · รายระดับชั้น + ห้องที่สายมากสุด · สาเหตุ
     var days = O.byDay.slice(-31).map(function (x) { var d = dP(x.date); return [(O.byDay.length > 16 ? '' : DW[d.getDay()] + ' ') + d.getDate(), x.n]; });
@@ -690,11 +718,11 @@
   async function sumDoc() {
     var r = rangeOf(), S = C.bh[r[0] + '|' + r[1] + '|' + st.grade]; if (!S) throw new Error('รอโหลดข้อมูลก่อน');
     var D = window.CCDoc, e = D.esc, sc = S.score, A = S.adj, ST = S.settings, pc = function (n) { return sc.n ? Math.round(n / sc.n * 100) + '%' : '-'; };
-    var first = D.stats([['คะแนนเฉลี่ย (รอบปัจจุบัน)', sc.avg, '', sc.n + ' คน · เริ่มต้น ' + ST.startPoints], ['ระดับดี (≥ ' + ST.good + ')', sc.good, LVC.good, pc(sc.good)], ['ระดับพอใช้', sc.fair, LVC.fair, pc(sc.fair)], ['ต้องปรับปรุง · ติดลบ', '<span style="color:' + LVC.low + '">' + sc.low + '</span> · <span style="color:' + LVC.neg + '">' + sc.neg + '</span>', '', 'ต่ำกว่า ' + ST.fair + ' คะแนน'],
+    var first = D.stats([['คะแนนเฉลี่ย (' + RNOW() + ')', sc.avg, '', sc.n + ' คน · เริ่มต้น ' + ST.startPoints], ['ระดับดี (≥ ' + ST.good + ')', sc.good, LVC.good, pc(sc.good)], ['ระดับพอใช้', sc.fair, LVC.fair, pc(sc.fair)], ['ต้องปรับปรุง · ติดลบ', '<span style="color:' + LVC.low + '">' + sc.low + '</span> · <span style="color:' + LVC.neg + '">' + sc.neg + '</span>', '', 'ต่ำกว่า ' + ST.fair + ' คะแนน'],
       ['รวมหัก (ช่วงที่เลือก)', A.minus, A.minus ? LVC.neg : '', A.late ? 'จากมาสาย ' + (-A.late) : ''], ['รวมเพิ่ม (ช่วงที่เลือก)', sgn(A.plus), A.plus ? '#2563eb' : '', A.count + ' ครั้งที่บันทึก'], ['นักเรียนถูกหัก (คน)', (S.ded || []).length, '', S.dedLate ? 'รวมมาสาย' : ''], ['นักเรียนถูกเพิ่ม (คน)', (S.inc || []).length]]) +
       D.box('คะแนนที่ถูกหักรายวัน (รวมมาสาย)', D.vbars(S.byDay.slice(-31).map(function (x) { var d = dP(x.date); return [(S.byDay.length > 16 ? '' : DW[d.getDay()] + ' ') + d.getDate(), -x.m]; }))) +
-      '<div class="ccd-2">' + D.box('ระดับพฤติกรรมแยกชั้น (รอบปัจจุบัน)', miniTable([['ชั้น', '44px'], ['ดี', '', 'c'], ['พอใช้', '', 'c'], ['ปรับปรุง', '', 'c'], ['ติดลบ', '', 'c'], ['เฉลี่ย', '', 'c']], Object.keys(S.byGrade).sort().map(function (k) { var x = S.byGrade[k]; return ['ม.' + k.slice(1), x.good, x.fair, x.low, x.neg, '<b>' + x.avg + '</b>']; }))) +
-      D.box('ห้องคะแนนเฉลี่ย (รอบปัจจุบัน)', miniTable([['ต่ำสุด', ''], ['เฉลี่ย', '52px', 'c'], ['สูงสุด', ''], ['เฉลี่ย', '52px', 'c']], Array.from({ length: Math.max(S.roomsLow.length, S.roomsHigh.length) }, function (_, i) { var a = S.roomsLow[i], b = S.roomsHigh[i]; return [a ? e(a.room) : '', a ? '<b>' + a.avg + '</b>' : '', b ? e(b.room) : '', b ? '<b>' + b.avg + '</b>' : '']; }))) + '</div><div style="height:10px"></div>' +
+      '<div class="ccd-2">' + D.box('ระดับพฤติกรรมแยกชั้น (' + RNOW() + ')', miniTable([['ชั้น', '44px'], ['ดี', '', 'c'], ['พอใช้', '', 'c'], ['ปรับปรุง', '', 'c'], ['ติดลบ', '', 'c'], ['เฉลี่ย', '', 'c']], Object.keys(S.byGrade).sort().map(function (k) { var x = S.byGrade[k]; return ['ม.' + k.slice(1), x.good, x.fair, x.low, x.neg, '<b>' + x.avg + '</b>']; }))) +
+      D.box('ห้องคะแนนเฉลี่ย (' + RNOW() + ')', miniTable([['ต่ำสุด', ''], ['เฉลี่ย', '52px', 'c'], ['สูงสุด', ''], ['เฉลี่ย', '52px', 'c']], Array.from({ length: Math.max(S.roomsLow.length, S.roomsHigh.length) }, function (_, i) { var a = S.roomsLow[i], b = S.roomsHigh[i]; return [a ? e(a.room) : '', a ? '<b>' + a.avg + '</b>' : '', b ? e(b.room) : '', b ? '<b>' + b.avg + '</b>' : '']; }))) + '</div><div style="height:10px"></div>' +
       D.box('รายการที่ถูกหัก / เพิ่มบ่อย (ช่วงที่เลือก)', D.hbars(S.items.slice(0, 12).map(function (x) { return [x.item + ' (' + x.n + ' ครั้ง)', Math.abs(x.s), x.s < 0 ? '#ef4444' : '#3b82f6']; }))) +
       (S.watch.length ? D.box('นักเรียนที่ต้องติดตาม (ต่ำกว่า ' + ST.fair + ' คะแนน · ' + S.watchN + ' คน)', miniTable([['ห้อง / เลขที่', '110px'], ['ชื่อ-นามสกุล', ''], ['คะแนน', '70px', 'c'], ['ระดับ', '100px', 'c']], S.watch.slice(0, 15).map(function (x) { return [e(x.room) + ' / ' + e(x.no), e(x.name), '<b>' + x.score + '</b>', lvDoc(x.level, x.score)]; }), true)) : '');
     var rows = [], grp = [], line = function (x) { var w = whoOf(x.by, x.who), d = dP(x.date); return DW[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + (x.tm ? ' ' + e(x.tm) : '') + ' · ' + e(x.late ? 'มาสาย' : x.item) + (x.note ? ' (' + e(x.note) + ')' : '') + ' <small>· ' + w.t + '</small> <b style="color:' + (x.d < 0 ? LVC.neg : '#2563eb') + '">' + sgn(x.d) + '</b>'; };
@@ -806,8 +834,8 @@
     if (st.tab === 'summary') {
       var S2 = C.bh[r[0] + '|' + r[1] + '|' + st.grade]; if (!S2) return showToast('รอโหลดข้อมูลก่อน', true);
       H = ['หมวด', 'รายการ', 'ห้อง', 'จำนวน', 'คะแนน/หัก', 'เพิ่ม']; W = [20, 34, 10, 10, 12, 10]; sheet = 'สรุปรวมพฤติกรรม'; rows = [];
-      var sc = S2.score; rows.push(['ภาพรวม (รอบปัจจุบัน)', 'คะแนนเฉลี่ย', '', sc.n, sc.avg, '']);
-      [['good', 'ดี'], ['fair', 'พอใช้'], ['low', 'ต้องปรับปรุง'], ['neg', 'ติดลบ']].forEach(function (l) { rows.push(['ภาพรวม (รอบปัจจุบัน)', 'ระดับ' + l[1] + ' (คน)', '', sc[l[0]], '', '']); });
+      var sc = S2.score; rows.push(['ภาพรวม (' + RNOW() + ')', 'คะแนนเฉลี่ย', '', sc.n, sc.avg, '']);
+      [['good', 'ดี'], ['fair', 'พอใช้'], ['low', 'ต้องปรับปรุง'], ['neg', 'ติดลบ']].forEach(function (l) { rows.push(['ภาพรวม (' + RNOW() + ')', 'ระดับ' + l[1] + ' (คน)', '', sc[l[0]], '', '']); });
       rows.push(['ภาพรวม (ช่วงที่เลือก)', 'รวมหัก (นับมาสาย)', '', S2.adj.count, S2.adj.minus, S2.adj.plus]);
       Object.keys(S2.byGrade).sort().forEach(function (k) { var x = S2.byGrade[k]; rows.push(['ระดับแยกชั้น', 'ม.' + k.slice(1) + ' — ดี ' + x.good + ' · พอใช้ ' + x.fair + ' · ต้องปรับปรุง ' + x.low + ' · ติดลบ ' + x.neg, '', x.n, x.avg, '']); });
       S2.items.forEach(function (x) { rows.push(['รายการหัก/เพิ่ม', x.item, '', x.n, x.s < 0 ? x.s : '', x.s > 0 ? x.s : '']); });
@@ -841,7 +869,7 @@
       title += 'รายการโดดเรียน · ' + rangeTxt() + (st.grade ? ' · ม.' + st.grade.slice(1) : '');
     } else { // สรุปรวม = รายการมาสายทั้งหมดในช่วง (ข้อมูลดิบ)
       await withProgress('กำลังเตรียมไฟล์ Excel', async function () {
-        var d = await apiCall('careExport', { from: r[0], to: r[1] });
+        var d = await ccCall('careExport', { from: r[0], to: r[1] });
         var rows2 = d.records.filter(function (x) { return !st.grade || String(x.roomId).indexOf(st.grade + '_') === 0; }).map(function (x) { return [x.date, x.room, +x.no || x.no, x.code, x.name, x.time, x.reason, x.by]; });
         downloadBlob(buildXlsx('รายการมาสาย', ['วันที่', 'ห้อง', 'เลขที่', 'รหัสนักเรียน', 'ชื่อ-นามสกุล', 'เวลา', 'สาเหตุ', 'ผู้บันทึก'], rows2, [12, 10, 8, 14, 32, 8, 22, 22], title + 'รายการมาสาย · ' + rangeTxt() + (st.grade ? ' · ม.' + st.grade.slice(1) : '')), fileBase() + '.xlsx');
         return true;
@@ -1057,6 +1085,7 @@
     if (e.target.closest('[data-cc-swpush]')) { swLoad({ push: 1 }); return; } // 2.31.3
     if (e.target.closest('[data-cc-skall]')) { var L0 = pendList(), allOn = L0.every(function (x) { return SK.sel[x.k]; }); SK.sel = {}; if (!allOn) L0.forEach(function (x) { SK.sel[x.k] = 1; }); skRepaint(); return; }
     if ((t = e.target.closest('[data-cc-pg]'))) { if (t.disabled) return; st.pg = +t.getAttribute('data-cc-pg'); renderScores(); var tb = document.getElementById('ccSc'); if (tb) tb.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-cc-tynow]')) { setTy(''); return; }
     if ((t = e.target.closest('[data-cc-rg]'))) { st.range = t.getAttribute('data-cc-rg'); show(); return; }
     if ((t = e.target.closest('[data-cc-go]'))) { e.preventDefault(); st.rroom = t.getAttribute('data-r') || ''; goTab(t.getAttribute('data-cc-go')); return; }
     if ((t = e.target.closest('[data-cc-fold]'))) { var fid = t.getAttribute('data-cc-fold'), fc = t.closest('.cc-fc'); FOLD[fid] = !FOLD[fid]; if (!FOLD[fid]) delete FOLD[fid]; try { localStorage.setItem('bnkah_cc_fold', JSON.stringify(FOLD)); } catch (x) { /* ข้าม */ } if (fc) fc.classList.toggle('is-fold', !!FOLD[fid]); t.setAttribute('aria-expanded', FOLD[fid] ? 'false' : 'true'); t.title = FOLD[fid] ? 'ขยาย' : 'ย่อ'; return; }
@@ -1129,6 +1158,7 @@
     if ((sk = e.target.getAttribute('data-cc-skk'))) { if (e.target.checked) SK.sel[sk] = 1; else delete SK.sel[sk]; skRepaint(); return; }
     if ((sk = e.target.getAttribute('data-cc-skday'))) { var on = e.target.checked; (SK.d.items || []).forEach(function (x) { if (x.cat === SK.cat && x.d === sk) { if (on) SK.sel[x.k] = 1; else delete SK.sel[x.k]; } }); paintSkip(); return; }
     if (id === 'ccGrade') { st.grade = e.target.value; show(); }
+    if (id === 'ccTerm') { setTy(e.target.value); }
     else if (id === 'ccFrom' || id === 'ccTo') { var a = document.getElementById('ccFrom').value, b = document.getElementById('ccTo').value; if (a && b && a <= b) { st.from = a; st.to = b; show(); } }
     else if (id === 'ccMin') { st.min = +e.target.value; show(); }
     else if (id === 'ccRoom') { st.room = e.target.value; st.pg = 1; showScores(); }

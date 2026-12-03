@@ -292,7 +292,9 @@
       document.querySelectorAll('.tab-panel').forEach(function (p) { var keep = p.id === 'tab-sysinfo' || p.id === 'tab-devices'; p.hidden = !keep; p.classList.toggle('active', p.id === 'tab-devices'); });
       document.getElementById('settingsIntro').textContent = 'อุปกรณ์ที่เข้าสู่ระบบ และข้อมูลเกี่ยวกับระบบ';
       setTimeout(function () { loadTabIfNeeded('devices'); }, 0);
-    } else if (!isSuperAdminSession) {
+    }
+    if (session && !(isSuperAdminSession || session.isSysAdmin)) { ['acadTabBtn', 'tab-acad'].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); }); } // 2.42.0
+    if (session && isAdminSession && !isSuperAdminSession) {
       // ตั้งแต่ V10.0: "จัดการบัญชี" และ "ประวัติการส่งงานและลบงาน" เป็น super-admin-only ด้วย จึงเหลือแท็บ "ปฏิทิน" เป็นแท็บเริ่มต้นสำหรับเจ้าหน้าที่ฝ่ายวิชาการ
       document.querySelectorAll('.super-admin-only').forEach(function (el) { el.remove(); });
       // เจ้าหน้าที่ฝ่าย (ไม่ใช่ Super Admin): แท็บเริ่มต้นคือ "ข้อมูลหลัก" (ตั้งแต่ 1.32.101026 ปฏิทิน/ประกาศย้ายไปหน้า "ประกาศและปฏิทิน")
@@ -335,6 +337,7 @@
           if (!currentDepartments || currentDepartments.length === 0) currentDepartments = ((st && st.departments) || []).slice();
         })]);
       },
+      acad: function () { if (isSuperAdminSession) loadTabIfNeeded('general'); if (window.AcadTab) return window.AcadTab.load(); window.__acadPending = true; return null; }, // 2.42.0: ปีการศึกษา (+ การ์ดขั้นสูงที่ย้ายมาจากแท็บทั่วไป)
       extlinks: function () { return loadExtLinks(); },
       managers: function () { return Promise.all([loadSupPerms(), loadMgrAll()]); }, // 2.02.4 (เดิมแท็บนิเทศการสอน)
       log: function () { return loadLog(); },
@@ -846,7 +849,7 @@
         : themeRowHtml('__main', 'สีของทั้งระบบ', '', false);
       Array.prototype.forEach.call(wrap.querySelectorAll('.theme-row'), function (row) { var k = row.getAttribute('data-row'), c = themeGet(k); syncSwatchRow(row, c, c || themeState.color); });
       var go = document.getElementById('themeGoDeptBtn');
-      if (go) go.addEventListener('click', function () { var tb = document.querySelector('.tab-btn[data-tab="website"]'); if (tb) { tb.click(); var gc = document.getElementById('groupsCard'); if (gc) gc.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+      if (go) go.addEventListener('click', function () { var tb = document.querySelector('.tab-btn[data-tab="website"]'); if (tb) { tb.click(); var gc = document.getElementById('groupsCard'); if (gc && window.SAcc) window.SAcc.reveal(gc); if (gc) gc.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
     }
     function loadThemeCard(s) {
       if (!document.getElementById('themeCard')) return;
