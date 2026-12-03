@@ -6127,9 +6127,42 @@ body.login-page .login-wrap { justify-content: center; }
 .ctx-recent .ctx-rl { flex-basis: 100%; font-weight: 800; color: var(--text); font-size: .92rem; margin-top: 4px; }
 .pubc-rcs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .pubc-rc { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none; transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.pubc-rc, .pubc-rc:hover, .pubc-rc:focus, .pubc-rc * { text-decoration: none !important; } /* 2.42.1: ไม่ขีดเส้นใต้ */
 .pubc-rc:hover { border-color: color-mix(in srgb, var(--bx-p, var(--primary)) 45%, transparent); box-shadow: 0 6px 16px color-mix(in srgb, var(--bx-p, var(--primary)) 14%, transparent); transform: translateY(-1px); }
 .pubc-rc .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: #fff; flex: none; font-size: 1rem; }
 .pubc-rc .t { min-width: 0; flex: 1; }
 .pubc-rc .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; font-weight: 700; }
 .pubc-rc .t small { display: block; color: var(--text-muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .pubc-rcs { grid-template-columns: minmax(0, 1fr); gap: 8px; } .pubc-rc:nth-child(n+7) { display: none; } .pubc-rc { padding: 9px 10px; } .pubc-rc .ic { width: 36px; height: 36px; border-radius: 10px; } }
+
+/* 2.42.1: เกียรติบัตร — ย่อ/ขยายรายการแข่งขัน · ค้นหารายการ · ป้ายฐานข้อมูลอยู่ในช่องชื่อ */
+.cert-gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); position: sticky; top: -1px; z-index: 5; }
+.cert-gbar[hidden] { display: none; }
+.cert-gbar .n { font-size: .88rem; color: var(--text-muted); }
+.cert-gbar .n b { color: var(--text); }
+.cert-gbar .n .miss { color: var(--danger, #dc2626); font-weight: 700; }
+.cert-gbar .sp { flex: 1; }
+.cert-gbar .q { position: relative; flex: 1 1 220px; max-width: 320px; }
+.cert-gbar .q i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: .85rem; }
+.cert-gbar .q input { width: 100%; padding: 6px 10px 6px 30px; border-radius: 9px; }
+.cert-grp[hidden] { display: none; }
+.cert-grp.min { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; }
+.cert-gmin { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px; cursor: pointer; border-radius: 12px; }
+.cert-gmin:hover, .cert-gmin:focus-visible { background: var(--primary-light); outline: none; }
+.cert-gmin .t { flex: 1; min-width: 0; }
+.cert-gmin .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
+.cert-gmin .t small { display: block; color: var(--text-muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cert-gmin .m { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: .8rem; color: var(--text-muted); white-space: nowrap; }
+.cert-gmin .m .miss { color: var(--danger, #dc2626); font-weight: 700; }
+.cert-gmin .m .ok { color: #15803d; font-weight: 700; }
+[data-theme="dark"] .cert-gmin .m .ok { color: #4ade80; }
+.cert-gmin .ch { color: var(--text-muted); }
+.cert-grp-tg { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; margin-bottom: 9px; cursor: pointer; color: var(--primary); font: inherit; }
+.cert-grp-tg .cert-grp-num { margin: 0; }
+.cert-grp-tg i { font-size: .75rem; }
+.cert-grp-h.rk > .cert-grp-tg { grid-row: 1; grid-column: 1; align-self: end; }
+.cert-sw .cert-indb, .cert-sw .cert-nodb { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; pointer-events: auto; }
+.cert-sw .cert-indb { background: none; padding: 0; font-size: 1rem; color: #16a34a; }
+.cert-sw input[data-p-name] { padding-right: 34px; }
+.cert-sw:has(.cert-nodb) input[data-p-name] { padding-right: 104px; }
+@media (max-width: 720px) { .cert-gbar .q { max-width: none; flex-basis: 100%; order: 3; } .cert-grp-h.rk > .cert-grp-tg { grid-column: 1; } }
