@@ -6193,3 +6193,14 @@ body.login-page .login-wrap { justify-content: center; }
 .tc-tysel { width: auto !important; display: inline-block; font: inherit; font-weight: 700; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; max-width: 100%; }
 .tc-past { margin: 6px 0 4px; padding: 8px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; font-weight: 600; font-size: .92rem; }
 [data-theme="dark"] .tc-past { background: rgba(217, 119, 6, .18); color: #fcd34d; }
+/* 2.44.2: จับคู่ครูผู้ฝึกสอน (คลังเกียรติบัตร) */
+.co-top { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-bottom: 10px; } .co-top label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .88rem; } .co-top select { min-width: 220px; max-width: 100%; }
+.co-body { max-height: 56vh; overflow-y: auto; }
+.co-sec { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; } .co-st { font-weight: 800; margin-bottom: 6px; } .co-st small { color: var(--text-muted); font-weight: 500; }
+.co-sec.ex .co-st { color: #15803d; } .co-sec.nr .co-st { color: #b45309; } .co-sec.no .co-st, .co-sec.or .co-st { color: var(--text-muted); }
+[data-theme="dark"] .co-sec.ex .co-st { color: #86efac; } [data-theme="dark"] .co-sec.nr .co-st { color: #fcd34d; }
+.co-t { padding: 7px 0; border-top: 1px dashed var(--border); } .co-t:first-of-type { border-top: 0; } .co-h { margin-bottom: 4px; }
+.co-c { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0 4px 14px; cursor: pointer; } .co-c input { width: 17px; height: 17px; flex: none; margin-top: 4px; } .co-c > span:first-of-type { flex: 1; min-width: 0; }
+.co-sc { font-size: .75rem; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: #fef3c7; color: #92400e; } [data-theme="dark"] .co-sc { background: rgba(217, 119, 6, .2); color: #fcd34d; }
+.co-ok { color: #15803d; font-size: .82rem; font-weight: 700; } [data-theme="dark"] .co-ok { color: #86efac; }
+.co-or > div { padding: 3px 0; } .co-empty { padding: 14px 4px; }

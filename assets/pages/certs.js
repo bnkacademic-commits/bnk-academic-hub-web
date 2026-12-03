@@ -338,9 +338,10 @@
         '</div>' +
         (open ? '<div class="ordc-detail"><table>' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
           itemsTableHtml(c) +
-          ((canShare || c.canManage || c.canPurge || c.canRestore) ? '<div class="ordc-acts">' +
+          ((canShare || c.canManage || c.canPurge || c.canRestore || coachBtnOk(c)) ? '<div class="ordc-acts">' +
             (c.canRestore ? '<button type="button" class="btn btn-success btn-sm" data-restore="' + escapeHtml(c.id) + '"><i class="fa-solid fa-rotate-left"></i> นำกลับมาใช้ทั้งชุด</button>' : '') + // 1.87.1
             (c.canPurge ? '<button type="button" class="btn btn-danger btn-sm" data-purge="' + escapeHtml(c.id) + '"><i class="fa-solid fa-trash-can"></i> ลบถาวร (คืนเลขที่)</button>' : '') + // 1.86.2
+            (coachBtnOk(c) ? '<button type="button" class="btn btn-secondary btn-sm" data-coach="' + escapeHtml(c.id) + '"><i class="fa-solid fa-link"></i> จับคู่ผลงานนักเรียน</button>' : '') + // 2.44.2
             (canShare ? '<button type="button" class="btn btn-secondary btn-sm" data-share="' + escapeHtml(c.id) + '"><i class="fa-solid fa-share-nodes"></i> แชร์ลิงก์กิจกรรม</button>' : '') +
             (c.canManage ? '<button type="button" class="btn btn-ghost btn-sm" data-edit="' + escapeHtml(c.id) + '"><i class="fa-solid fa-pen"></i> แก้ไข / เพิ่มคน</button><button type="button" class="btn btn-danger btn-sm" data-del="' + escapeHtml(c.id) + '"><i class="fa-solid fa-trash"></i> ' + (c.scope === 'internal' ? 'ยกเลิกเกียรติบัตรชุดนี้' : 'ลบเกียรติบัตร') + '</button>' : '') +
           '</div>' : '') +
@@ -1029,6 +1030,79 @@
       var a = document.createElement('a'); a.href = src; a.download = 'qr-เกียรติบัตร.png'; document.body.appendChild(a); a.click(); a.remove();
     }
 
+    // ================= 2.44.2: จับคู่ครูผู้ฝึกสอน ↔ ผลงานนักเรียน =================
+    var CO = null;
+    function coachBtnOk(c) { return c.kind === 'teacher' && c.certType === 'award' && c.status === 'complete' && (c.items || []).some(function (it) { return it.status === 'active' && /ฝึกสอน|ผู้สอน|โค้ช/.test(it.role || '') && (canMerge || (me && it.userId === me.id)); }); }
+    function coachModal() {
+      var m = $('certCoachModal');
+      if (!m) {
+        m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'certCoachModal'; m.hidden = true;
+        m.innerHTML = '<div class="modal-box modal-box-wide" style="text-align:left"><button type="button" class="modal-close-x" data-co-x aria-label="ปิด">✕</button><h3><i class="fa-solid fa-link" aria-hidden="true"></i> จับคู่ครูผู้ฝึกสอนกับผลงานนักเรียน</h3>' +
+          '<p class="hint" style="margin-top:-6px">เทียบเกียรติบัตรครูบทบาท "ครูผู้ฝึกสอน" กับรายการแข่งขันในเกียรติบัตรนักเรียนของกิจกรรมเดียวกัน · ติ๊กคู่ที่ถูกแล้วกดบันทึก → ผลงานไปขึ้นในหน้าผลงานครู หัวข้อ "ผลงานนักเรียน"</p>' +
+          '<div id="coTop" class="co-top"></div><div id="coErr" class="error-box" hidden></div><div id="coBody" class="co-body"></div>' +
+          '<div class="modal-actions"><button type="button" class="btn btn-primary" data-co-save disabled><i class="fa-solid fa-link"></i> บันทึกการจับคู่</button><button type="button" class="btn btn-ghost btn-close" data-co-x>ปิด</button></div></div>';
+        document.body.appendChild(m);
+        m.addEventListener('click', async function (e) {
+          var t = e.target;
+          if (t.closest('[data-co-x]') || t === m) { hideModalEl(m); return; }
+          if (t.closest('[data-co-scan]')) { coachScan(); return; }
+          var rm = t.closest('[data-co-rm]');
+          if (rm) {
+            if (!(await askConfirm('เอา ' + escapeHtml(rm.getAttribute('data-n')) + ' ออกจากครูผู้ฝึกสอนของรายการนี้?', 'เอาออก'))) return;
+            var r = await withProgress('กำลังบันทึก', function () { return apiCall('certCoachLink', { links: [{ key: rm.getAttribute('data-co-rm'), userId: rm.getAttribute('data-u'), remove: true }] }); }, { successLabel: 'เอาออกแล้ว' });
+            if (r.ok) { CO.dirty = true; coachScan(); } return;
+          }
+          if (t.closest('[data-co-save]')) {
+            var links = Array.prototype.filter.call(m.querySelectorAll('[data-co-k]:checked:not(:disabled)'), function () { return true; }).map(function (x) { return { key: x.getAttribute('data-co-k'), userId: x.getAttribute('data-u') }; });
+            if (!links.length) return;
+            var r2 = await withProgress('กำลังบันทึกการจับคู่', function () { return apiCall('certCoachLink', { links: links }); }, { successLabel: 'จับคู่แล้ว ' + links.length + ' รายการ' });
+            if (r2.ok) { CO.dirty = true; coachScan(); }
+          }
+        });
+        m.addEventListener('change', function (e) {
+          if (e.target.id === 'coSAct') { CO.sAct = e.target.value; coachScan(); return; }
+          if (e.target.id === 'coAct' || e.target.id === 'coYear') { CO.act = $('coAct').value; CO.year = $('coYear').value; CO.sAct = ''; coachScan(); return; }
+          coSaveState();
+        });
+      }
+      return m;
+    }
+    function coSaveState() { var m = $('certCoachModal'), n = m.querySelectorAll('[data-co-k]:checked:not(:disabled)').length, b = m.querySelector('[data-co-save]'); b.disabled = !n; b.innerHTML = '<i class="fa-solid fa-link"></i> บันทึกการจับคู่' + (n ? ' (' + n + ')' : ''); }
+    function openCoach(c) {
+      var m = coachModal();
+      CO = { certId: c ? c.id : '', act: c ? c.activity : '', year: c ? c.academicYear : (selYear || (curTerm ? String(curTerm.year) : '')), sAct: '', dirty: false };
+      if (!c) { // เจ้าหน้าที่: เลือกกิจกรรมของเกียรติบัตรครู (ผลงาน/รางวัล)
+        var acts = {}; certs.forEach(function (x) { if (x.kind === 'teacher' && x.certType === 'award' && x.status === 'complete') acts[x.activity] = 1; });
+        var L = Object.keys(acts).sort(); if (!CO.act) CO.act = L[0] || '';
+        $('coTop').innerHTML = '<label>กิจกรรม (เกียรติบัตรครู)<select id="coAct">' + (L.length ? L.map(function (a) { return '<option' + (a === CO.act ? ' selected' : '') + '>' + escapeHtml(a) + '</option>'; }).join('') : '<option value="">— ยังไม่มีเกียรติบัตรครูประเภทผลงาน/รางวัล —</option>') + '</select></label>' +
+          '<label>ปีการศึกษา<input id="coYear" maxlength="4" value="' + escapeHtml(CO.year) + '" style="width:90px"></label><span id="coS"></span>';
+      } else $('coTop').innerHTML = '<div><b>' + escapeHtml(c.activity) + '</b> <span class="hint">ปีการศึกษา ' + escapeHtml(c.academicYear) + '</span></div><span id="coS"></span>';
+      showModalEl(m); coachScan();
+    }
+    async function coachScan() {
+      var b = $('coBody'); b.innerHTML = '<div class="loading">กำลังเทียบรายการ...</div>'; $('coErr').hidden = true;
+      if (!CO.certId && !CO.act) { b.innerHTML = '<div class="hint">เลือกกิจกรรมก่อน</div>'; return; }
+      var d; try { d = await apiCall('certCoachScan', CO.certId ? { certId: CO.certId, sActivity: CO.sAct } : { activity: CO.act, year: CO.year, sActivity: CO.sAct }); }
+      catch (e) { b.innerHTML = ''; $('coErr').textContent = e.message; $('coErr').hidden = false; return; }
+      CO.sAct = d.sActivity;
+      $('coS').innerHTML = '<label>เทียบกับเกียรติบัตรนักเรียน<select id="coSAct">' + (d.sActivities.length ? '' : '<option value="">— ไม่มีเกียรติบัตรนักเรียนปีนี้ —</option>') + d.sActivities.map(function (a) { return '<option' + (a === d.sActivity ? ' selected' : '') + '>' + escapeHtml(a) + '</option>'; }).join('') + '</select></label>';
+      if (!d.sActivity) { b.innerHTML = '<div class="hint co-empty">ไม่พบเกียรติบัตรนักเรียน (ผลงาน/รางวัล) ของกิจกรรมนี้ในปีการศึกษา ' + escapeHtml(d.year) + ' — ลงเกียรติบัตรนักเรียนก่อน หรือเลือกชื่อกิจกรรมฝั่งนักเรียนเอง</div>'; coSaveState(); return; }
+      var grp = { exact: [], near: [], none: [] }; d.teachers.forEach(function (t) { grp[t.status].push(t); });
+      var cand = function (t, c, auto) {
+        var lab = escapeHtml(c.comp || '(ไม่มีชื่อรายการ)') + (c.award || c.place ? ' <span class="hint">' + escapeHtml([c.award, c.place].filter(Boolean).join(' · ')) + '</span>' : '') + ' <span class="hint">· ' + c.n + ' คน</span>' + (c.score < 100 ? ' <span class="co-sc">' + c.score + '%</span>' : '');
+        return '<label class="co-c' + (c.linked ? ' on' : '') + '"><input type="checkbox" data-co-k="' + escapeHtml(c.key) + '" data-u="' + escapeHtml(t.userId) + '"' + (c.linked ? ' checked disabled' : auto ? ' checked' : '') + '> <span>' + lab +
+          (c.linked ? ' <span class="co-ok"><i class="fa-solid fa-circle-check"></i> จับคู่แล้ว</span> <button type="button" class="cert-add-link" data-co-rm="' + escapeHtml(c.key) + '" data-u="' + escapeHtml(t.userId) + '" data-n="' + escapeHtml(t.name) + '">เอาออก</button>' : '') + '</span></label>';
+      };
+      var row = function (t, auto) { return '<div class="co-t"><div class="co-h"><b>' + escapeHtml(t.name) + '</b> <span class="hint">ครูผู้ฝึกสอน · ' + escapeHtml(t.comp || '(ไม่มีชื่อรายการ)') + '</span></div>' + (t.cands.length ? t.cands.map(function (c) { return cand(t, c, auto); }).join('') : '') + '</div>'; };
+      var sec = function (cls, ic, title, hint, body) { return '<div class="co-sec ' + cls + '"><div class="co-st"><i class="fa-solid ' + ic + '"></i> ' + title + ' <small>' + hint + '</small></div>' + body + '</div>'; };
+      var h = '';
+      if (!d.teachers.length) h += '<div class="hint co-empty">ไม่พบเกียรติบัตรครูบทบาท "ครูผู้ฝึกสอน" ' + (d.staff ? 'ของกิจกรรมนี้' : 'ในชื่อของคุณ ในกิจกรรมนี้') + '</div>';
+      if (grp.exact.length) h += sec('ex', 'fa-circle-check', 'ตรงกัน ' + grp.exact.length, 'ชื่อรายการเหมือนกัน — ติ๊กไว้ให้แล้ว', grp.exact.map(function (t) { return row(t, true); }).join(''));
+      if (grp.near.length) h += sec('nr', 'fa-circle-question', 'ใกล้เคียง ' + grp.near.length, 'ชื่อคล้ายกัน — ตรวจแล้วติ๊กเอง', grp.near.map(function (t) { return row(t, false); }).join(''));
+      if (grp.none.length) h += sec('no', 'fa-circle-minus', 'ไม่พบคู่ ' + grp.none.length, 'ไม่มีรายการนักเรียนที่ชื่อคล้ายกัน — ตรวจชื่อรายการทั้งสองฝั่ง', grp.none.map(function (t) { return '<div class="co-t"><b>' + escapeHtml(t.name) + '</b> <span class="hint">· ' + escapeHtml(t.comp || '(ไม่มีชื่อรายการ)') + '</span></div>'; }).join(''));
+      if (d.orphan.length) h += sec('or', 'fa-user-graduate', 'รายการนักเรียนที่ยังไม่มีครูผู้ฝึกสอน ' + d.orphan.length, 'ใส่เองได้ที่ "แก้ไข / เพิ่มคน" ของเกียรติบัตรนักเรียน', '<div class="co-or">' + d.orphan.map(function (g) { return '<div>' + escapeHtml(g.comp || '(ไม่มีชื่อรายการ)') + ' <span class="hint">' + escapeHtml([g.award, g.place].filter(Boolean).join(' · ')) + ' · ' + g.n + ' คน</span></div>'; }).join('') + '</div>');
+      b.innerHTML = h; coSaveState();
+    }
     // ================= จัดการชื่อกิจกรรม (รวมชื่อ) =================
     var mergePicked = {}, mergeField = 'activity';
     var MERGE_LABEL = { activity: 'ชื่อกิจกรรม/ผลงาน', agency: 'หน่วยงาน', level: 'ระดับรางวัล' };
@@ -1282,7 +1356,7 @@
       ['certShareClose', 'certShareCloseX'].forEach(function (id) { $(id).addEventListener('click', function () { hideModalEl($('certShareModal')); }); });
       // ----- รวมชื่อกิจกรรม -----
       $('certMergeSearch').addEventListener('input', debounce(renderMerge, 200));
-      $('certMergeTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-mf]'); if (!b) return; mergeField = b.getAttribute('data-mf'); mergePicked = {}; $('certMergeTo').value = ''; $('certMergeSearch').value = ''; renderMerge(); });
+      $('certMergeTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-mf]'); if (!b) return; if (b.getAttribute('data-mf') === 'coach') { hideModalEl($('certMergeModal')); openCoach(null); return; } mergeField = b.getAttribute('data-mf'); mergePicked = {}; $('certMergeTo').value = ''; $('certMergeSearch').value = ''; renderMerge(); });
       $('certMergeTo').addEventListener('input', debounce(renderMerge, 200));
       $('certMergeList').addEventListener('change', function (e) { var k = e.target.getAttribute('data-merge'); if (k !== null) { mergePicked[k] = e.target.checked; renderMerge(); } });
       $('certMergeList').addEventListener('click', function (e) { var b = e.target.closest('[data-merge-to]'); if (!b) return; $('certMergeTo').value = b.getAttribute('data-merge-to'); renderMerge(); });
@@ -1295,7 +1369,7 @@
       $('certRoot').addEventListener('click', async function (ev) {
         if (ev.target.closest('a[download]')) return;
         var mb = ev.target.closest('[data-more]'); if (mb) { shownN = mb.hasAttribute('data-more-all') ? 1e9 : shownN + LIST_PAGE; render(); return; }
-        var t = ev.target.closest('[data-edit],[data-del],[data-purge],[data-restore],[data-it-purge],[data-preview],[data-expand-up],[data-expand],[data-it-view],[data-it-up],[data-share]');
+        var t = ev.target.closest('[data-edit],[data-del],[data-purge],[data-restore],[data-it-purge],[data-preview],[data-expand-up],[data-expand],[data-it-view],[data-it-up],[data-share],[data-coach]');
         if (!t) return;
         var byId = function (attr) { var v = t.getAttribute(attr); return certs.filter(function (x) { return x.id === v; })[0]; };
         if (t.hasAttribute('data-expand-up')) { expanded[t.getAttribute('data-expand-up')] = true; render(); return; }
@@ -1308,6 +1382,7 @@
           itemTarget = { c: cu, it: it }; $('certItemFile').click(); return;
         }
         if (t.hasAttribute('data-share')) { var cs = byId('data-share'); if (cs) openShare(cs); return; }
+        if (t.hasAttribute('data-coach')) { var cc = byId('data-coach'); if (cc) openCoach(cc); return; } // 2.44.2
         if (t.hasAttribute('data-edit')) { var ce = byId('data-edit'); if (ce) openModal(ce.scope, ce); return; }
         if (t.hasAttribute('data-restore')) { // 1.87.1: นำกลับมาใช้ทั้งชุด
           var cr = byId('data-restore'); if (!cr) return;
