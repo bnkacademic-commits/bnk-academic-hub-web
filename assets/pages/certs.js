@@ -569,7 +569,7 @@
     }
     function peopleBlock(g, gi, cols, pn, internal) {
       var head = '<div class="cert-prow head c-' + cols + '">' + (internal ? '<span>เลขที่</span>' : '') +
-        (mKind === 'student' ? '<span>ชื่อ - นามสกุล</span><span>ชั้น/ห้อง</span>' : '<span>' + (mKind === 'teacher' ? 'ครูผู้ได้รับ' : 'ผู้ได้รับ') + '</span>') + '<span>ไฟล์ (1 ไฟล์/คน)</span><span></span></div>';
+        (mKind === 'student' ? '<span>ชื่อ - นามสกุล</span><span>ชั้น/ห้อง</span>' : '<span>' + (mKind === 'teacher' ? 'ครูผู้ได้รับ' : 'ผู้ได้รับ') + '</span>') + '<span>ไฟล์ · ลากมาวางได้</span><span></span></div>';
       var links = '';
       if (mKind !== 'school') links += '<button type="button" class="cert-add-link" data-p-add="' + gi + '"><i class="fa-solid fa-plus"></i> เพิ่ม' + (mKind === 'teacher' ? 'ครู' : 'นักเรียน') + '</button>';
       if (mKind !== 'school') links += '<button type="button" class="cert-add-link" data-p-paste="' + gi + '"><i class="fa-solid fa-paste"></i> วางรายชื่อจาก Excel</button>';
@@ -582,6 +582,74 @@
         '<div><button type="button" class="btn btn-primary btn-sm" data-paste-ok="' + gi + '">' + (mKind === 'teacher' ? 'จับคู่รายชื่อ' : 'เพิ่มรายชื่อ') + '</button> <button type="button" class="btn btn-ghost btn-sm" data-paste-cancel>ยกเลิก</button></div></div>';
       var acts = internal && mKind !== 'school' && groups.some(function (gg) { return gg.people.some(function (pp) { return !!pp.id; }); });
       return '<div class="cert-plist' + (acts ? ' acts' : '') + '">' + head + peopleHtml(g, gi, cols, pn, internal) + '</div><div class="cert-grp-links">' + links + '</div>' + paste;
+    }
+    // ---- 2.42.2: ครูผู้ฝึกสอน (ต่อรายการ · ไม่ต้องมีเกียรติบัตรของครู) → หน้าผลงานครู "ผลงานนักเรียน" ----
+    function coachOn() { return mKind === 'student' && mType === 'award'; }
+    function coachName(id) { var u = people.filter(function (p) { return p.id === id; })[0]; return u ? u.name : 'บัญชีที่ถูกระงับ/ลบ'; }
+    function coachHtml(g, gi) {
+      if (!coachOn()) return '';
+      var C = g.coaches || [];
+      return '<div class="cert-coaches"><span class="l"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> ครูผู้ฝึกสอน</span>' +
+        C.map(function (id) { return '<span class="cert-coach">' + escapeHtml(coachName(id)) + '<button type="button" data-g-coachrm="' + gi + '" data-id="' + escapeHtml(id) + '" aria-label="เอาออก">×</button></span>'; }).join('') +
+        '<select data-g-coach="' + gi + '" aria-label="เพิ่มครูผู้ฝึกสอน"><option value="">+ เพิ่มครูผู้ฝึกสอน</option>' + people.filter(function (p) { return C.indexOf(p.id) < 0; }).map(function (p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; }).join('') + '</select>' +
+        '<small class="h">ไม่มีเกียรติบัตรของครูก็ใส่ได้ · ขึ้นในหน้าผลงานของครู หัวข้อ "ผลงานนักเรียน"</small></div>';
+    }
+    // ---- 2.42.2: นำเข้ารายการแข่งขันจาก Excel (เกียรติบัตรนักเรียน ประเภทผลงาน/รางวัล) — รายการซ้ำรวมกันให้เอง ----
+    var XH = ['รายการแข่งขัน', 'รางวัล', 'อันดับ', 'ระดับรางวัล', 'ชื่อ-สกุลนักเรียน', 'ชั้น/ห้อง (ถ้ามี)'];
+    function xlsOn() { return mKind === 'student' && mType === 'award'; }
+    function xBar() {
+      var bar = $('certXBar');
+      if (!bar) {
+        bar = document.createElement('div'); bar.id = 'certXBar'; bar.className = 'cert-xbar';
+        bar.innerHTML = '<span><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <b>นำเข้าจาก Excel</b> <small>รายการแข่งขัน · รางวัล · อันดับ · ระดับ · ชื่อนักเรียน — รายการซ้ำรวมให้เอง</small></span><span class="sp"></span>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-x-tpl><i class="fa-solid fa-download"></i> แบบฟอร์ม Excel</button><button type="button" class="btn btn-primary btn-sm" data-x-imp><i class="fa-solid fa-file-import"></i> นำเข้าไฟล์</button><input type="file" id="certXFile" accept=".xlsx" hidden />';
+        $('certGroups').parentNode.insertBefore(bar, $('certGBar') || $('certGroups'));
+        bar.addEventListener('click', function (e) {
+          if (e.target.closest('[data-x-tpl]')) { var ex = [['ร้องเพลงสากล ม.1-3', 'เหรียญทอง', 'ชนะเลิศ', 'ระดับเขตพื้นที่การศึกษา', 'ด.ญ.ตัวอย่าง ใจดี', '2/3'], ['ร้องเพลงสากล ม.1-3', 'เหรียญทอง', 'ชนะเลิศ', 'ระดับเขตพื้นที่การศึกษา', 'ด.ช.ตัวอย่าง รักเรียน', ''], ['วาดภาพระบายสี ม.4-6', 'เหรียญเงิน', '', 'ระดับเขตพื้นที่การศึกษา', 'นายตัวอย่าง ศิลปิน', '5/1']];
+            downloadBlob(buildXlsx('เกียรติบัตร', XH, ex, [42, 16, 22, 26, 32, 16], 'แบบฟอร์มนำเข้าเกียรติบัตรนักเรียน (1 แถว = 1 คน · รายการ/รางวัล/อันดับ/ระดับ ที่เหมือนกัน = รายการเดียวกัน · อันดับไม่มีให้เว้นว่าง · ชั้น/ห้องเว้นได้ ระบบเติมจากฐานข้อมูล)'), 'แบบฟอร์มนำเข้าเกียรติบัตรนักเรียน.xlsx'); return; }
+          if (e.target.closest('[data-x-imp]')) $('certXFile').click();
+        });
+        $('certXFile').addEventListener('change', async function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await xImport(f); });
+      }
+      bar.hidden = !xlsOn();
+    }
+    async function xImport(file) {
+      var rows; try { rows = await readXlsxRows(file); } catch (er) { return showErr('อ่านไฟล์ไม่ได้: ' + er.message); }
+      var hi = rows.findIndex(function (r) { var t = r.join(' '); return /ชื่อ/.test(t) && /รายการ|แข่งขัน|รางวัล/.test(t); });
+      var H = hi >= 0 ? rows[hi] : [], col = function (re, d) { var i = H.findIndex(function (h) { return re.test(String(h || '')); }); return i >= 0 ? i : (hi >= 0 ? -1 : d); };
+      var C = { comp: col(/รายการ|การแข่งขัน/, 0), award: col(/^\s*รางวัล/, 1), place: col(/อันดับ/, 2), level: col(/ระดับ/, 3), name: col(/ชื่อ/, 4), cls: col(/ชั้น|ห้อง/, 5) };
+      if (C.name < 0) return showErr('ไม่พบคอลัมน์ "ชื่อ-สกุลนักเรียน" ในไฟล์ — ดาวน์โหลดแบบฟอร์มแล้วกรอกตามนั้น');
+      await ensureStu();
+      var v = function (r, k) { return C[k] >= 0 ? String(r[C[k]] || '').replace(/\s+/g, ' ').trim() : ''; }, last = null, recs = [];
+      rows.slice(hi + 1).forEach(function (r) {
+        var nm = v(r, 'name'); if (!nm) return;
+        var o = { comp: v(r, 'comp'), award: v(r, 'award'), place: v(r, 'place'), level: v(r, 'level'), name: nm, cls: v(r, 'cls') };
+        if (!o.comp && !o.award && !o.place && !o.level && last) { o.comp = last.comp; o.award = last.award; o.place = last.place; o.level = last.level; } // เซลล์ที่ผสานไว้ = ใช้ค่าบรรทัดบน
+        if (!o.place && RANK_RE.test(o.award)) { o.place = o.award; o.award = ''; }
+        last = o; recs.push(o);
+      });
+      if (!recs.length) return showErr('ไม่พบรายชื่อในไฟล์');
+      var anyComp = recs.some(function (x) { return x.comp; });
+      if (anyComp && !hasComp) { hasComp = true; renderCompToggle(); }
+      var key = function (c, a, p, l) { return [c, a, p, l].map(function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); }).join('|'); };
+      groups = groups.filter(function (g) { return g.competition.trim() || g.people.some(personFilled); });
+      var nNew = 0, nMerge = 0, nAdd = 0, nDup = 0, nDb = 0, touched = {};
+      recs.forEach(function (x) {
+        var k = key(x.comp, x.award, x.place, x.level), g = groups.filter(function (q) { return key(q.competition, q.award, q.place, q.awardLevel) === k; })[0];
+        if (!g) { g = { competition: x.comp, award: x.award, place: x.place, awardLevel: x.level, coaches: [], people: [] }; groups.push(g); nNew++; touched[k] = 1; }
+        else if (!touched[k]) { touched[k] = 1; nMerge++; }
+        g.people = g.people.filter(personFilled);
+        if (g.people.some(function (p) { return nmKey(p.name) === nmKey(x.name); })) { nDup++; return; }
+        var p = newPerson(), f = findStu(x.name); p.name = f ? f.n : x.name; p.code = f ? f.c || '' : ''; p.cls = x.cls ? normCls(x.cls) : (f ? roomCls(f.r) : ''); if (f) nDb++;
+        g.people.push(p); nAdd++;
+      });
+      if (!groups.length) groups = [{ competition: '', award: '', place: '', people: [newPerson()] }];
+      if (!hasComp && groups.length > 1) { hasComp = true; renderCompToggle(); }
+      if (groups.length > 3) groups.forEach(function (g) { g._min = true; });
+      showErr(''); renderGroups();
+      var nAll = 0; groups.forEach(function (g) { nAll += g.people.filter(personFilled).length; });
+      showToast('นำเข้า ' + nAdd + ' คน · รายการใหม่ ' + nNew + (nMerge ? ' · รวมกับรายการเดิม ' + nMerge : '') + (nDup ? ' · ชื่อซ้ำข้าม ' + nDup : '') + (STU.ok && STU.list.length ? ' · พบในฐานข้อมูล ' + nDb + '/' + nAdd : ''));
+      if (groups.length > 150 || nAll > 200) showErr('ชุดนี้มี ' + groups.length + ' รายการ · ' + nAll + ' คน — เกินที่บันทึกได้ (150 รายการ · 200 คนต่อชุด) แบ่งไฟล์เป็น 2 ชุด');
     }
     // ---- 2.42.1: ย่อ/ขยาย + ค้นหารายการแข่งขัน ----
     var GQ = '';
@@ -608,17 +676,17 @@
             '<div class="field"><label>อันดับ <span class="hint-inline">(ถ้ามี)</span></label><input data-g-place="0" list="certRankDL" maxlength="60" placeholder="เช่น ชนะเลิศ" value="' + escapeHtml(g0.place || '') + '" /></div>' +
             (hasLevel() ? '<div class="field"><label>ระดับรางวัล <span class="hint-inline">(ถ้ามี)</span></label><input data-g-level="0" list="certLevelDL" maxlength="120" placeholder="เช่น ระดับเขตพื้นที่การศึกษา" value="' + escapeHtml(g0.awardLevel || '') + '" /></div>' : '') + '</div>' : '') +
           '<label class="cert-flat-lb">ผู้รับเกียรติบัตร <span class="hint-inline">· ' + n + ' ' + (mKind === 'school' ? 'แห่ง' : 'คน') + '</span></label>' +
-          '<div class="cert-flat-box">' + peopleBlock(g0, 0, cols, pn, internal) + '</div></div>';
-        $('certAddGroup').hidden = true; gBar();
+          coachHtml(g0, 0) + '<div class="cert-flat-box">' + peopleBlock(g0, 0, cols, pn, internal) + '</div></div>';
+        $('certAddGroup').hidden = true; gBar(); xBar();
         updateNote(); if (mKind === 'student') ensureStu();
         return;
       }
-      gBar();
+      gBar(); xBar();
       $('certGroups').innerHTML = groups.map(function (g, gi) {
         var hide = !gMatch(g) ? ' hidden' : '';
         if (g._min) { // 2.42.1: ย่อรายการแข่งขัน (รายการเยอะ เช่น ศิลปหัตถกรรม)
           var nP = g.people.filter(personFilled).length, miss = mScope === 'external' ? g.people.filter(function (p) { return personFilled(p) && !p.newFile && !p.file; }).length : 0;
-          var sub = [g.award, g.place, g.awardLevel].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · ');
+          var sub = [g.award, g.place, g.awardLevel].map(function (x) { return String(x || '').trim(); }).filter(Boolean).concat(coachOn() && (g.coaches || []).length ? ['ครูผู้ฝึกสอน ' + g.coaches.map(coachName).join(', ')] : []).join(' · ');
           return '<div class="cert-grp min" data-grp="' + gi + '"' + hide + '><div class="cert-gmin" data-g-tog="' + gi + '" role="button" tabindex="0" aria-expanded="false" title="กดเพื่อขยาย"><span class="cert-grp-num">' + (gi + 1) + '</span>' +
             '<span class="t"><b>' + escapeHtml(g.competition.trim() || 'ยังไม่ระบุรายการแข่งขัน') + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span>' +
             '<span class="m"><span>' + nP + ' คน</span>' + (mScope === 'external' && nP ? (miss ? '<span class="miss"><i class="fa-solid fa-circle-exclamation"></i> ขาดไฟล์ ' + miss + '</span>' : '<span class="ok"><i class="fa-solid fa-circle-check"></i> ไฟล์ครบ</span>') : '') + '</span>' +
@@ -632,7 +700,7 @@
             '<div class="field"><label>อันดับ <span class="hint-inline">(ถ้ามี)</span></label><input data-g-place="' + gi + '" list="certRankDL" maxlength="60" placeholder="เช่น ชนะเลิศ" value="' + escapeHtml(g.place || '') + '" /></div>' +
             (hasLevel() ? '<div class="field"><label>ระดับรางวัล <span class="hint-inline">(ถ้ามี)</span></label><input data-g-level="' + gi + '" list="certLevelDL" maxlength="120" placeholder="เช่น ระดับเขต" value="' + escapeHtml(g.awardLevel || '') + '" /></div>' : '') +
             (groups.length > 1 ? '<button type="button" class="icon-btn del" data-g-rm="' + gi + '" title="ลบรายการแข่งขันนี้" aria-label="ลบรายการแข่งขันที่ ' + (gi + 1) + '"><i class="fa-solid fa-trash"></i></button>' : '<span></span>') +
-          '</div>' + peopleBlock(g, gi, cols, pn, internal) +
+          '</div>' + coachHtml(g, gi) + peopleBlock(g, gi, cols, pn, internal) +
         '</div>';
       }).join('');
       $('certAddGroup').hidden = false;
@@ -703,7 +771,7 @@
       syncCertDate();
       if (c) {
         groups = groupsOf(c, c.scope === 'internal').map(function (g) { // 1.87: ภายใน — แสดงคนที่ยกเลิกไว้ด้วย (นำกลับมาใช้ได้)
-          return { competition: g.competition, award: g.award, place: g.place || '', awardLevel: (g.items[0] && g.items[0].awardLevel) || '', people: g.items.map(function (it) { var off = it.status !== 'active'; return { id: it.id, name: it.name, cls: it.cls, userId: it.userId, role: it.role || '', code: it.code || '', typed: c.kind === 'teacher' && !it.userId && !it.unnamed, certNo: it.certNo, file: off ? null : it.file, blank: !!it.unnamed, cancelled: off, wasCancelled: off }; }) };
+          return { competition: g.competition, award: g.award, place: g.place || '', coaches: (g.items[0] && g.items[0].coaches) || [], awardLevel: (g.items[0] && g.items[0].awardLevel) || '', people: g.items.map(function (it) { var off = it.status !== 'active'; return { id: it.id, name: it.name, cls: it.cls, userId: it.userId, role: it.role || '', code: it.code || '', typed: c.kind === 'teacher' && !it.userId && !it.unnamed, certNo: it.certNo, file: off ? null : it.file, blank: !!it.unnamed, cancelled: off, wasCancelled: off }; }) };
         });
         mKind = c.kind;
       }
@@ -800,7 +868,7 @@
       var gs = groups.filter(function (g) { return !(g.people.some(function (p) { return p.cancelled; }) && !g.people.some(personFilled)); }).map(function (g) { // 1.87: รายการที่เหลือแต่คนที่ยกเลิก = ไม่ส่ง
         var ps = g.people.filter(personFilled);
         ps.forEach(function (p) { flat.push(p); });
-        return { competition: g.competition.replace(/\s+/g, ' ').trim(), award: g.award.replace(/\s+/g, ' ').trim(), place: String(g.place || '').replace(/\s+/g, ' ').trim(), awardLevel: String(g.awardLevel || '').replace(/\s+/g, ' ').trim(),
+        return { competition: g.competition.replace(/\s+/g, ' ').trim(), award: g.award.replace(/\s+/g, ' ').trim(), place: String(g.place || '').replace(/\s+/g, ' ').trim(), coaches: coachOn() ? (g.coaches || []) : [], awardLevel: String(g.awardLevel || '').replace(/\s+/g, ' ').trim(),
           people: ps.map(function (p) { return p.blank ? { id: p.id || '', blank: true } : { id: p.id || '', name: (p.name || '').trim(), cls: (p.cls || '').trim(), userId: p.typed ? '' : (p.userId || ''), typed: !!p.typed, role: String(p.role || '').trim(), code: p.code || '' }; }) };
       });
       return { groups: gs, flat: flat };
@@ -1011,6 +1079,34 @@
         pp.cls = normCls(t.value); t.value = clsShow(pp.cls);
         var w = t.closest('.cls-in'); if (w) w.classList.toggle('raw', !clsHasPrefix(pp.cls));
       });
+      // 2.42.2: ลากไฟล์มาวางที่แถวรายชื่อ (1 ไฟล์ = คนนั้น · หลายไฟล์ = คนนั้นและคนถัดไปที่ยังไม่มีไฟล์) หรือวางที่รายการ (เรียงตามชื่อไฟล์)
+      var dropEl = null;
+      function dropTarget(e) { return e.target.closest('.cert-prow:not(.head)') || e.target.closest('.cert-grp'); }
+      function isFileDrag(e) { return mScope === 'external' && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+      G.addEventListener('dragover', function (e) {
+        if (!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+        var el = dropTarget(e); if (el !== dropEl) { if (dropEl) dropEl.classList.remove('drop-on'); dropEl = el; if (el) el.classList.add('drop-on'); }
+      });
+      G.addEventListener('dragleave', function (e) { if (dropEl && !G.contains(e.relatedTarget)) { dropEl.classList.remove('drop-on'); dropEl = null; } });
+      G.addEventListener('drop', function (e) {
+        if (!isFileDrag(e)) return; e.preventDefault();
+        if (dropEl) dropEl.classList.remove('drop-on'); dropEl = null;
+        var fs = Array.from(e.dataTransfer.files || []); if (!fs.length) return;
+        var errs = fs.map(checkFile).filter(Boolean); if (errs.length) return showErr(errs.join(' · '));
+        showErr('');
+        var row = e.target.closest('.cert-prow:not(.head)'), ref = row && row.querySelector('[data-g][data-p]'), grpEl = e.target.closest('[data-grp]');
+        var gi = ref ? +ref.getAttribute('data-g') : grpEl ? +grpEl.getAttribute('data-grp') : 0, g = groups[gi]; if (!g) return;
+        if (ref && fs.length === 1) { var pp = g.people[+ref.getAttribute('data-p')]; if (!pp) return; pp.newFile = fs[0]; renderGroups(); showToast('ใส่ไฟล์ให้ ' + (pp.name || 'แถวนี้') + ' แล้ว'); return; }
+        fs.sort(function (a, b) { return a.name.localeCompare(b.name, 'th', { numeric: true }); });
+        var from = ref ? +ref.getAttribute('data-p') : 0;
+        var slots = g.people.filter(function (p, i) { return i >= from && personFilled(p) && (i === from && ref ? true : !p.newFile && !p.file); });
+        var n = Math.min(slots.length, fs.length); for (var i = 0; i < n; i++) slots[i].newFile = fs[i];
+        g._min = false; renderGroups();
+        if (fs.length > slots.length) showErr('วางมา ' + fs.length + ' ไฟล์ แต่มีคนที่ยังไม่มีไฟล์ ' + slots.length + ' คน — ใส่ให้ ' + n + ' ไฟล์แรก (เรียงตามชื่อไฟล์)');
+        if (n) showToast('ใส่ไฟล์ให้ ' + n + ' คนตามลำดับรายชื่อ (เรียงตามชื่อไฟล์)');
+      });
+      $('certModal').addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault(); }); // วางพลาดนอกช่อง = ไม่เปิดไฟล์ทับหน้าเว็บ
+      $('certModal').addEventListener('drop', function (e) { if (!G.contains(e.target)) e.preventDefault(); });
       var gBarLater = debounce(gBar, 300);
       G.addEventListener('input', function (e) {
         var t = e.target, gi = t.getAttribute('data-g'), pi = t.getAttribute('data-p'); gBarLater(); // 2.42.1
@@ -1025,6 +1121,7 @@
       });
       G.addEventListener('change', function (e) {
         var t = e.target;
+        if (t.hasAttribute('data-g-coach')) { if (t.value) { var gc = groups[Number(t.getAttribute('data-g-coach'))]; gc.coaches = (gc.coaches || []).concat([t.value]); renderGroups(); } return; } // 2.42.2
         if (t.hasAttribute('data-p-role')) { var pr = groups[Number(t.getAttribute('data-g'))].people[Number(t.getAttribute('data-p'))]; if (t.value === '__other') { pr.roleOther = true; pr.role = ''; renderGroups(); var rx = G.querySelector('[data-p-roletx][data-g="' + t.getAttribute('data-g') + '"][data-p="' + t.getAttribute('data-p') + '"]'); if (rx) rx.focus(); } else { pr.roleOther = false; pr.role = t.value; renderGroups(); } return; } // 2.42.0
         if (t.hasAttribute('data-match-sel')) { var mi = Number(t.getAttribute('data-match-sel')); pasteMatch[mi].typed = t.value === '__typed'; if (pasteMatch[mi].typed) { pasteMatch[mi].status = 'set'; pasteMatch[mi].userId = ''; return; } pasteMatch[mi].userId = t.value; pasteMatch[mi].status = t.value ? (pasteMatch[mi].status === 'no' ? 'set' : pasteMatch[mi].status) : 'no'; return; }
         if (t.hasAttribute('data-p-user')) { var pu = groups[Number(t.getAttribute('data-g'))].people[Number(t.getAttribute('data-p'))]; if (t.value === '__typed') { pu.typed = true; pu.userId = ''; pu.name = ''; } else { pu.typed = false; pu.userId = t.value; } renderGroups(); if (pu.typed) { var tn = G.querySelector('[data-g="' + t.getAttribute('data-g') + '"][data-p="' + t.getAttribute('data-p') + '"][data-p-tname]'); if (tn) tn.focus(); } }
@@ -1042,6 +1139,7 @@
         updateNote();
       }
       G.addEventListener('click', function (e) {
+        var crm = e.target.closest('[data-g-coachrm]'); if (crm) { var gq = groups[Number(crm.getAttribute('data-g-coachrm'))]; gq.coaches = (gq.coaches || []).filter(function (x) { return x !== crm.getAttribute('data-id'); }); renderGroups(); return; } // 2.42.2
         var tg = e.target.closest('[data-g-tog]'); if (tg && !e.target.closest('[data-g-rm]')) { var gt = groups[Number(tg.getAttribute('data-g-tog'))]; gt._min = !gt._min; renderGroups(); if (!gt._min) { var ge = G.querySelector('[data-grp="' + tg.getAttribute('data-g-tog') + '"]'); if (ge) ge.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; } // 2.42.1
         var t = e.target.closest('[data-match-ok],[data-res-add],[data-p-unblank],[data-p-add],[data-p-rm],[data-p-cancel],[data-p-restore],[data-g-rm],[data-f-pick],[data-f-clear],[data-f-multi],[data-p-paste],[data-paste-ok],[data-paste-cancel]');
         if (!t) return;

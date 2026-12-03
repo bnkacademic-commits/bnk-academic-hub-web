@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.42.0';
-var APP_VERSION = '2.42.1.031226';
+var WORKER_MIN_VERSION = '2.42.1';
+var APP_VERSION = '2.42.2.031226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -1392,6 +1392,37 @@ function _zipStore(files) { // files = [{name, data: Uint8Array}]
 }
 function _xmlEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
 function _colName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+// 2.42.2: อ่าน .xlsx (แผ่นงานแรก) เป็นแถว ๆ — ใช้ร่วมกัน (คลังเกียรติบัตร) · CSP ไม่ให้โหลดไลบรารีภายนอก
+async function readXlsxRows(file) {
+  var buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), td = new TextDecoder();
+  var e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('ไฟล์ไม่ใช่ Excel (.xlsx)');
+  var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), files = {};
+  for (var i = 0; i < n; i++) { var fl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true); files[td.decode(buf.subarray(p + 46, p + 46 + fl))] = { m: dv.getUint16(p + 10, true), cs: dv.getUint32(p + 20, true), lo: dv.getUint32(p + 42, true) }; p += 46 + fl + xl + cl; }
+  async function get(name) {
+    var f = files[name]; if (!f) return null;
+    var s0 = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), data = buf.subarray(s0, s0 + f.cs);
+    if (f.m === 0) return td.decode(data);
+    if (typeof DecompressionStream === 'undefined') throw new Error('เบราว์เซอร์นี้อ่าน Excel ไม่ได้');
+    return td.decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  }
+  var X = function (t) { return new DOMParser().parseFromString(t, 'application/xml'); };
+  var ss = [], sx = await get('xl/sharedStrings.xml');
+  if (sx) Array.prototype.forEach.call(X(sx).getElementsByTagName('si'), function (si) { ss.push(Array.prototype.map.call(si.getElementsByTagName('t'), function (t) { return t.textContent; }).join('')); });
+  var sheet = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort(function (a, b) { return parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, '')); })[0];
+  if (!sheet) throw new Error('ไม่พบแผ่นงานในไฟล์');
+  var out = [];
+  Array.prototype.forEach.call(X(await get(sheet)).getElementsByTagName('row'), function (row) {
+    var r = [];
+    Array.prototype.forEach.call(row.getElementsByTagName('c'), function (c) {
+      var ref = c.getAttribute('r') || '', col = 0, mm = /^([A-Z]+)/.exec(ref); if (mm) for (var k = 0; k < mm[1].length; k++) col = col * 26 + (mm[1].charCodeAt(k) - 64); col = col ? col - 1 : r.length;
+      var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], val = '';
+      if (t === 's') val = ss[+(v && v.textContent)] || ''; else if (t === 'inlineStr') val = Array.prototype.map.call(c.getElementsByTagName('t'), function (x) { return x.textContent; }).join(''); else val = v ? v.textContent : '';
+      r[col] = String(val).trim();
+    });
+    out.push(Array.from(r, function (x) { return x == null ? '' : x; }));
+  });
+  return out;
+}
 function buildXlsx(sheetName, header, rows, widths, title) {
   var enc = new TextEncoder(), r = 0, xml = [];
   function cell(ci, v, style) { var ref = _colName(ci) + r; if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : '') + '><v>' + v + '</v></c>'; return '<c r="' + ref + '" t="inlineStr"' + (style ? ' s="' + style + '"' : '') + '><is><t xml:space="preserve">' + _xmlEsc(v) + '</t></is></c>'; }

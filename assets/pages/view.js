@@ -106,7 +106,7 @@
       return '<div class="vmf-grid">' + box.items.map(function (it, i) {
         var e = box.entries[i];
         var title = box.isCerts ? it.activity + (it.competition ? ' · ' + it.competition : '') : it.title;
-        var meta = box.isCerts ? [it.role, it.award, it.place, it.awardLevel, certDateText(it), it.certNo ? 'เลขที่ ' + it.certNo : ''].filter(Boolean).join(' · ')
+        var meta = box.isCerts ? [it.studentWork ? 'ครูผู้ฝึกสอน' : it.role, it.award, it.place, it.awardLevel, it.studentWork && it.students ? it.students.length + ' คน' : '', certDateText(it), it.certNo ? 'เลขที่ ' + it.certNo : ''].filter(Boolean).join(' · ')
           : [formatDateThai(it.uploadedAt), customFieldsText(it.customFieldValues)].filter(Boolean).join(' · ');
         return '<div class="vmf">' +
           '<button type="button" class="vmf-frame" data-open="' + i + '"' + (e ? '' : ' disabled') + ' aria-label="ดู ' + escapeHtml(title) + '">' +
@@ -193,7 +193,7 @@
         return;
       }
       var terms = {}; // "ปี|ภาคเรียน" -> { year, sem, items, certs }
-      function termOf(y, s) { var k = y + '|' + s; return terms[k] || (terms[k] = { year: y, sem: s, items: [], certs: [] }); }
+      function termOf(y, s) { var k = y + '|' + s; return terms[k] || (terms[k] = { year: y, sem: s, items: [], certs: [], stu: [] }); }
       allGroups.forEach(function (g) {
         if (yearFilter && g.academicYear !== yearFilter) return;
         if (semFilter && g.semester !== semFilter) return;
@@ -206,9 +206,9 @@
         if (yearFilter && c.academicYear !== yearFilter) return;
         if (semFilter && c.semester !== semFilter) return;
         if (q && (c.activity + ' ' + (c.competition || '') + ' ' + (c.award || '')).toLowerCase().indexOf(q) === -1) return;
-        termOf(c.academicYear, c.semester).certs.push(c);
+        termOf(c.academicYear, c.semester)[c.studentWork ? 'stu' : 'certs'].push(c); // 2.42.2: ผลงานนักเรียน (ครูผู้ฝึกสอน)
       });
-      var list = Object.keys(terms).map(function (k) { return terms[k]; }).filter(function (t) { return t.items.length || t.certs.length; });
+      var list = Object.keys(terms).map(function (k) { return terms[k]; }).filter(function (t) { return t.items.length || t.certs.length || t.stu.length; });
       if (!list.length) {
         content.innerHTML = '<div class="card"><div class="empty-state">' + (q ? 'ไม่พบผลงานที่ตรงกับคำค้นหา' : 'ยังไม่มีผลงานที่เผยแพร่ในภาคเรียนที่เลือก') + '</div></div>';
         return;
@@ -238,6 +238,11 @@
           var at = boxes.length;
           if (certDisplayPos >= 0) { for (var i = 0; i < boxes.length; i++) { if (boxes[i].order >= certDisplayPos) { at = i; break; } } }
           boxes.splice(at, 0, cb);
+        }
+        if (t.stu.length) { // 2.42.2: ผลงานนักเรียนที่ครูเป็นผู้ฝึกสอน (ไม่ต้องมีเกียรติบัตรของครู)
+          var sb = { key: t.year + '|' + t.sem + '|stu', name: 'ผลงานนักเรียน', isCerts: true, tier: 'frame', items: t.stu };
+          sb.entries = t.stu.map(function (c) { return certEntries(c)[0] || null; });
+          var ci = boxes.indexOf(cb); boxes.splice(ci >= 0 ? ci + 1 : boxes.length, 0, sb);
         }
         boxes.forEach(function (b) { _boxes[b.key] = b; });
         layoutGrid(content.querySelector('.vgrid[data-term="' + ti + '"]'), boxes.map(function (b, i) { return boxHtml(b).replace('<section ', '<section data-seq="' + i + '" '); }));
