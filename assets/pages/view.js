@@ -18,6 +18,7 @@
     var TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     var allGroups = [];  // data.groups (ผลงานตามภาคเรียน/ปี)
     var allCerts = [];   // 1.59: เกียรติบัตรที่ครูคนนี้ได้รับ (คลังเกียรติบัตร)
+    var stuDisplayPos = null, stuFirst = false; // 2.42.3: ตำแหน่งกล่องผลงานนักเรียน (null = ต่อท้ายเกียรติบัตร)
     var certDisplayPos = -1; // 1.71: ตำแหน่งกล่องเกียรติบัตรเทียบกับลำดับประเภทงาน (-1 = ท้ายสุด)
     var _viewFiltersInitialized = false;
     var _boxes = {};     // key กล่อง -> ข้อมูลกล่อง (ใช้ตอนกดปุ่มในกล่อง)
@@ -232,18 +233,24 @@
           map[name].items.push(it);
         });
         boxes.forEach(function (b) { b.entries = b.items.map(subEntry); });
+        // 2.42.3: วางกล่องเกียรติบัตร/ผลงานนักเรียนตามตำแหน่งที่ตั้งไว้ (เทียบกับลำดับประเภทงาน)
+        var slotAt = function (pos) { if (!(pos >= 0)) return boxes.length; for (var i = 0; i < boxes.length; i++) { if (!boxes[i].isCerts && boxes[i].order >= pos) return i; } return boxes.length; };
+        var cb = null, sb = null;
         if (t.certs.length) {
-          var cb = { key: t.year + '|' + t.sem + '|certs', name: 'เกียรติบัตร', isCerts: true, tier: 'frame', items: t.certs };
+          cb = { key: t.year + '|' + t.sem + '|certs', name: 'เกียรติบัตร', isCerts: true, tier: 'frame', items: t.certs };
           cb.entries = t.certs.map(function (c) { return certEntries(c)[0] || null; });
-          var at = boxes.length;
-          if (certDisplayPos >= 0) { for (var i = 0; i < boxes.length; i++) { if (boxes[i].order >= certDisplayPos) { at = i; break; } } }
-          boxes.splice(at, 0, cb);
         }
         if (t.stu.length) { // 2.42.2: ผลงานนักเรียนที่ครูเป็นผู้ฝึกสอน (ไม่ต้องมีเกียรติบัตรของครู)
-          var sb = { key: t.year + '|' + t.sem + '|stu', name: 'ผลงานนักเรียน', isCerts: true, tier: 'frame', items: t.stu };
+          sb = { key: t.year + '|' + t.sem + '|stu', name: 'ผลงานนักเรียน', isCerts: true, tier: 'frame', items: t.stu };
           sb.entries = t.stu.map(function (c) { return certEntries(c)[0] || null; });
-          var ci = boxes.indexOf(cb); boxes.splice(ci >= 0 ? ci + 1 : boxes.length, 0, sb);
         }
+        var putC = function () { if (cb) boxes.splice(slotAt(certDisplayPos), 0, cb); };
+        var putS = function () {
+          if (!sb) return;
+          if (stuDisplayPos === null) { var ci = cb ? boxes.indexOf(cb) : -1; boxes.splice(ci >= 0 ? ci + 1 : slotAt(certDisplayPos), 0, sb); }
+          else boxes.splice(slotAt(stuDisplayPos), 0, sb);
+        };
+        if (stuFirst && stuDisplayPos !== null) { putS(); putC(); } else { putC(); putS(); }
         boxes.forEach(function (b) { _boxes[b.key] = b; });
         layoutGrid(content.querySelector('.vgrid[data-term="' + ti + '"]'), boxes.map(function (b, i) { return boxHtml(b).replace('<section ', '<section data-seq="' + i + '" '); }));
       });
@@ -337,6 +344,7 @@
         allGroups = data.groups || [];
         allCerts = data.certificates || [];
         certDisplayPos = typeof data.certDisplayPos === 'number' ? data.certDisplayPos : -1;
+        stuDisplayPos = typeof data.stuDisplayPos === 'number' ? data.stuDisplayPos : null; stuFirst = !!data.stuFirst;
         document.getElementById('viewFilterBar').hidden = allGroups.length === 0 && allCerts.length === 0;
         fillViewFilters();
         // ตั้งค่าเริ่มต้นตัวกรองแค่ตอนโหลดหน้าครั้งแรกเท่านั้น (ปุ่มรีเฟรชจัดการ reset เอง)

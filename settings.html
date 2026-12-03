@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.42.2.031226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.43.0.031226"></script>
 <title>ตั้งค่าระบบ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.42.2.031226" />
+<link rel="stylesheet" href="assets/style.css?v=2.43.0.031226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.42.2.031226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.43.0.031226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -549,7 +549,7 @@
          มีผลกับผลงานทุกชิ้นของทุกครูโดยอัตโนมัติ (ใครส่งงานประเภทไหนไว้ ก็เรียงตามลำดับประเภทงานนี้เหมือนกันหมดทุกคน) -->
       <div class="card super-admin-only">
         <div class="section-title"><i class="fas fa-arrow-down-wide-short ui-icon" style="font-size:17px" aria-hidden="true"></i> ลำดับการแสดงผลงานตามประเภทงาน</div>
-        <p class="hint" style="margin-top:-8px; margin-bottom:14px;">จัดลำดับก่อน-หลังของ "ประเภทงาน" ด้วยปุ่ม ▲ ▼ ด้านล่าง — ผลงานของครูทุกคนจะเรียงตามลำดับประเภทงานนี้เหมือนกันหมดโดยอัตโนมัติในหน้าโชว์ผลงานสาธารณะ (ผลงานในประเภทงานเดียวกันเรียงตามวันที่ส่งล่าสุดก่อนเป็นค่ารอง) · รายการ <b>เกียรติบัตร</b> คือกล่องเกียรติบัตรที่ครูได้รับจากคลังเกียรติบัตร เลื่อนไปไว้ตำแหน่งใดก็ได้ ส่วน<b>รูปแบบการ์ดพรีวิว</b>ไปตั้งที่แท็บ "ทั่วไป → ประเภทงาน"</p>
+        <p class="hint" style="margin-top:-8px; margin-bottom:14px;">จัดลำดับก่อน-หลังของ "ประเภทงาน" ด้วยปุ่ม ▲ ▼ ด้านล่าง — ผลงานของครูทุกคนจะเรียงตามลำดับประเภทงานนี้เหมือนกันหมดโดยอัตโนมัติในหน้าโชว์ผลงานสาธารณะ (ผลงานในประเภทงานเดียวกันเรียงตามวันที่ส่งล่าสุดก่อนเป็นค่ารอง) · รายการ <b>เกียรติบัตร</b> คือกล่องเกียรติบัตรที่ครูได้รับ และ <b>ผลงานนักเรียน</b> คือกล่องเกียรติบัตรของนักเรียนที่ครูเป็นผู้ฝึกสอน (จากคลังเกียรติบัตร) เลื่อนไปไว้ตำแหน่งใดก็ได้ ส่วน<b>รูปแบบการ์ดพรีวิว</b>ไปตั้งที่แท็บ "ทั่วไป → ประเภทงาน"</p>
         <div id="displayOrderWrap"><div class="loading">กำลังโหลด</div></div>
       </div>
       <div class="super-admin-only" id="displayOrderSaveBar" style="display:flex; justify-content:flex-end; gap:10px; margin: 6px 0 30px;" hidden>
@@ -755,6 +755,12 @@
         <div class="mg-wrap"><div class="loading">กำลังโหลด</div></div>
         <p class="hint"><b>จัดการ</b> = ตั้งแผนปฏิบัติการ / ยอดจัดสรร · ตรวจ อนุมัติ ส่งกลับแก้ทุกโครงการ · ตั้งค่าแบบฟอร์ม (ผู้ลงนาม กลยุทธ์ มาตรฐาน) &nbsp;|&nbsp; <b>ดูผล</b> = ดูทุกโครงการและสรุปงบ (แก้ไม่ได้) · ผู้ดูแลระบบสูงสุด / แอดมินระบบ ตรวจได้ทุกอย่าง · ระบบปิดอยู่ = ใช้ได้เฉพาะแอดมินและผู้ดูแล (เปิดที่หน้าโครงการและงบประมาณ › ตั้งค่า)</p>
         <div style="text-align:right"><button type="button" class="btn btn-success" data-mg-save="plan"><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกผู้ดูแลโครงการและงบประมาณ</button></div>
+      </div>
+      <div class="card mg-card" data-mgk="ev"><!-- 2.43.0 -->
+        <div class="section-title"><span><i class="fa-solid fa-calendar-day ui-icon" aria-hidden="true"></i> ผู้ดูแลกิจกรรมโรงเรียน</span></div>
+        <div class="mg-wrap"><div class="loading">กำลังโหลด</div></div>
+        <p class="hint"><b>จัดการ</b> = อนุมัติ / ส่งกลับแก้ / ยกเลิกเผยแพร่งานกิจกรรม · แก้ไขและดูรายชื่อผู้สมัครได้ทุกงาน &nbsp;|&nbsp; <b>ดูผล</b> = ดูทุกงานและรายชื่อผู้สมัคร (แก้ไม่ได้) · ระบบปิดอยู่ = สร้างงานได้เฉพาะแอดมินและผู้ดูแล (เปิดที่หน้ากิจกรรมโรงเรียน › ตั้งค่า)</p>
+        <div style="text-align:right"><button type="button" class="btn btn-success" data-mg-save="ev"><i class="fa-solid fa-check" aria-hidden="true"></i> บันทึกผู้ดูแลกิจกรรมโรงเรียน</button></div>
       </div>
       <div class="card mg-card" data-mgk="guide">
         <div class="section-title"><span><i class="fa-solid fa-graduation-cap ui-icon" aria-hidden="true"></i> ผู้ดูแลงานแนะแนว (ผลการศึกษาต่อ ม.6)</span></div>
@@ -1490,9 +1496,9 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.42.2.031226"></script>
-  <script src="assets/gallery.js?v=2.42.2.031226"></script>
-  <script src="assets/pages/settings.js?v=2.42.2.031226"></script>
-  <script src="assets/pages/acad.js?v=2.42.2.031226"></script>
+  <script src="assets/api.js?v=2.43.0.031226"></script>
+  <script src="assets/gallery.js?v=2.43.0.031226"></script>
+  <script src="assets/pages/settings.js?v=2.43.0.031226"></script>
+  <script src="assets/pages/acad.js?v=2.43.0.031226"></script>
 </body>
 </html>

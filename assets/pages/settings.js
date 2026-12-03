@@ -95,7 +95,7 @@
 
     // ---------- 2.02.4: จัดการผู้ดูแล (ชุมนุม / คลังรูปภาพ / การแจ้งลา-ไปราชการ) — งานนิเทศใช้ส่วน supPerm ด้านล่าง ----------
     var MG = { people: [], nm: {}, dep: {}, data: { club: [], gallery: [], leave: [], care: [], guide: [], att: [], reqtime: [], stu: [], tt: [], sub: [] }, dirty: {} };
-    var MG_TWO = { club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1, plan: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
+    var MG_TWO = { club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1, plan: 1, ev: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
     async function loadMgrAll() {
       try {
         var d = await apiCall('managersGet', {});
@@ -111,9 +111,10 @@
         MG.data.sub = (d.sub || []).map(function (id) { return { id: id, manage: true, view: true }; }); // 2.38.9
         MG.data.stu = (d.stu || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.38.0
         MG.data.plan = (d.plan || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.41.0: โครงการและงบประมาณ
+        MG.data.ev = (d.ev || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.43.0: กิจกรรมโรงเรียน
         var lvSw = document.getElementById('lvOnSwitch'); if (lvSw) { lvSw.checked = !!d.leaveOn; lvOnPaint(); } // 2.16.0
         var rtSel = document.getElementById('rtModeSel'); if (rtSel) { rtSel.value = d.rtMode || (d.rtOn ? 'approve' : 'off'); rtSel.dataset.cur = rtSel.value; rtModePaint(); } // 2.18.0 · 2.34.0 โหมด
-        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'att', 'reqtime', 'stu', 'tt', 'sub', 'plan'].forEach(renderMgr);
+        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'att', 'reqtime', 'stu', 'tt', 'sub', 'plan', 'ev'].forEach(renderMgr);
       } catch (e) { document.querySelectorAll('.mg-card .mg-wrap').forEach(function (w) { w.innerHTML = '<div class="error-box">' + escapeHtml(e.message) + '</div>'; }); }
     }
     function renderMgr(k) {
@@ -193,6 +194,7 @@
         : k === 'reqtime' ? function () { return apiCall('rtCfgSave', { managers: list }); }
         : k === 'stu' ? function () { return apiCall('stuMgrSave', { managers: list }); }
         : k === 'plan' ? function () { return apiCall('planCfgSave', { managers: list }); } // 2.41.0
+        : k === 'ev' ? function () { return apiCall('evCfgSave', { managers: list }); } // 2.43.0
         : k === 'sub' ? function () { return apiCall('subCfgSave', { managers: list.map(function (m) { return { id: m.id, manage: true, view: true }; }) }); }
         : k === 'tt' ? function () { return apiCall('ttCfgSave', { managers: list.map(function (m) { return { id: m.id, manage: true, view: true }; }) }); }
         : function () { return apiCall('leaveCfgSave', { managers: list }); };
@@ -2222,7 +2224,7 @@
         try {
           var both = await Promise.all([apiCall('adminListWorkCategories', {}), apiCall('publicGetSettings', {}).catch(function () { return {}; })]); // เรียงตาม display_order มาจาก Worker อยู่แล้ว
           var rows = both[0];
-          currentCatOrder = withCertEntry(rows, both[1].certDisplayPos);
+          currentCatOrder = withCertEntry(rows, both[1].certDisplayPos, both[1].stuDisplayPos, both[1].stuFirst);
           if (rows.length === 0) { wrap.innerHTML = '<div class="empty-state">ยังไม่มีประเภทงาน — ไปเพิ่มที่แท็บ "ข้อมูลหลัก" ก่อน</div>'; saveBar.hidden = true; return; }
           saveBar.hidden = false;
           renderDisplayOrder();
@@ -2235,11 +2237,16 @@
       var _loadCategoriesBase = loadCategories;
       loadCategories = async function () { await _loadCategoriesBase(); await loadDisplayOrder(); };
       // 1.71: กล่อง "เกียรติบัตร" ในหน้าแสดงผลงานเป็นรายการหนึ่งในลำดับนี้ด้วย (id '__certs__' — Worker เก็บตำแหน่งที่ settings.certDisplayPos)
-      function withCertEntry(rows, pos) {
-        var list = rows.slice();
-        pos = Number(pos);
-        var at = (!isFinite(pos) || pos < 0 || pos > list.length) ? list.length : Math.trunc(pos);
-        list.splice(at, 0, { id: '__certs__', name: 'เกียรติบัตร', isCerts: true });
+      // 2.42.3: + กล่อง "ผลงานนักเรียน" (id '__stu__' — settings.stuDisplayPos · null = ต่อท้ายกล่องเกียรติบัตร)
+      function withCertEntry(rows, pos, spos, stuFirst) {
+        var list = rows.slice(), n = rows.length;
+        var slot = function (p) { if (p === null || p === undefined || p === '') return n; p = Number(p); return (!isFinite(p) || p < 0 || p > n) ? n : Math.trunc(p); };
+        var cE = { id: '__certs__', name: 'เกียรติบัตร', isCerts: true, slot: slot(pos) };
+        var sE = { id: '__stu__', name: 'ผลงานนักเรียน', isCerts: true, isStu: true, slot: (spos === null || spos === undefined || spos === '') ? cE.slot : slot(spos) };
+        var first = (stuFirst && spos !== null && spos !== undefined && spos !== '') ? [sE, cE] : [cE, sE];
+        // ใส่จากตำแหน่งท้ายไปหน้า เพื่อไม่ให้ index เลื่อน (ตำแหน่งเท่ากัน = เรียงตาม first)
+        var order = first.slice().sort(function (a, b) { return a.slot - b.slot; });
+        for (var i = order.length - 1; i >= 0; i--) list.splice(order[i].slot, 0, order[i]);
         return list;
       }
       function renderDisplayOrder() {
@@ -2247,8 +2254,8 @@
         var html = '<div class="card" style="padding:0; box-shadow:none; border:none;">';
         currentCatOrder.forEach(function (c, idx) {
           html += '<div class="layout-row' + (c.isCerts ? ' layout-row-certs' : '') + '" data-order-id="' + escapeHtml(c.id) + '">' +
-            (c.isCerts ? '<div class="thumb thumb-certs" title="เกียรติบัตรที่ครูได้รับ"><i class="fa-solid fa-award" aria-hidden="true"></i></div>' : '<div class="thumb" title="สีของกลุ่มบริหารงาน" style="background:' + categoryColor(c) + ';"></div>') +
-            '<div class="info"><div class="t">' + escapeHtml(c.name) + (c.isCerts ? ' <span class="cat-dept-badge cat-dept-none">เกียรติบัตรที่ครูได้รับ (คลังเกียรติบัตร)</span>' : '') + (c.department ? ' <span class="cat-dept-badge"' + deptColorAttr(c.department) + '>' + escapeHtml(groupLabel(c.department)) + '</span>' : '') + '</div><div class="s">ลำดับที่ ' + (idx + 1) + '</div></div>' +
+            (c.isCerts ? '<div class="thumb thumb-certs" title="' + (c.isStu ? 'ผลงานนักเรียนที่ครูเป็นผู้ฝึกสอน' : 'เกียรติบัตรที่ครูได้รับ') + '"><i class="fa-solid ' + (c.isStu ? 'fa-medal' : 'fa-award') + '" aria-hidden="true"></i></div>' : '<div class="thumb" title="สีของกลุ่มบริหารงาน" style="background:' + categoryColor(c) + ';"></div>') +
+            '<div class="info"><div class="t">' + escapeHtml(c.name) + (c.isCerts ? ' <span class="cat-dept-badge cat-dept-none">' + (c.isStu ? 'ผลงานนักเรียนที่ครูเป็นผู้ฝึกสอน (คลังเกียรติบัตร)' : 'เกียรติบัตรที่ครูได้รับ (คลังเกียรติบัตร)') + '</span>' : '') + (c.department ? ' <span class="cat-dept-badge"' + deptColorAttr(c.department) + '>' + escapeHtml(groupLabel(c.department)) + '</span>' : '') + '</div><div class="s">ลำดับที่ ' + (idx + 1) + '</div></div>' +
             '<div class="arrows">' +
               '<button type="button" class="btn btn-ghost btn-sm cat-move-up" data-idx="' + idx + '"' + (idx === 0 ? ' disabled' : '') + ' title="เลื่อนขึ้น">▲</button>' +
               '<button type="button" class="btn btn-ghost btn-sm cat-move-down" data-idx="' + idx + '"' + (idx === currentCatOrder.length - 1 ? ' disabled' : '') + ' title="เลื่อนลง">▼</button>' +
@@ -2281,7 +2288,7 @@
         var r = await withProgress('กำลังบันทึกลำดับ', function () {
           return apiCall('adminReorderWorkCategories', { categoryIds: categoryIds });
         }, { successLabel: 'บันทึกลำดับเรียบร้อยแล้ว' });
-        if (r.ok) { var ci = categoryIds.indexOf('__certs__'); currentCatOrder = withCertEntry(r.data, ci >= r.data.length ? -1 : ci); resetSettingsCache(); renderDisplayOrder(); }
+        if (r.ok) { resetSettingsCache(); try { var ps = await getSiteSettings(); currentCatOrder = withCertEntry(r.data, ps.certDisplayPos, ps.stuDisplayPos, ps.stuFirst); } catch (e) { /* คงลำดับบนจอ */ } renderDisplayOrder(); }
       });
 
       document.getElementById('openCreateCatBtn').addEventListener('click', function () {

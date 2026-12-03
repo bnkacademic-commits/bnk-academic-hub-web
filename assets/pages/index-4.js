@@ -12,10 +12,11 @@
           { u: v.care, t: 'BNK<br>Care&nbsp;Center', i: 'icons/sc-care-192.png', ext: 1 },
           v.gal ? { u: 'photos.html', t: 'คลัง<br>รูปภาพ', i: 'icons/app-gallery-192.png' } : null,
           v.dir ? { u: 'directory.html', t: 'ทำเนียบ<br>บุคลากร', i: 'icons/app-directory-192.png' } : null,
-          { u: 'certificate.html', t: 'ค้นหา<br>เกียรติบัตร', i: 'icons/app-certs-192.png' }
+          { u: 'certificate.html', t: 'ค้นหา<br>เกียรติบัตร', i: 'icons/app-certs-192.png' },
+          v.ev ? { u: 'activity.html', t: 'กิจกรรม<br>โรงเรียน', i: 'icons/app-events-192.png', iv: '2.43.0' } : null // 2.43.0: มีงานที่เผยแพร่อยู่
         ].filter(function (x) { return x && x.u; });
         box.innerHTML = '<div class="login-sc-h">ทางลัด · ไม่ต้องเข้าสู่ระบบ</div><div class="login-sc-g" style="--n:' + L.length + '">' + L.map(function (x) {
-          return '<a href="' + escapeHtml(x.u) + '"' + (x.ext ? ' target="_blank" rel="noopener"' : '') + '><img src="' + x.i + '?v=2.32.0" alt="" width="56" height="56" loading="lazy"><span>' + x.t + '</span></a>';
+          return '<a href="' + escapeHtml(x.u) + '"' + (x.ext ? ' target="_blank" rel="noopener"' : '') + '><img src="' + x.i + '?v=' + (x.iv || '2.32.0') + '" alt="" width="56" height="56" loading="lazy"><span>' + x.t + '</span></a>';
         }).join('') + '</div>';
         box.hidden = false;
       }
