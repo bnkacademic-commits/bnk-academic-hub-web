@@ -401,7 +401,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('#certFKind button'), function (b) { var on = b.getAttribute('data-kind') === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.disabled = !!editing && !on; });
       if (!editing) {
         groups = [{ competition: '', award: '', people: [newPerson()] }];
-        if (k === 'teacher' && me) groups[0].people[0].userId = me.id;
+        if (k === 'teacher' && me) { groups[0].people[0].userId = me.id; groups[0].people[0]._auto = true; } // 2.44.1: แถวตั้งต้น (ตัวเอง) — นำเข้า Excel แทนที่ได้
       }
       renderGroups();
     }
@@ -594,62 +594,114 @@
         '<select data-g-coach="' + gi + '" aria-label="เพิ่มครูผู้ฝึกสอน"><option value="">+ เพิ่มครูผู้ฝึกสอน</option>' + people.filter(function (p) { return C.indexOf(p.id) < 0; }).map(function (p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; }).join('') + '</select>' +
         '<small class="h">ไม่มีเกียรติบัตรของครูก็ใส่ได้ · ขึ้นในหน้าผลงานของครู หัวข้อ "ผลงานนักเรียน"</small></div>';
     }
-    // ---- 2.42.2: นำเข้ารายการแข่งขันจาก Excel (เกียรติบัตรนักเรียน ประเภทผลงาน/รางวัล) — รายการซ้ำรวมกันให้เอง ----
-    var XH = ['รายการแข่งขัน', 'รางวัล', 'อันดับ', 'ระดับรางวัล', 'ชื่อ-สกุลนักเรียน', 'ชั้น/ห้อง (ถ้ามี)'];
-    function xlsOn() { return mKind === 'student' && mType === 'award'; }
+    // ---- 2.42.2 → 2.44.1: นำเข้าจาก Excel — ทุกแบบของเกียรติบัตร (นักเรียน / ครู / โรงเรียน × การอบรม / ผลงานหรือรางวัล × ภายใน / ภายนอก)
+    //      คอลัมน์ในแบบฟอร์มเปลี่ยนตามที่เลือกในฟอร์ม · อ่านคอลัมน์จากชื่อหัวตาราง (สลับลำดับ / ลบคอลัมน์ที่ไม่ใช้ได้) · รายการซ้ำรวมให้เอง
+    function xCols() {
+      var aw = mType === 'award', C = [];
+      if (aw) { C.push(['comp', 'รายการแข่งขัน', 40], ['award', 'รางวัล', 16], ['place', 'อันดับ', 22]); if (hasLevel()) C.push(['level', 'ระดับรางวัล', 26]); }
+      if (mKind === 'student') { C.push(['name', 'ชื่อ-สกุลนักเรียน', 32], ['cls', 'ชั้น/ห้อง (ถ้ามี)', 15]); if (aw) C.push(['coach', 'ครูผู้ฝึกสอน (ถ้ามี · หลายคนคั่นด้วย ,)', 34]); }
+      else if (mKind === 'teacher') { C.push(['name', 'ชื่อ-สกุลครู', 32]); if (aw) C.push(['role', 'บทบาท (ว่าง = ผู้ได้รับรางวัล)', 30]); }
+      return C;
+    }
+    function xlsOn() { return !(mKind === 'school' && mType !== 'award'); }
+    function xKindTx() { return (mKind === 'student' ? 'นักเรียน' : mKind === 'teacher' ? 'ครู' : 'โรงเรียน') + ' · ' + (mType === 'award' ? 'ผลงาน/รางวัล' : 'การอบรม') + ' · ' + (mScope === 'internal' ? 'ภายใน' : 'ภายนอก'); }
+    function xSample() {
+      var aw = mType === 'award', lv = hasLevel(), R = [];
+      var row = function (o) { return xCols().map(function (c) { return o[c[0]] || ''; }); };
+      var tn = (people[0] && people[0].name) || 'นายตัวอย่าง ใจดี', tn2 = (people[1] && people[1].name) || 'นางสาวตัวอย่าง สอนดี';
+      if (mKind === 'student') {
+        if (aw) { R.push(row({ comp: 'ร้องเพลงสากล ม.1-3', award: 'เหรียญทอง', place: 'ชนะเลิศ', level: lv ? 'ระดับเขตพื้นที่การศึกษา' : '', name: 'ด.ญ.ตัวอย่าง ใจดี', cls: '2/3', coach: tn })); R.push(row({ comp: 'ร้องเพลงสากล ม.1-3', award: 'เหรียญทอง', place: 'ชนะเลิศ', level: lv ? 'ระดับเขตพื้นที่การศึกษา' : '', name: 'ด.ช.ตัวอย่าง รักเรียน', cls: '' })); R.push(row({ comp: 'วาดภาพระบายสี ม.4-6', award: 'เหรียญเงิน', place: '', level: lv ? 'ระดับเขตพื้นที่การศึกษา' : '', name: 'นายตัวอย่าง ศิลปิน', cls: '5/1', coach: tn + ', ' + tn2 })); }
+        else { R.push(row({ name: 'ด.ญ.ตัวอย่าง ใจดี', cls: '2/3' })); R.push(row({ name: 'ด.ช.ตัวอย่าง รักเรียน', cls: '1/1' })); }
+      } else if (mKind === 'teacher') {
+        if (aw) { R.push(row({ comp: 'การสร้างเกมสร้างสรรค์ ม.4-6', award: 'เหรียญทอง', place: 'ชนะเลิศ', level: lv ? 'ระดับภาค' : '', name: tn, role: 'ครูผู้ฝึกสอน' })); R.push(row({ comp: 'การสร้างเกมสร้างสรรค์ ม.4-6', award: 'เหรียญทอง', place: 'ชนะเลิศ', level: lv ? 'ระดับภาค' : '', name: tn2, role: 'ครูผู้ฝึกสอน' })); R.push(row({ comp: 'ประกวดสื่อการสอน', award: 'เหรียญเงิน', place: '', level: lv ? 'ระดับเขตพื้นที่การศึกษา' : '', name: tn, role: '' })); }
+        else { R.push(row({ name: tn })); R.push(row({ name: tn2 })); }
+      } else { R.push(row({ comp: 'โรงเรียนต้นแบบการจัดการขยะ', award: 'รางวัลดีเด่น', place: '', level: lv ? 'ระดับจังหวัด' : '' })); R.push(row({ comp: 'สถานศึกษาปลอดบุหรี่', award: 'รางวัลระดับเพชร', place: '', level: lv ? 'ระดับประเทศ' : '' })); }
+      return R;
+    }
+    function xNote() {
+      var n = ['1 แถว = 1 ' + (mKind === 'school' ? 'รายการ' : 'คน')];
+      if (mType === 'award') n.push('รายการ/รางวัล/อันดับ' + (hasLevel() ? '/ระดับ' : '') + ' ที่เหมือนกัน = รายการเดียวกัน', 'อันดับไม่มีให้เว้นว่าง', 'ผสานเซลล์หรือเว้นช่องรายการ = ใช้ค่าบรรทัดบน');
+      if (mKind === 'student') n.push('ชั้น/ห้องเว้นได้ ระบบเติมจากฐานข้อมูล');
+      if (mKind === 'teacher') n.push('ชื่อครูต้องตรงกับบัญชีในระบบ' + (mScope === 'internal' ? ' (ไม่พบ = ใส่เป็นชื่อพิมพ์เอง)' : ''), 'บทบาท: ผู้ได้รับรางวัล / ครูผู้ฝึกสอน / กรรมการตัดสิน หรือพิมพ์เอง');
+      return 'แบบฟอร์มนำเข้าเกียรติบัตร ' + xKindTx() + ' — ' + n.join(' · ');
+    }
     function xBar() {
       var bar = $('certXBar');
       if (!bar) {
         bar = document.createElement('div'); bar.id = 'certXBar'; bar.className = 'cert-xbar';
-        bar.innerHTML = '<span><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <b>นำเข้าจาก Excel</b> <small>รายการแข่งขัน · รางวัล · อันดับ · ระดับ · ชื่อนักเรียน — รายการซ้ำรวมให้เอง</small></span><span class="sp"></span>' +
+        bar.innerHTML = '<span><i class="fa-solid fa-file-excel" aria-hidden="true"></i> <b>นำเข้าจาก Excel</b> <small id="certXSub"></small></span><span class="sp"></span>' +
           '<button type="button" class="btn btn-secondary btn-sm" data-x-tpl><i class="fa-solid fa-download"></i> แบบฟอร์ม Excel</button><button type="button" class="btn btn-primary btn-sm" data-x-imp><i class="fa-solid fa-file-import"></i> นำเข้าไฟล์</button><input type="file" id="certXFile" accept=".xlsx" hidden />';
         $('certGroups').parentNode.insertBefore(bar, $('certGBar') || $('certGroups'));
         bar.addEventListener('click', function (e) {
-          if (e.target.closest('[data-x-tpl]')) { var ex = [['ร้องเพลงสากล ม.1-3', 'เหรียญทอง', 'ชนะเลิศ', 'ระดับเขตพื้นที่การศึกษา', 'ด.ญ.ตัวอย่าง ใจดี', '2/3'], ['ร้องเพลงสากล ม.1-3', 'เหรียญทอง', 'ชนะเลิศ', 'ระดับเขตพื้นที่การศึกษา', 'ด.ช.ตัวอย่าง รักเรียน', ''], ['วาดภาพระบายสี ม.4-6', 'เหรียญเงิน', '', 'ระดับเขตพื้นที่การศึกษา', 'นายตัวอย่าง ศิลปิน', '5/1']];
-            downloadBlob(buildXlsx('เกียรติบัตร', XH, ex, [42, 16, 22, 26, 32, 16], 'แบบฟอร์มนำเข้าเกียรติบัตรนักเรียน (1 แถว = 1 คน · รายการ/รางวัล/อันดับ/ระดับ ที่เหมือนกัน = รายการเดียวกัน · อันดับไม่มีให้เว้นว่าง · ชั้น/ห้องเว้นได้ ระบบเติมจากฐานข้อมูล)'), 'แบบฟอร์มนำเข้าเกียรติบัตรนักเรียน.xlsx'); return; }
+          if (e.target.closest('[data-x-tpl]')) { var C = xCols(); downloadBlob(buildXlsx('เกียรติบัตร', C.map(function (c) { return c[1]; }), xSample(), C.map(function (c) { return c[2]; }), xNote()), 'แบบฟอร์มนำเข้าเกียรติบัตร ' + xKindTx().replace(/ · /g, '-') + '.xlsx'); return; }
           if (e.target.closest('[data-x-imp]')) $('certXFile').click();
         });
         $('certXFile').addEventListener('change', async function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) await xImport(f); });
       }
       bar.hidden = !xlsOn();
+      var sub = $('certXSub'); if (sub) sub.textContent = xKindTx() + ' — ' + xCols().map(function (c) { return c[1].replace(/ \(.*\)$/, ''); }).join(' · ');
     }
+    // ชื่อครู: ตัดคำนำหน้าแล้วเทียบกับบัญชีในระบบ
+    function tKey(s) { return String(s || '').replace(/\s+/g, '').replace(/^(ว่าที่ร้อยตรีหญิง|ว่าที่ร้อยตรี|ว่าที่ร\.ต\.หญิง|ว่าที่ร\.ต\.|นางสาว|น\.ส\.|นาย|นาง|ดร\.|ครู)+/, '').toLowerCase(); }
+    function findTeacher(s) { var k = tKey(s); if (!k) return null; return people.filter(function (p) { return tKey(p.name) === k; })[0] || null; }
+    function roleOf(s) { s = String(s || '').trim(); if (!s || /ผู้ได้รับรางวัล|ผู้รับรางวัล/.test(s)) return ''; if (/ฝึกสอน|ผู้สอน|โค้ช/.test(s)) return 'ครูผู้ฝึกสอน'; if (/กรรมการ/.test(s)) return 'กรรมการตัดสิน'; return s.slice(0, 80); }
     async function xImport(file) {
       var rows; try { rows = await readXlsxRows(file); } catch (er) { return showErr('อ่านไฟล์ไม่ได้: ' + er.message); }
-      var hi = rows.findIndex(function (r) { var t = r.join(' '); return /ชื่อ/.test(t) && /รายการ|แข่งขัน|รางวัล/.test(t); });
-      var H = hi >= 0 ? rows[hi] : [], col = function (re, d) { var i = H.findIndex(function (h) { return re.test(String(h || '')); }); return i >= 0 ? i : (hi >= 0 ? -1 : d); };
-      var C = { comp: col(/รายการ|การแข่งขัน/, 0), award: col(/^\s*รางวัล/, 1), place: col(/อันดับ/, 2), level: col(/ระดับ/, 3), name: col(/ชื่อ/, 4), cls: col(/ชั้น|ห้อง/, 5) };
-      if (C.name < 0) return showErr('ไม่พบคอลัมน์ "ชื่อ-สกุลนักเรียน" ในไฟล์ — ดาวน์โหลดแบบฟอร์มแล้วกรอกตามนั้น');
-      await ensureStu();
-      var v = function (r, k) { return C[k] >= 0 ? String(r[C[k]] || '').replace(/\s+/g, ' ').trim() : ''; }, last = null, recs = [];
+      var aw = mType === 'award', needName = mKind !== 'school';
+      var hi = rows.findIndex(function (r) { var t = r.join(' '); return needName ? /ชื่อ/.test(t) : /รายการ|แข่งขัน|รางวัล/.test(t); });
+      var H = hi >= 0 ? rows[hi] : [], def = {}; xCols().forEach(function (c, i) { def[c[0]] = i; });
+      var col = function (re, k) { var i = H.findIndex(function (h) { return re.test(String(h || '')); }); return i >= 0 ? i : (hi >= 0 ? -1 : (def[k] !== undefined ? def[k] : -1)); };
+      var C = { comp: col(/รายการ|การแข่งขัน|กิจกรรม/, 'comp'), award: col(/^\s*รางวัล/, 'award'), place: col(/อันดับ/, 'place'), level: col(/ระดับ/, 'level'), name: col(/ชื่อ(?!.*ทีม)/, 'name'), cls: col(/ชั้น|ห้อง/, 'cls'), coach: col(/ผู้ฝึกสอน|ครูที่ปรึกษา|โค้ช/, 'coach'), role: col(/บทบาท|หน้าที่/, 'role') };
+      if (needName && C.name < 0) return showErr('ไม่พบคอลัมน์ชื่อ-สกุลในไฟล์ — กด "แบบฟอร์ม Excel" (' + xKindTx() + ') แล้วกรอกตามนั้น');
+      if (!needName && C.comp < 0 && C.award < 0) return showErr('ไม่พบคอลัมน์รายการแข่งขัน / รางวัล ในไฟล์');
+      if (mKind === 'student') await ensureStu();
+      var v = function (r, k) { return C[k] >= 0 ? String(r[C[k]] == null ? '' : r[C[k]]).replace(/\s+/g, ' ').trim() : ''; }, last = null, recs = [];
       rows.slice(hi + 1).forEach(function (r) {
-        var nm = v(r, 'name'); if (!nm) return;
-        var o = { comp: v(r, 'comp'), award: v(r, 'award'), place: v(r, 'place'), level: v(r, 'level'), name: nm, cls: v(r, 'cls') };
-        if (!o.comp && !o.award && !o.place && !o.level && last) { o.comp = last.comp; o.award = last.award; o.place = last.place; o.level = last.level; } // เซลล์ที่ผสานไว้ = ใช้ค่าบรรทัดบน
+        var o = { comp: aw ? v(r, 'comp') : '', award: aw ? v(r, 'award') : '', place: aw ? v(r, 'place') : '', level: aw && hasLevel() ? v(r, 'level') : '', name: v(r, 'name'), cls: v(r, 'cls'), coach: v(r, 'coach'), role: v(r, 'role') };
+        if (needName && !o.name) return;
+        if (!needName && !o.comp && !o.award && !o.place) return;
+        if (aw && needName && !o.comp && !o.award && !o.place && !o.level && last) { o.comp = last.comp; o.award = last.award; o.place = last.place; o.level = last.level; if (!o.coach) o.coach = last.coach; } // เซลล์ผสาน = ใช้ค่าบรรทัดบน
         if (!o.place && RANK_RE.test(o.award)) { o.place = o.award; o.award = ''; }
         last = o; recs.push(o);
       });
-      if (!recs.length) return showErr('ไม่พบรายชื่อในไฟล์');
-      var anyComp = recs.some(function (x) { return x.comp; });
-      if (anyComp && !hasComp) { hasComp = true; renderCompToggle(); }
+      if (!recs.length) return showErr('ไม่พบข้อมูลในไฟล์ (เริ่มกรอกใต้แถวหัวตาราง)');
+      if (aw && recs.some(function (x) { return x.comp; }) && !hasComp) { hasComp = true; renderCompToggle(); }
       var key = function (c, a, p, l) { return [c, a, p, l].map(function (x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); }).join('|'); };
-      groups = groups.filter(function (g) { return g.competition.trim() || g.people.some(personFilled); });
-      var nNew = 0, nMerge = 0, nAdd = 0, nDup = 0, nDb = 0, touched = {};
+      if (groups.length === 1 && !(groups[0].competition || '').trim() && groups[0].people.length === 1 && groups[0].people[0]._auto && !groups[0].people[0].id) groups = []; // แถวตั้งต้น (ตัวเอง) ที่ยังไม่ได้แก้
+      groups = groups.filter(function (g) { return (g.competition || '').trim() || g.people.some(function (p) { return mKind === 'school' ? false : personFilled(p); }); });
+      var nNew = 0, nMerge = 0, nAdd = 0, nDup = 0, nDb = 0, nTyped = 0, miss = [], coachMiss = {}, touched = {};
       recs.forEach(function (x) {
-        var k = key(x.comp, x.award, x.place, x.level), g = groups.filter(function (q) { return key(q.competition, q.award, q.place, q.awardLevel) === k; })[0];
+        var k = aw ? key(x.comp, x.award, x.place, x.level) : '', g = groups.filter(function (q) { return (aw ? key(q.competition, q.award, q.place, q.awardLevel) : '') === k; })[0];
         if (!g) { g = { competition: x.comp, award: x.award, place: x.place, awardLevel: x.level, coaches: [], people: [] }; groups.push(g); nNew++; touched[k] = 1; }
         else if (!touched[k]) { touched[k] = 1; nMerge++; }
+        if (coachOn() && x.coach) x.coach.split(/[,;\/\n]|และ/).map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (cn) { var t = findTeacher(cn); if (!t) { coachMiss[cn] = 1; return; } g.coaches = g.coaches || []; if (g.coaches.indexOf(t.id) < 0) g.coaches.push(t.id); });
+        if (mKind === 'school') { if (!g.people.length) { g.people = [newPerson()]; nAdd++; } else nDup++; return; }
         g.people = g.people.filter(personFilled);
+        if (mKind === 'teacher') {
+          var t = findTeacher(x.name), p = newPerson();
+          if (t) { if (g.people.some(function (q) { return q.userId === t.id; })) { nDup++; return; } p.userId = t.id; p.name = t.name; nDb++; }
+          else if (mScope === 'internal') { if (g.people.some(function (q) { return q.typed && tKey(q.name) === tKey(x.name); })) { nDup++; return; } p.typed = true; p.name = x.name; nTyped++; }
+          else { miss.push(x.name); return; }
+          if (aw) { p.role = roleOf(x.role); p.roleOther = !!p.role && !ROLE_OPT.some(function (o) { return o[0] === p.role; }); }
+          g.people.push(p); nAdd++; return;
+        }
         if (g.people.some(function (p) { return nmKey(p.name) === nmKey(x.name); })) { nDup++; return; }
-        var p = newPerson(), f = findStu(x.name); p.name = f ? f.n : x.name; p.code = f ? f.c || '' : ''; p.cls = x.cls ? normCls(x.cls) : (f ? roomCls(f.r) : ''); if (f) nDb++;
-        g.people.push(p); nAdd++;
+        var ps = newPerson(), f = findStu(x.name); ps.name = f ? f.n : x.name; ps.code = f ? f.c || '' : ''; ps.cls = x.cls ? normCls(x.cls) : (f ? roomCls(f.r) : ''); if (f) nDb++;
+        g.people.push(ps); nAdd++;
       });
-      if (!groups.length) groups = [{ competition: '', award: '', place: '', people: [newPerson()] }];
-      if (!hasComp && groups.length > 1) { hasComp = true; renderCompToggle(); }
+      groups = groups.filter(function (g) { return g.people.length; });
+      if (!groups.length) groups = [{ competition: '', award: '', place: '', coaches: [], people: [newPerson()] }];
+      if (!aw && groups.length > 1) { var all = []; groups.forEach(function (g) { all = all.concat(g.people); }); groups = [{ competition: '', award: '', place: '', coaches: [], people: all }]; }
+      if (aw && !hasComp && groups.length > 1) { hasComp = true; renderCompToggle(); }
       if (groups.length > 3) groups.forEach(function (g) { g._min = true; });
-      showErr(''); renderGroups();
       var nAll = 0; groups.forEach(function (g) { nAll += g.people.filter(personFilled).length; });
-      showToast('นำเข้า ' + nAdd + ' คน · รายการใหม่ ' + nNew + (nMerge ? ' · รวมกับรายการเดิม ' + nMerge : '') + (nDup ? ' · ชื่อซ้ำข้าม ' + nDup : '') + (STU.ok && STU.list.length ? ' · พบในฐานข้อมูล ' + nDb + '/' + nAdd : ''));
-      if (groups.length > 150 || nAll > 200) showErr('ชุดนี้มี ' + groups.length + ' รายการ · ' + nAll + ' คน — เกินที่บันทึกได้ (150 รายการ · 200 คนต่อชุด) แบ่งไฟล์เป็น 2 ชุด');
+      var warn = [];
+      if (miss.length) warn.push('ไม่พบบัญชีครู ' + miss.length + ' คน (เกียรติบัตรภายนอกต้องเลือกจากบัญชี): ' + miss.slice(0, 5).join(', ') + (miss.length > 5 ? ' …' : ''));
+      var cm = Object.keys(coachMiss); if (cm.length) warn.push('ไม่พบบัญชีครูผู้ฝึกสอน: ' + cm.slice(0, 5).join(', ') + (cm.length > 5 ? ' …' : ''));
+      if (groups.length > 150 || nAll > 200) warn.push('ชุดนี้มี ' + groups.length + ' รายการ · ' + nAll + ' คน — เกินที่บันทึกได้ (150 รายการ · 200 คนต่อชุด) แบ่งไฟล์เป็น 2 ชุด');
+      showErr(warn.join(' · ')); renderGroups();
+      showToast('นำเข้า ' + nAdd + (mKind === 'school' ? ' รายการ' : ' คน') + (aw && mKind !== 'school' ? ' · รายการใหม่ ' + nNew + (nMerge ? ' · รวมกับรายการเดิม ' + nMerge : '') : '') + (nDup ? ' · ซ้ำข้าม ' + nDup : '') +
+        (mKind === 'student' && STU.ok && STU.list.length ? ' · พบในฐานข้อมูล ' + nDb + '/' + nAdd : '') + (mKind === 'teacher' ? ' · ตรงกับบัญชี ' + nDb + (nTyped ? ' · ชื่อพิมพ์เอง ' + nTyped : '') : ''));
     }
     // ---- 2.42.1: ย่อ/ขยาย + ค้นหารายการแข่งขัน ----
     var GQ = '';
