@@ -649,21 +649,38 @@
     async function xImport(file) {
       var rows; try { rows = await readXlsxRows(file); } catch (er) { return showErr('อ่านไฟล์ไม่ได้: ' + er.message); }
       var aw = mType === 'award', needName = mKind !== 'school';
-      var hi = rows.findIndex(function (r) { var t = r.join(' '); return needName ? /ชื่อ/.test(t) : /รายการ|แข่งขัน|รางวัล/.test(t); });
+      // 2.44.3: หาแถวหัวตาราง = แถวที่มีหัวคอลัมน์สั้น ๆ ที่รู้จักอย่างน้อย 2 ช่อง (ไม่หลงไปจับแถวชื่อเรื่อง/คำอธิบาย)
+      var HRE = [/รายการ|การแข่งขัน/, /^\s*รางวัล/, /อันดับ/, /ระดับ/, /ชื่อ/, /ชั้น|ห้อง/, /ผู้ฝึกสอน|ผู้ควบคุม|โค้ช/, /บทบาท|หน้าที่/];
+      var hscore = function (r) { return r.filter(function (c) { c = String(c == null ? '' : c).trim(); return c && c.length <= 60 && HRE.some(function (re) { return re.test(c); }); }).length; };
+      var need = xCols().length > 1 ? 2 : 1, hi = rows.findIndex(function (r) { return hscore(r) >= need; });
       var H = hi >= 0 ? rows[hi] : [], def = {}; xCols().forEach(function (c, i) { def[c[0]] = i; });
-      var col = function (re, k) { var i = H.findIndex(function (h) { return re.test(String(h || '')); }); return i >= 0 ? i : (hi >= 0 ? -1 : (def[k] !== undefined ? def[k] : -1)); };
-      var C = { comp: col(/รายการ|การแข่งขัน|กิจกรรม/, 'comp'), award: col(/^\s*รางวัล/, 'award'), place: col(/อันดับ/, 'place'), level: col(/ระดับ/, 'level'), name: col(/ชื่อ(?!.*ทีม)/, 'name'), cls: col(/ชั้น|ห้อง/, 'cls'), coach: col(/ผู้ฝึกสอน|ครูที่ปรึกษา|โค้ช/, 'coach'), role: col(/บทบาท|หน้าที่/, 'role') };
-      if (needName && C.name < 0) return showErr('ไม่พบคอลัมน์ชื่อ-สกุลในไฟล์ — กด "แบบฟอร์ม Excel" (' + xKindTx() + ') แล้วกรอกตามนั้น');
+      var hs = function (h) { return String(h == null ? '' : h); };
+      var col = function (re, k, not) { var i = H.findIndex(function (h) { return re.test(hs(h)) && !(not && not.test(hs(h))); }); return i >= 0 ? i : (hi >= 0 ? -1 : (def[k] !== undefined ? def[k] : -1)); };
+      // คอลัมน์ชื่อผู้รับ: ไม่ใช่ "ชื่อรายการ/ชื่อทีม/ชื่อกิจกรรม" · ครู = ไม่ใช่คอลัมน์นักเรียน/ครูผู้ฝึกสอน
+      var NOTNAME = /รายการ|การแข่งขัน|กิจกรรม|ทีม|ผลงาน|ผู้ฝึกสอน|ผู้ควบคุม|โค้ช/;
+      var nameCol = mKind === 'teacher' ? col(/ชื่อ/, 'name', /นักเรียน|รายการ|การแข่งขัน|กิจกรรม|ทีม|ผลงาน|ผู้ฝึกสอน|ผู้ควบคุม|โค้ช/)
+        : (function () { var i = col(/ชื่อ.*นักเรียน|นักเรียน/, 'name', NOTNAME); return i >= 0 ? i : col(/ชื่อ/, 'name', NOTNAME); })();
+      var C = { comp: col(/รายการ|การแข่งขัน|กิจกรรม/, 'comp'), award: col(/^\s*รางวัล/, 'award'), place: col(/อันดับ/, 'place'), level: col(/ระดับ/, 'level'), name: nameCol, cls: col(/ชั้น|ห้อง/, 'cls'), coach: col(/ผู้ฝึกสอน|ผู้ควบคุม|ครูที่ปรึกษา|โค้ช/, 'coach'), role: col(/บทบาท|หน้าที่/, 'role') };
+      // 2.44.3: เกียรติบัตรครู + ไฟล์รายชื่อนักเรียน (มีคอลัมน์ครูผู้ฝึกสอน) = ดึงชื่อครูผู้ฝึกสอนมาเป็นผู้รับ บทบาท "ครูผู้ฝึกสอน"
+      var fromCoach = mKind === 'teacher' && aw && C.coach >= 0 && (C.name < 0 || /นักเรียน/.test(hs(H[C.name])) || nameCol < 0);
+      if (mKind === 'teacher' && !fromCoach && hi >= 0 && C.name >= 0 && /นักเรียน/.test(hs(H[C.name]))) C.name = -1;
+      if (fromCoach) C.name = C.coach;
+      if (needName && C.name < 0) return showErr(mKind === 'teacher' ? 'ไม่พบคอลัมน์ชื่อครูในไฟล์ — ใช้แบบฟอร์มเกียรติบัตรครู หรือไฟล์รายชื่อนักเรียนที่มีคอลัมน์ "ครูผู้ฝึกสอน" (ระบบจะดึงชื่อครูผู้ฝึกสอนมาให้)' : 'ไม่พบคอลัมน์ชื่อ-สกุลในไฟล์ — กด "แบบฟอร์ม Excel" (' + xKindTx() + ') แล้วกรอกตามนั้น');
       if (!needName && C.comp < 0 && C.award < 0) return showErr('ไม่พบคอลัมน์รายการแข่งขัน / รางวัล ในไฟล์');
       if (mKind === 'student') await ensureStu();
+      var key4 = function (o) { return [o.comp, o.award, o.place, o.level].join('|'); };
       var v = function (r, k) { return C[k] >= 0 ? String(r[C[k]] == null ? '' : r[C[k]]).replace(/\s+/g, ' ').trim() : ''; }, last = null, recs = [];
       rows.slice(hi + 1).forEach(function (r) {
         var o = { comp: aw ? v(r, 'comp') : '', award: aw ? v(r, 'award') : '', place: aw ? v(r, 'place') : '', level: aw && hasLevel() ? v(r, 'level') : '', name: v(r, 'name'), cls: v(r, 'cls'), coach: v(r, 'coach'), role: v(r, 'role') };
-        if (needName && !o.name) return;
+        if (needName && !o.name && !(fromCoach && last)) return;
         if (!needName && !o.comp && !o.award && !o.place) return;
-        if (aw && needName && !o.comp && !o.award && !o.place && !o.level && last) { o.comp = last.comp; o.award = last.award; o.place = last.place; o.level = last.level; if (!o.coach) o.coach = last.coach; } // เซลล์ผสาน = ใช้ค่าบรรทัดบน
+        if (fromCoach && !o.name && last && key4(o) === key4(last)) o.name = last.name; // ครูผู้ฝึกสอนใส่ไว้แถวแรกของรายการ
+        if (aw && needName && !o.comp && !o.award && !o.place && !o.level && last) { o.comp = last.comp; o.award = last.award; o.place = last.place; o.level = last.level; if (!o.coach) o.coach = last.coach; if (fromCoach && !o.name) o.name = last.name; }
+        if (fromCoach && !o.name) return; // เซลล์ผสาน = ใช้ค่าบรรทัดบน
         if (!o.place && RANK_RE.test(o.award)) { o.place = o.award; o.award = ''; }
-        last = o; recs.push(o);
+        last = o;
+        if (fromCoach) { o.name.split(/[,;\/\n]|และ/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (cn) { recs.push(Object.assign({}, o, { name: cn, role: 'ครูผู้ฝึกสอน', coach: '' })); }); return; }
+        recs.push(o);
       });
       if (!recs.length) return showErr('ไม่พบข้อมูลในไฟล์ (เริ่มกรอกใต้แถวหัวตาราง)');
       if (aw && recs.some(function (x) { return x.comp; }) && !hasComp) { hasComp = true; renderCompToggle(); }
@@ -701,6 +718,7 @@
       var cm = Object.keys(coachMiss); if (cm.length) warn.push('ไม่พบบัญชีครูผู้ฝึกสอน: ' + cm.slice(0, 5).join(', ') + (cm.length > 5 ? ' …' : ''));
       if (groups.length > 150 || nAll > 200) warn.push('ชุดนี้มี ' + groups.length + ' รายการ · ' + nAll + ' คน — เกินที่บันทึกได้ (150 รายการ · 200 คนต่อชุด) แบ่งไฟล์เป็น 2 ชุด');
       showErr(warn.join(' · ')); renderGroups();
+      if (fromCoach) showToast('ดึงชื่อครูผู้ฝึกสอนจากไฟล์รายชื่อนักเรียน: ' + nAdd + ' คน ใน ' + groups.length + ' รายการ (บทบาท "ครูผู้ฝึกสอน")' + (miss.length ? ' · ไม่พบบัญชี ' + miss.length : '')); else
       showToast('นำเข้า ' + nAdd + (mKind === 'school' ? ' รายการ' : ' คน') + (aw && mKind !== 'school' ? ' · รายการใหม่ ' + nNew + (nMerge ? ' · รวมกับรายการเดิม ' + nMerge : '') : '') + (nDup ? ' · ซ้ำข้าม ' + nDup : '') +
         (mKind === 'student' && STU.ok && STU.list.length ? ' · พบในฐานข้อมูล ' + nDb + '/' + nAdd : '') + (mKind === 'teacher' ? ' · ตรงกับบัญชี ' + nDb + (nTyped ? ' · ชื่อพิมพ์เอง ' + nTyped : '') : ''));
     }
