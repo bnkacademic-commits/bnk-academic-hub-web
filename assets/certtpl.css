@@ -113,3 +113,14 @@
 .cert-head-btns .cert-studio-btn .cst-ic i { font-size: 1.2rem; }
 .cst-t { display: flex; flex-direction: column; line-height: 1.25; } .cst-t b { font-size: .95rem; } .cst-t small { font-weight: 500; font-size: .74rem; opacity: .8; }
 @media (max-width: 720px) { .cert-head-btns { flex-wrap: wrap; } .cert-head-btns .cert-studio-btn { flex: 1 1 100%; order: -1; justify-content: center; padding: 8px 14px; } }
+/* 2.45.4: แผงขวาติดจอ (เลื่อนในแผงเอง ไม่เหลือที่ว่างขาว) · ดูเต็มจอ */
+@media (min-width: 821px) {
+  .ct-edm .ct-side { position: sticky; top: 76px; max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); }
+}
+.ct-fullv { z-index: 2000; background: rgba(15, 23, 42, .92) !important; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
+.ct-fullv .modal-close-x { position: fixed; top: 14px; right: 14px; z-index: 2; }
+.ct-fullc { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.ct-fullc canvas { max-width: 100%; max-height: calc(100vh - 70px); max-height: calc(100dvh - 70px); width: auto; height: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); border-radius: 4px; background: #fff; }
+.ct-fullc .loading { color: #fff; }
+.ct-fullh { margin: 8px 0 0; color: rgba(255, 255, 255, .7); font-size: .85rem; text-align: center; }
+.ct-edh { flex-wrap: wrap; } .ct-edh .btn { white-space: nowrap; }

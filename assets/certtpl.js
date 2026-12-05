@@ -243,7 +243,7 @@
       }
       var SD = Object.assign({}, SAMPLE), WM = true; // ข้อมูลทดลอง (ไม่บันทึก)
       var m = document.createElement('div'); m.className = 'modal-backdrop ct-edm';
-      m.innerHTML = '<div class="modal-box ct-ed" style="text-align:left">' + fBar(opt.back || 'กลับ', RO ? 'ดูเทมเพลต' : T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลต') + '<div class="ct-edh"><h3>' + ic('fa-swatchbook') + ' ' + (T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลตเกียรติบัตร') + '</h3><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm" data-x>ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-save>' + ic('fa-floppy-disk') + ' บันทึกเทมเพลต</button></div>' +
+      m.innerHTML = '<div class="modal-box ct-ed" style="text-align:left">' + fBar(opt.back || 'กลับ', RO ? 'ดูเทมเพลต' : T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลต') + '<div class="ct-edh"><h3>' + ic('fa-swatchbook') + ' ' + (T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลตเกียรติบัตร') + '</h3><span style="flex:1"></span><button type="button" class="btn btn-secondary btn-sm" data-full title="ดูเกียรติบัตรทั้งใบพอดีจอ">' + ic('fa-expand') + ' ดูเต็มจอ</button><button type="button" class="btn btn-ghost btn-sm" data-x>ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-save>' + ic('fa-floppy-disk') + ' บันทึกเทมเพลต</button></div>' +
         '<div class="ct-add">เพิ่มช่อง: ' + ['name', 'cls', 'award', 'comp', 'act', 'date', 'no', 'role', 'text', 'qr'].map(function (k) { return '<button type="button" data-add="' + k + '">' + (k === 'text' ? ic('fa-font') + ' ข้อความเอง' : k === 'qr' ? ic('fa-qrcode') + ' QR ตรวจสอบ' : esc(KINDS[k][0].replace(/^[^{]*/, '') || KINDS[k][1])) + '</button>'; }).join('') + (mgr ? '<button type="button" data-add="sig" class="sig">' + ic('fa-signature') + ' ลายเซ็น</button>' : '') + '</div>' +
         '<div class="ct-body"><div class="ct-stagew"><div class="ct-stage" id="ctStage"><canvas id="ctCv"></canvas><div id="ctOv"></div></div><p class="pj-mut ct-tip">ลากช่องไปวาง · ลากมุมขวาล่างเพื่อย่อ/ขยาย · ปุ่มลูกศรบนคีย์บอร์ดขยับทีละนิด</p></div><div class="ct-side" id="ctSide"></div></div></div>';
       document.body.appendChild(m); showModalEl(m);
@@ -256,6 +256,17 @@
       function delSel() { var f = T.fields[sel]; if (!f || locked(f)) return; UNDO.push({ i: sel, f: f }); if (UNDO.length > 20) UNDO.shift(); T.fields.splice(sel, 1); sel = Math.max(0, sel - 1); all(); showToast('ลบช่องแล้ว · กด Ctrl+Z เพื่อเรียกคืน'); }
       document.addEventListener('keydown', onKey);
       function close(v) { if (done) return; done = true; document.removeEventListener('keydown', onKey); hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); }
+      /* 2.45.4: ดูเต็มจอ — วาดทั้งใบพอดีจอ ไม่ต้องเลื่อน (ใช้ข้อมูลทดลอง · ไม่มีกรอบช่อง) */
+      async function fullView() {
+        var fv = document.createElement('div'); fv.className = 'modal-backdrop ct-fullv';
+        fv.innerHTML = '<button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><div class="ct-fullc"><div class="loading">กำลังวาด...</div></div><p class="ct-fullh">กด ✕ · Esc หรือคลิกพื้นที่ว่างเพื่อกลับไปแก้ต่อ</p>';
+        document.body.appendChild(fv); showModalEl(fv);
+        function fx() { document.removeEventListener('keydown', fk, true); hideModalEl(fv); setTimeout(function () { fv.remove(); }, 300); }
+        function fk(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); fx(); } }
+        document.addEventListener('keydown', fk, true);
+        fv.addEventListener('click', function (e) { if (e.target.closest('[data-x]') || !e.target.closest('canvas')) fx(); });
+        try { var cvF = await render(T, A, Object.assign({ no: 'ตัวอย่าง', qr: 'https://example.invalid/verify' }, SD), { scale: 0.75 }); var box = fv.querySelector('.ct-fullc'); box.innerHTML = ''; box.appendChild(cvF); } catch (e) { fv.querySelector('.ct-fullc').innerHTML = '<div class="error-box">' + esc(e.message) + '</div>'; }
+      }
       var rt = 0;
       async function redraw() { var my = ++rt; var cv = await render(T, A, SD, { scale: 0.5 }); if (my !== rt) return; cvEl.width = cv.width; cvEl.height = cv.height; cvEl.getContext('2d').drawImage(cv, 0, 0); }
       function locked(f) { return RO || (f.k === 'sig' && !mgr); }
@@ -317,6 +328,7 @@
       m.addEventListener('click', async function (ev) {
         var t = ev.target, b;
         if (t.closest('[data-x]')) { tryClose(); return; }
+        if (t.closest('[data-full]')) { fullView(); return; }
         if ((b = t.closest('[data-try]'))) { // ทดลองสร้าง — วาดในเครื่อง ไม่บันทึก ไม่ออกเลขที่
           b.disabled = true;
           try {
