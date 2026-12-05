@@ -76,7 +76,6 @@
 .ct-studio { padding: 10px; }
 .ct-studio .modal-box.ct-pick { max-width: 1240px; width: 98vw; height: calc(100vh - 20px); max-height: none; display: flex; flex-direction: column; }
 .ct-studio .ct-grid { max-height: none; flex: 1; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
-.ct-stl { margin: -4px 0 8px; font-size: .88rem; }
 .ct-edb.cp { right: 48px; }
 .ct-try { background: var(--surface-2); border-radius: 10px; padding: 10px !important; }
 .ct-try input[type="text"] { width: 100%; }
@@ -86,3 +85,24 @@
 .cert-studio-btn { border-color: #a855f7 !important; color: #7e22ce !important; }
 :root[data-theme="dark"] .cert-studio-btn { color: #d8b4fe !important; }
 @media (max-width: 640px) { .ct-studio .ct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 2.45.2: สตูดิโอ / ตัวออกแบบ แบบเต็มหน้า · กากบาทลบช่อง · แจ้งเตือนจอเล็ก */
+.ct-studio, .ct-edm { padding: 0 !important; align-items: stretch !important; justify-content: stretch !important; background: var(--bg) !important; }
+.ct-studio .modal-box.ct-pick, .ct-edm .modal-box.ct-ed { max-width: none !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; border: 0 !important; padding: 0 16px 16px !important; overflow: auto; transform: none !important; }
+.ct-studio .modal-box.ct-pick > .ct-grid { padding-bottom: 8px; }
+.ct-fbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; margin: 0 -16px 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.ct-fbar b { flex: 1; text-align: center; font-size: 1.02rem; padding-right: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-back { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--primary); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ct-back:hover { background: var(--surface-2); }
+.ct-sub { margin: 0 0 10px; font-size: .9rem; color: var(--text-muted); line-height: 1.6; }
+.ct-grid > p { grid-column: 1 / -1; }
+@media (max-width: 640px) { .ct-edm .ct-edh h3 { display: none; } }
+.ct-ici { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--surface-2); color: var(--text); font-size: .75rem; vertical-align: middle; }
+.ct-mobw { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: .88rem; line-height: 1.5; }
+.ct-mobw i { margin-top: 3px; }
+:root[data-theme="dark"] .ct-mobw { background: rgba(245, 158, 11, .14); color: #fcd34d; border-color: rgba(245, 158, 11, .4); }
+.ct-bx { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; background: #dc2626; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); cursor: pointer; z-index: 3; }
+.ct-bx:hover { background: #b91c1c; transform: scale(1.08); }
+@media (max-width: 640px) { .ct-fbar b { padding-right: 0; text-align: right; font-size: .92rem; } .ct-bx { width: 28px; height: 28px; top: -14px; right: -14px; } }
+.ct-fbar .ct-back.modal-close-x { position: static; inset: auto; width: auto; height: auto; transform: none; margin: 0; font-size: inherit; line-height: inherit; color: var(--primary); background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+.ct-fbar .ct-back.modal-close-x { border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: .95rem; display: inline-flex; z-index: auto; }
+.ct-fbar .ct-back.modal-close-x:hover { background: var(--surface-2); color: var(--primary); }

@@ -177,6 +177,8 @@
   }
 
   // ---------- เลือกเทมเพลต ----------
+  /* 2.45.2: หน้าเต็มจอ — ปุ่มกลับเป็น .modal-close-x ให้ปุ่ม Back ของเบราว์เซอร์ / มือถือ (BackNav) กดแทนได้ */
+  function fBar(back, title) { return '<div class="ct-fbar"><button type="button" class="ct-back modal-close-x" data-x>' + ic('fa-arrow-left') + ' ' + esc(back) + '</button><b>' + esc(title) + '</b></div>' + (window.innerWidth < 768 ? '<div class="ct-mobw">' + ic('fa-tablet-screen-button') + ' <span>หน้าจอโทรศัพท์เล็กเกินไปสำหรับการออกแบบ แนะนำให้ใช้แท็บเล็ตหรือคอมพิวเตอร์</span></div>' : ''); }
   function thumbHtml(t) {
     return '<button type="button" class="ct-card" data-tp="' + esc(t.id) + '">' + (t.thumb ? '<img src="' + esc(t.thumb) + '" alt="">' : '<span class="ct-ph" data-pv="' + esc(t.id) + '"></span>') +
       '<b>' + esc(t.name) + '</b><small>' + (t.scope === 'global' ? (t.mine ? 'แชร์เป็นกลางแล้ว' : 'กลาง' + (t.owner ? ' · ' + esc(t.owner) : '')) : t.scope === 'preset' ? 'สำเร็จรูป' : 'ของฉัน') + '</small></button>';
@@ -187,7 +189,7 @@
     return new Promise(async function (res) {
       var m = document.createElement('div'); m.className = 'modal-backdrop';
       if (o.studio) m.classList.add('ct-studio');
-      m.innerHTML = '<div class="modal-box ct-pick" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic(o.studio ? 'fa-wand-magic-sparkles' : 'fa-swatchbook') + ' ' + esc(o.title || 'เลือกเทมเพลตเกียรติบัตร') + '</h3>' + (o.studio ? '<p class="pj-mut ct-stl">ออกแบบ · ทดลองสร้าง · เก็บไว้ใช้ตอนออกเกียรติบัตร — กดการ์ดเพื่อเปิด · ' + ic('fa-copy') + ' ทำสำเนาไปแก้เป็นของตัวเอง</p>' : '') +
+      m.innerHTML = '<div class="modal-box ct-pick" style="text-align:left">' + (o.studio ? fBar('กลับคลังเกียรติบัตร', o.title || 'สตูดิโอเกียรติบัตร') + '<div class="ct-sub">ออกแบบ · ทดลองสร้าง · เก็บไว้ใช้ตอนออกเกียรติบัตร — กดการ์ดเพื่อเปิด · กดปุ่ม <span class="ct-ici">' + ic('fa-copy') + '</span> เพื่อทำสำเนาไปแก้เป็นของตัวเอง</div>' : '<button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-swatchbook') + ' ' + esc(o.title || 'เลือกเทมเพลตเกียรติบัตร') + '</h3>') +
         '<div class="ct-ptabs"><button type="button" class="on" data-pt="all">ทั้งหมด</button><button type="button" data-pt="global">เทมเพลตกลาง</button><button type="button" data-pt="mine">ของฉัน</button><button type="button" data-pt="preset">สำเร็จรูป</button><span style="flex:1"></span><button type="button" class="btn btn-secondary btn-sm" data-new>' + ic('fa-plus') + ' สร้างเทมเพลตใหม่</button></div>' +
         '<div class="ct-grid" id="ctGrid"><div class="loading">กำลังโหลด...</div></div></div>';
       document.body.appendChild(m); showModalEl(m);
@@ -204,13 +206,13 @@
       paint();
       m.addEventListener('click', async function (ev) {
         var t = ev.target, b;
-        if (t.closest('[data-x]') || t === m) return close(null);
+        if (t.closest('[data-x]') || (t === m && !o.studio)) return close(null);
         if ((b = t.closest('[data-pt]'))) { tab = b.getAttribute('data-pt'); m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); return; }
-        if ((b = t.closest('[data-cp]'))) { var ct = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-cp'); })[0]; if (!ct) return; m.style.visibility = 'hidden'; var sv0 = await editor(ct, { copy: true }); m.style.visibility = ''; if (sv0) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
-        if (o.studio && (b = t.closest('[data-tp]')) && !t.closest('[data-ed]')) { var st0 = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-tp'); })[0]; if (!st0) return; m.style.visibility = 'hidden'; var sv1 = await editor(st0, st0.canEdit ? {} : { view: true }); m.style.visibility = ''; if (sv1) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
+        if ((b = t.closest('[data-cp]'))) { var ct = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-cp'); })[0]; if (!ct) return; m.style.visibility = 'hidden'; var sv0 = await editor(ct, { copy: true, back: o.studio ? 'กลับสตูดิโอ' : 'กลับ' }); m.style.visibility = ''; if (sv0) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
+        if (o.studio && (b = t.closest('[data-tp]')) && !t.closest('[data-ed]')) { var st0 = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-tp'); })[0]; if (!st0) return; m.style.visibility = 'hidden'; var sv1 = await editor(st0, st0.canEdit ? { back: 'กลับสตูดิโอ' } : { view: true, back: 'กลับสตูดิโอ' }); m.style.visibility = ''; if (sv1) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
         if (t.closest('[data-new]') || (b = t.closest('[data-ed]'))) {
           var et = b && b.hasAttribute('data-ed') ? L.items.filter(function (x) { return x.id === b.getAttribute('data-ed'); })[0] : null;
-          m.style.visibility = 'hidden'; var sv = await editor(et); m.style.visibility = '';
+          m.style.visibility = 'hidden'; var sv = await editor(et, { back: o.studio ? 'กลับสตูดิโอ' : 'กลับ' }); m.style.visibility = '';
           if (sv) { L = await list(true); if (o.studio) { tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); } paint(); } return;
         }
         if ((b = t.closest('[data-tp]'))) { var id = b.getAttribute('data-tp'); var tp = L.items.concat(PRESETS).filter(function (x) { return x.id === id; })[0]; close(tp); }
@@ -241,19 +243,25 @@
       }
       var SD = Object.assign({}, SAMPLE), WM = true; // ข้อมูลทดลอง (ไม่บันทึก)
       var m = document.createElement('div'); m.className = 'modal-backdrop ct-edm';
-      m.innerHTML = '<div class="modal-box ct-ed" style="text-align:left"><div class="ct-edh"><h3>' + ic('fa-swatchbook') + ' ' + (T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลตเกียรติบัตร') + '</h3><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm" data-x>ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-save>' + ic('fa-floppy-disk') + ' บันทึกเทมเพลต</button></div>' +
+      m.innerHTML = '<div class="modal-box ct-ed" style="text-align:left">' + fBar(opt.back || 'กลับ', RO ? 'ดูเทมเพลต' : T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลต') + '<div class="ct-edh"><h3>' + ic('fa-swatchbook') + ' ' + (T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลตเกียรติบัตร') + '</h3><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm" data-x>ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-save>' + ic('fa-floppy-disk') + ' บันทึกเทมเพลต</button></div>' +
         '<div class="ct-add">เพิ่มช่อง: ' + ['name', 'cls', 'award', 'comp', 'act', 'date', 'no', 'role', 'text', 'qr'].map(function (k) { return '<button type="button" data-add="' + k + '">' + (k === 'text' ? ic('fa-font') + ' ข้อความเอง' : k === 'qr' ? ic('fa-qrcode') + ' QR ตรวจสอบ' : esc(KINDS[k][0].replace(/^[^{]*/, '') || KINDS[k][1])) + '</button>'; }).join('') + (mgr ? '<button type="button" data-add="sig" class="sig">' + ic('fa-signature') + ' ลายเซ็น</button>' : '') + '</div>' +
         '<div class="ct-body"><div class="ct-stagew"><div class="ct-stage" id="ctStage"><canvas id="ctCv"></canvas><div id="ctOv"></div></div><p class="pj-mut ct-tip">ลากช่องไปวาง · ลากมุมขวาล่างเพื่อย่อ/ขยาย · ปุ่มลูกศรบนคีย์บอร์ดขยับทีละนิด</p></div><div class="ct-side" id="ctSide"></div></div></div>';
       document.body.appendChild(m); showModalEl(m);
       if (RO) { var sb1 = m.querySelector('[data-save]'); if (sb1) sb1.hidden = true; }
       var cvEl = m.querySelector('#ctCv'), ov = m.querySelector('#ctOv'), side = m.querySelector('#ctSide'), stage = m.querySelector('#ctStage');
-      function close(v) { if (done) return; done = true; hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); }
+      var S0 = JSON.stringify(T), UNDO = [];
+      function dirty() { return !RO && (JSON.stringify(T) !== S0 || (bgNew !== null && !opt.copy)); }
+      async function tryClose() { if (done) return; if (dirty() && !(await askConfirm('ยังไม่ได้บันทึกเทมเพลต ออกโดยไม่บันทึกเลยไหม?', 'ยังไม่ได้บันทึก'))) return; close(null); }
+      function onKey(ev) { if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z') && !/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && UNDO.length) { ev.preventDefault(); var u = UNDO.pop(); T.fields.splice(Math.min(u.i, T.fields.length), 0, u.f); sel = Math.min(u.i, T.fields.length - 1); all(); showToast('เรียกคืนช่องแล้ว'); } }
+      function delSel() { var f = T.fields[sel]; if (!f || locked(f)) return; UNDO.push({ i: sel, f: f }); if (UNDO.length > 20) UNDO.shift(); T.fields.splice(sel, 1); sel = Math.max(0, sel - 1); all(); showToast('ลบช่องแล้ว · กด Ctrl+Z เพื่อเรียกคืน'); }
+      document.addEventListener('keydown', onKey);
+      function close(v) { if (done) return; done = true; document.removeEventListener('keydown', onKey); hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); }
       var rt = 0;
       async function redraw() { var my = ++rt; var cv = await render(T, A, SD, { scale: 0.5 }); if (my !== rt) return; cvEl.width = cv.width; cvEl.height = cv.height; cvEl.getContext('2d').drawImage(cv, 0, 0); }
       function locked(f) { return RO || (f.k === 'sig' && !mgr); }
       function paintOv() {
         stage.style.aspectRatio = T.orient === 'p' ? '1654 / 2339' : '2339 / 1654';
-        ov.innerHTML = T.fields.map(function (f, i) { return '<div class="ct-box' + (i === sel ? ' on' : '') + (locked(f) ? ' lock' : '') + '" data-fi="' + i + '" style="left:' + f.x * 100 + '%;top:' + f.y * 100 + '%;width:' + f.w * 100 + '%;height:' + f.h * 100 + '%"><span>' + esc(f.k === 'qr' ? 'QR' : f.k === 'sig' ? 'ลายเซ็น' : (f.tx || KINDS[f.k][0])) + '</span>' + (locked(f) ? '' : '<i class="ct-rs" data-rs="' + i + '"></i>') + '</div>'; }).join('');
+        ov.innerHTML = T.fields.map(function (f, i) { return '<div class="ct-box' + (i === sel ? ' on' : '') + (locked(f) ? ' lock' : '') + '" data-fi="' + i + '" style="left:' + f.x * 100 + '%;top:' + f.y * 100 + '%;width:' + f.w * 100 + '%;height:' + f.h * 100 + '%"><span>' + esc(f.k === 'qr' ? 'QR' : f.k === 'sig' ? 'ลายเซ็น' : (f.tx || KINDS[f.k][0])) + '</span>' + (locked(f) ? '' : '<i class="ct-rs" data-rs="' + i + '"></i>' + (i === sel ? '<b class="ct-bx" data-bx title="ลบช่องนี้">' + ic('fa-xmark') + '</b>' : '')) + '</div>'; }).join('');
       }
       function fOpt(v, L2) { return L2.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
       function paintSide() {
@@ -308,7 +316,7 @@
       });
       m.addEventListener('click', async function (ev) {
         var t = ev.target, b;
-        if (t.closest('[data-x]')) { if (RO || await askConfirm('ปิดโดยไม่บันทึก?', 'ปิด')) close(null); return; }
+        if (t.closest('[data-x]')) { tryClose(); return; }
         if ((b = t.closest('[data-try]'))) { // ทดลองสร้าง — วาดในเครื่อง ไม่บันทึก ไม่ออกเลขที่
           b.disabled = true;
           try {
@@ -333,7 +341,7 @@
         if ((b = t.closest('[data-or]'))) { T.orient = b.getAttribute('data-or'); T.fields.forEach(function (f2) { if (f2.k === 'qr') { var s = Math.min(f2.w * dims(T)[0], f2.h * dims(T)[1]); f2.w = s / dims(T)[0]; f2.h = s / dims(T)[1]; } }); all(); return; }
         if ((b = t.closest('[data-al]'))) { T.fields[sel].align = b.getAttribute('data-al'); paintSide(); redraw(); return; }
         if (t.closest('[data-bgrm]')) { A.bg = null; bgNew = ''; all(); return; }
-        if (t.closest('[data-del]')) { T.fields.splice(sel, 1); sel = Math.max(0, sel - 1); all(); return; }
+        if (t.closest('[data-del]')) { delSel(); return; }
         if (t.closest('[data-sigm]')) { await sigManager(); L = await list(true); paintSide(); return; }
         if (t.closest('[data-tdel]')) { if (!(await askConfirm('ลบเทมเพลต "' + esc(T.name) + '"? (เกียรติบัตรที่สร้างไปแล้วไม่หาย)', 'ลบเทมเพลต'))) return; var rd = await withProgress('กำลังลบ', function () { return apiCall('ctplDelete', { id: T.id }); }, { successLabel: 'ลบแล้ว' }); if (rd.ok) { LIST = rd.data; close(T.id); } return; }
         if (t.closest('[data-save]')) {
@@ -348,6 +356,7 @@
       // ลาก/ย่อขยาย
       var drag = null;
       ov.addEventListener('pointerdown', function (ev) {
+        if (ev.target.closest('[data-bx]')) { ev.preventDefault(); delSel(); return; }
         var bx = ev.target.closest('[data-fi]'); if (!bx) return; var i = +bx.getAttribute('data-fi'), f = T.fields[i];
         if (sel !== i) { sel = i; paintOv(); paintSide(); bx = ov.querySelector('[data-fi="' + i + '"]'); }
         if (locked(f)) return;
@@ -409,7 +418,7 @@
         '<div class="ct-sts"><label class="ev-lb">ตำแหน่ง</label><div class="ct-9">' + POS9.map(function (p, i) { return '<button type="button" data-p9="' + i + '" class="' + (i === 8 ? 'on' : '') + '" aria-label="ตำแหน่ง ' + (i + 1) + '"></button>'; }).join('') + '</div>' +
         '<label class="ev-lb">ขนาด QR <small id="stSzL">9%</small></label><input type="range" id="stSz" min="5" max="20" value="9">' +
         '<label class="ev-sw"><input type="checkbox" id="stBg" checked> <span>พื้นขาวรอบ QR</span></label><label class="ev-sw"><input type="checkbox" id="stNo" checked> <span>เลขที่ใต้ QR</span></label>' +
-        '<label class="ev-lb" style="margin-top:8px">ใส่ให้ (' + items.length + ' ไฟล์)</label><div class="ct-stl">' + items.map(function (x) { return '<label><input type="checkbox" data-si="' + esc(x.id) + '" checked> ' + esc(x.name) + ' <small>' + esc(x.certNo || '') + (x.hasPrev ? ' · มี QR แล้ว (ใส่ใหม่ทับ)' : '') + '</small></label>'; }).join('') + '</div>' +
+        '<label class="ev-lb" style="margin-top:8px">ใส่ให้ (' + items.length + ' ไฟล์)</label><div class="ct-sub">' + items.map(function (x) { return '<label><input type="checkbox" data-si="' + esc(x.id) + '" checked> ' + esc(x.name) + ' <small>' + esc(x.certNo || '') + (x.hasPrev ? ' · มี QR แล้ว (ใส่ใหม่ทับ)' : '') + '</small></label>'; }).join('') + '</div>' +
         '<p class="pj-mut" style="font-size:.82rem">' + ic('fa-rotate-left') + ' ไฟล์เดิมเก็บไว้ — ย้อนกลับได้ที่รายชื่อในคลัง</p></div></div>' +
         '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-go>' + ic('fa-qrcode') + ' ใส่ QR และอัปทับ</button></div></div>';
       document.body.appendChild(m); showModalEl(m);
