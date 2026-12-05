@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<!-- 2.34.3: CSP — สคริปต์โหลดได้เฉพาะไฟล์ของเว็บเอง (กัน XSS) · ส่งข้อมูลได้เฉพาะ Worker / Google · ถ้าย้าย Worker ไปโดเมนอื่น ต้องเพิ่มใน connect-src -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.workers.dev https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://drive.google.com https://*.googleusercontent.com; frame-src 'self' blob: https://drive.google.com https://docs.google.com https://*.google.com; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- 1.80: PWA — ติดตั้งลงหน้าจอหลัก/คอมได้ (manifest + ไอคอน · sw.js ลงทะเบียนใน api.js) -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0b6fcc" />
+<link rel="icon" type="image/png" sizes="32x32" href="icons/app-events-32.png?v=2.43.0" />
+<link rel="apple-touch-icon" href="icons/app-events-180.png?v=2.43.0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<script src="assets/pages/photos.js?v=2.45.0.051226"></script>
+<title>แบบประเมินความพึงพอใจ</title>
+<!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
+<meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="BNKAcademicHub" />
+<meta property="og:title" content="แบบประเมินความพึงพอใจ" />
+<meta property="og:description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
+<meta property="og:url" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/survey.html" />
+<meta property="og:image" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/assets/og.jpg?v=2.31.1" />
+<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
+<link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
+<link rel="stylesheet" href="assets/style.css?v=2.45.0.051226" />
+<link rel="stylesheet" href="assets/survey.css?v=2.45.0.051226" />
+<script src="assets/pages/common-3b05821e.js?v=2.45.0.051226"></script>
+</head>
+<body class="pubc-body sv-body">
+  <!-- 2.45.0: แบบประเมินความพึงพอใจของงานกิจกรรม (ไม่ต้องล็อกอิน) — survey.html?e=<id> · 3 หน้าตา A/B/C · Worker: publicSurveyGet / publicSurveySubmit -->
+  <main id="svRoot" aria-live="polite"><div class="loading" style="margin-top:30px">กำลังโหลด...</div></main>
+  <div id="app-footer"></div>
+  <script src="assets/api.js?v=2.45.0.051226"></script>
+  <script src="assets/pages/survey.js?v=2.45.0.051226"></script>
+</body>
+</html>

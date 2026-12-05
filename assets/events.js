@@ -1,4 +1,4 @@
-/* กิจกรรมโรงเรียน (2.43.0) — หน้า events.html
+/* กิจกรรมโรงเรียน (2.43.0 · 2.45.0: งานแบบประกอบองค์ประกอบ — สร้างทีละขั้น · ผู้เข้าร่วม · แบบประเมิน · รายงานโครงการ · เกียรติบัตรจากเทมเพลต) — หน้า events.html
  * ครูสร้างงานกิจกรรม + กิจกรรมย่อย/การแข่งขัน + กำหนดการ + อัลบั้มรูป → ส่งขออนุมัติ → เผยแพร่หน้าสาธารณะ activity.html
  * รายชื่อผู้สมัคร: นักเรียนสมัครเอง (ป้าย "สมัครเอง") · ครูผู้รับผิดชอบเพิ่ม/ถอนชื่อ · ส่งออก Excel
  * ปิดระบบอยู่ = สร้างได้เฉพาะแอดมิน / ผู้ดูแลกิจกรรมโรงเรียน (ทดลอง) */
@@ -31,7 +31,7 @@
   async function boot() {
     try { B = await apiCall('evBoot', {}); } catch (e) { tabsEl.innerHTML = ''; body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
     offEl.innerHTML = B.cfg.enabled ? '' : '<div class="pj-off">' + ic('fa-flask') + ' <span><b>ระบบกิจกรรมโรงเรียนยังไม่เปิดใช้</b> · ตอนนี้สร้างงานได้เฉพาะแอดมินและผู้ดูแลกิจกรรมโรงเรียน (ทดลอง) · ครูทั่วไปยังไม่เห็นเมนูนี้' + (R().sup ? ' · เปิดได้ที่แท็บ "ตั้งค่า"' : '') + '</span></div>';
-    topAct.innerHTML = R().create ? '<button type="button" class="btn btn-secondary" data-ev-newcamp>' + ic('fa-campground') + ' สร้างค่าย</button> <button type="button" class="btn btn-primary" data-ev-new>' + ic('fa-plus') + ' สร้างงานกิจกรรม</button>' : '';
+    topAct.innerHTML = R().create ? '<button type="button" class="btn btn-primary" data-ev-new>' + ic('fa-plus') + ' สร้างงาน</button>' : '';
     var T = tabs(); if (!st.tab || !T.some(function (t) { return t[0] === st.tab; })) st.tab = T[0] ? T[0][0] : '';
     route();
   }
@@ -56,10 +56,10 @@
   }
   function card(e) {
     var role = e.role === 'owner' ? '' : e.role === 'staff' ? 'ทีมงาน' : e.role === 'teacher' ? 'ครูผู้รับผิดชอบ' : e.role === 'base' ? 'ครูประจำฐาน' : '';
-    if (e.kind === 'camp') role = 'ค่าย' + (role ? ' · ' + role : '');
+    var pre = PRE[e.preset] || PRE.event; if (e.preset && e.preset !== 'event') role = pre[1] + (role ? ' · ' + role : '');
     return '<a class="ev-card" href="#ev=' + esc(e.id) + '" style="--ec:' + esc(e.color || '#2563eb') + '"><div class="ev-ic">' + evIcon(e) + '</div><div class="t">' +
       '<h4>' + esc(e.title) + '</h4><div class="pj-meta"><span>' + ic('fa-calendar') + esc(thRange(e.dateFrom, e.dateTo)) + '</span>' + (e.place ? '<span>' + ic('fa-location-dot') + esc(e.place) + '</span>' : '') +
-      (e.kind === 'camp' ? '' : '<span>' + ic('fa-layer-group') + e.items + ' รายการ</span><span>' + ic('fa-users') + e.regs + ' ผู้สมัคร</span>') + (st.tab !== 'mine' ? '<span>' + ic('fa-user') + esc(e.owner) + '</span>' : '') + (role ? '<span class="ev-role">' + role + '</span>' : '') + '</div>' +
+      ((e.mods || {}).items ? '<span>' + ic('fa-layer-group') + e.items + ' รายการ</span><span>' + ic('fa-users') + e.regs + ' ผู้สมัคร</span>' : '') + (st.tab !== 'mine' ? '<span>' + ic('fa-user') + esc(e.owner) + '</span>' : '') + (role ? '<span class="ev-role">' + role + '</span>' : '') + '</div>' +
       (e.status === 'rejected' && e.note ? '<div class="pj-note">' + ic('fa-rotate-left') + ' ' + esc(e.note) + '</div>' : '') + '</div>' + stPill(e.status) + '<span class="pj-go">' + ic('fa-chevron-right') + '</span></a>';
   }
   function showSet() {
@@ -77,36 +77,96 @@
   }
   function pubUrl(e, it) { return new URL('activity.html?e=' + encodeURIComponent(e.id) + (it ? '#i=' + encodeURIComponent(it.id) : ''), location.href).href; }
   function resBadge(v) { if (!v) return ''; var i = (B.results || []).indexOf(v); return '<span class="ev-res r' + (i < 0 ? 4 : i) + '">' + (i >= 0 && i < 4 ? ic(i === 0 ? 'fa-trophy' : 'fa-medal') + ' ' : '') + esc(v) + '</span>'; }
+  // ---------- ประเภทงาน / องค์ประกอบ (2.45.0) ----------
+  var PRE = {
+    event: ['🎉', 'งานกิจกรรม', 'งานวันสำคัญ / การแข่งขัน — มีกิจกรรมย่อยให้นักเรียนสมัคร บันทึกผล ออกเกียรติบัตร'],
+    camp: ['⛺', 'ค่ายกิจกรรม', 'ค่ายวิชาการ / ลูกเสือ / ทัศนศึกษา — มีรายชื่อผู้เข้าร่วม แบ่งกลุ่ม หมุนฐาน เช็คชื่อ'],
+    behav: ['🏕️', 'ค่ายปรับปรุงพฤติกรรม', 'ดึงนักเรียนคะแนนต่ำจาก Care Center · เช็คชื่อ · คืนคะแนน · ไม่แสดงหน้าสาธารณะ'],
+    custom: ['🧩', 'กำหนดเอง', 'เลือกองค์ประกอบที่ต้องใช้เองทั้งหมด']
+  };
+  var PRESET_M = { event: ['items', 'pub', 'sched', 'cert', 'album', 'survey', 'report'], camp: ['ppl', 'sched', 'groups', 'att', 'pub', 'cert', 'letter', 'album', 'survey', 'report'], behav: ['ppl', 'groups', 'att', 'letter', 'behav', 'report'], custom: ['pub'] };
+  var MODS = [
+    ['items', 'fa-layer-group', 'กิจกรรมย่อย / การแข่งขัน', 'รายการย่อยให้นักเรียนสมัคร · บันทึกผล · ประกาศผล'],
+    ['ppl', 'fa-users', 'ผู้เข้าร่วม', 'รายชื่อผู้เข้าร่วมงาน — ครูเพิ่มเป็นห้อง/ระดับ หรือเปิดให้สมัครเอง'],
+    ['sched', 'fa-clock', 'กำหนดการ', 'ช่วงเวลาและรายการในงาน'],
+    ['groups', 'fa-people-group', 'กลุ่ม & ฐาน', 'แบ่งกลุ่ม หมุนฐาน ครูประจำฐาน'],
+    ['att', 'fa-clipboard-check', 'เช็คชื่อ', 'เช็คชื่อรายวัน / รายกิจกรรม'],
+    ['pub', 'fa-globe', 'หน้าสาธารณะ', 'แสดงในหน้ากิจกรรมโรงเรียน (นักเรียนดู / สมัคร / ดูผล)'],
+    ['cert', 'fa-award', 'เกียรติบัตร', 'ออกเกียรติบัตรภายในจากเทมเพลต พร้อม QR ตรวจสอบ'],
+    ['letter', 'fa-envelope-open-text', 'หนังสือผู้ปกครอง', 'พิมพ์หนังสือแจ้งผู้ปกครองรายคน'],
+    ['behav', 'fa-arrow-trend-down', 'คะแนนพฤติกรรม', 'ดึงคะแนนจาก Care Center และคืนคะแนน (ปิดหน้าสาธารณะ)'],
+    ['album', 'fa-images', 'อัลบั้มรูป', 'ผูกอัลบั้มจากคลังรูปภาพ'],
+    ['survey', 'fa-face-smile', 'แบบประเมินความพึงพอใจ', 'แชร์ QR ให้ประเมิน · สรุปค่าเฉลี่ยอัตโนมัติ'],
+    ['report', 'fa-file-lines', 'รายงานโครงการ', 'สรุปผลโครงการตามแบบโรงเรียน (Word / PDF)']
+  ];
+  function modName(k) { var m = MODS.filter(function (x) { return x[0] === k; })[0]; return m ? m[2] : k; }
+  function fixM(m) { if (m.behav) { m.ppl = true; m.pub = false; } if (m.att || m.groups || m.letter) m.ppl = true; m.pc = m.pc || { force: true, self: false, levels: [], quotaRoom: 0, quotaTotal: 0, regFrom: '', regTo: '' }; m.cc = m.cc || { mode: 'pct', pct: 80 }; if (m.cc.mode === 'result' && !m.items) m.cc.mode = 'pct'; if (m.behav) m.pc.self = false; return m; }
+  function modsFrom(p) { var m = {}; MODS.forEach(function (x) { m[x[0]] = (PRESET_M[p] || []).indexOf(x[0]) >= 0; }); m.cc = { mode: m.items && !m.ppl ? 'result' : 'pct', pct: 80 }; return fixM(m); }
+  function MD() { return (CUR && CUR.ev.mods) || {}; }
+  function slotMode(m) { return !!(m.groups || m.att); }
+
+  // ---------- หน้างาน (ทุกประเภท — แท็บตามองค์ประกอบ) ----------
+  function pageTabs() {
+    var c = CUR.can, M = MD(), D = cmp(), C = CUR.ev.camp || {}, T = [];
+    if (M.items) T.push(['items', 'fa-layer-group', 'กิจกรรมย่อย ' + CUR.items.length]);
+    if (M.ppl && c.edit) T.push(['ppl', 'fa-users', 'ผู้เข้าร่วม ' + D.people.length]);
+    if (M.att && (c.edit || c.check)) T.push(['att', 'fa-clipboard-check', 'เช็คชื่อ']);
+    if ((M.groups || M.sched) && ((C.slots || []).length || (C.groups || []).length)) T.push(['plan', 'fa-table-cells', M.groups ? 'ตารางฐาน' : 'กำหนดการ']);
+    if (M.behav && c.edit) T.push(['res', 'fa-arrow-trend-up', 'คืนคะแนน']);
+    if (M.letter && c.edit) T.push(['letter', 'fa-envelope-open-text', 'หนังสือผู้ปกครอง']);
+    if (M.cert && c.edit) T.push(['cert', 'fa-award', 'ผล & เกียรติบัตร']);
+    else if (M.items && c.edit) T.push(['cert', 'fa-ranking-star', 'ประกาศผล']);
+    if (M.survey && c.edit) T.push(['survey', 'fa-face-smile', 'แบบประเมิน' + (CUR.survey && CUR.survey.n ? ' <span class="pj-badge">' + CUR.survey.n + '</span>' : '')]);
+    if (M.report && c.report) T.push(['report', 'fa-file-lines', 'รายงาน']);
+    T.push(['info', 'fa-circle-info', 'รายละเอียด']);
+    return T;
+  }
   function paintEv() {
-    if (CUR.ev.kind === 'camp') return paintCamp();
-    var e = CUR.ev, c = CUR.can, its = CUR.items;
+    var e = CUR.ev, c = CUR.can, M = MD(), pre = PRE[e.preset] || PRE.event;
     var act = [];
     if (c.edit) act.push('<button type="button" class="btn btn-secondary btn-sm" data-ev-edit>' + ic('fa-pen') + ' แก้ไข</button>');
-    if (c.submit) act.push(c.manage ? '<button type="button" class="btn btn-primary btn-sm" data-ev-pub>' + ic('fa-globe') + ' เผยแพร่ทันที</button>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-submit>' + ic('fa-paper-plane') + ' ส่งขออนุมัติ</button>');
+    if (c.submit) act.push(c.manage ? '<button type="button" class="btn btn-primary btn-sm" data-ev-pub>' + ic(M.pub ? 'fa-globe' : 'fa-check') + (M.pub ? ' เผยแพร่ทันที' : ' อนุมัติ / เริ่มใช้') + '</button>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-submit>' + ic('fa-paper-plane') + ' ส่งขออนุมัติ</button>');
     if (c.manage && e.status === 'pending') act.push('<button type="button" class="btn btn-primary btn-sm" data-ev-dec="approve">' + ic('fa-check') + ' อนุมัติ</button><button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-dec="reject">' + ic('fa-rotate-left') + ' ส่งกลับแก้</button>');
-    if (e.status === 'approved') act.push('<a class="btn btn-secondary btn-sm" href="' + esc(pubUrl(e)) + '" target="_blank" rel="noopener">' + ic('fa-arrow-up-right-from-square') + ' หน้าสาธารณะ</a><button type="button" class="btn btn-ghost btn-sm" data-ev-copy>' + ic('fa-link') + ' คัดลอกลิงก์</button>');
-    if (c.manage && e.status === 'approved') act.push('<button type="button" class="btn btn-ghost btn-sm" data-ev-dec="unpublish">' + ic('fa-eye-slash') + ' ยกเลิกเผยแพร่</button>');
+    if (e.status === 'approved' && M.pub) act.push('<a class="btn btn-secondary btn-sm" href="' + esc(pubUrl(e)) + '" target="_blank" rel="noopener">' + ic('fa-arrow-up-right-from-square') + ' หน้าสาธารณะ</a><button type="button" class="btn btn-ghost btn-sm" data-ev-copy>' + ic('fa-link') + ' คัดลอกลิงก์</button>');
+    if (c.manage && e.status === 'approved') act.push('<button type="button" class="btn btn-ghost btn-sm" data-ev-dec="unpublish">' + ic('fa-eye-slash') + ' ยกเลิก' + (M.pub ? 'เผยแพร่' : 'อนุมัติ') + '</button>');
     if (c.manage || (c.edit && e.status !== 'approved' && e.ownerId === session.id)) act.push('<button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-del>' + ic('fa-trash-can') + ' ลบ</button>');
-    var regCount = CUR.regs.filter(function (g) { return !g.out; }).length;
+    var regCount = CUR.regs.filter(function (g) { return !g.out; }).length, D = cmp(), C = e.camp || {};
+    var T = pageTabs(); if (!T.some(function (t) { return t[0] === CT.tab; })) CT.tab = T[0][0];
+    var keys = campKeys(C); if (!CT.k || !keys.some(function (x) { return x.k === CT.k; })) { var td = 'd:' + B.today; CT.k = keys.some(function (x) { return x.k === td; }) ? td : (keys[0] ? keys[0].k : ''); }
     var head = '<div class="ev-back"><a href="#" class="btn btn-ghost btn-sm">' + ic('fa-arrow-left') + ' กลับ</a></div>' +
-      '<div class="ev-hero" style="--ec:' + esc(e.color) + '"><div class="ev-hero-t"><small>' + esc(e.host || 'กิจกรรมโรงเรียน') + '</small><h2>' + esc(e.title) + '</h2>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</div>' + (e.icon ? '<div class="ev-hero-e">' + esc(e.icon) + '</div>' : '') + '</div>' +
+      '<div class="ev-hero" style="--ec:' + esc(e.color) + '"><div class="ev-hero-t"><small>' + pre[0] + ' ' + esc(pre[1]) + (e.host ? ' · ' + esc(e.host) : '') + '</small><h2>' + esc(e.title) + '</h2>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</div>' + (e.icon ? '<div class="ev-hero-e">' + esc(e.icon) + '</div>' : '') + '</div>' +
       '<div class="card ev-sum"><div class="ev-sum-r">' + stPill(e.status) + '<span>' + ic('fa-calendar') + ' ' + esc(thRange(e.dateFrom, e.dateTo)) + (e.timeText ? ' · ' + esc(e.timeText) : '') + '</span>' + (e.place ? '<span>' + ic('fa-location-dot') + ' ' + esc(e.place) + '</span>' : '') +
-      '<span>' + ic('fa-user') + ' ' + esc(e.owner) + (e.staff && e.staff.length ? ' + ทีมงาน ' + e.staff.map(pName).filter(Boolean).map(esc).join(', ') : '') + '</span><span>' + ic('fa-users') + ' ผู้สมัคร ' + regCount + '</span></div>' +
+      '<span>' + ic('fa-user') + ' ' + esc(e.owner) + (e.staff && e.staff.length ? ' + ทีมงาน ' + e.staff.map(pName).filter(Boolean).map(esc).join(', ') : '') + '</span>' +
+      (M.ppl ? '<span>' + ic('fa-users') + ' ผู้เข้าร่วม ' + D.people.length + '</span>' : '') + (M.items ? '<span>' + ic('fa-list-check') + ' ผู้สมัคร ' + regCount + '</span>' : '') + (!M.pub ? '<span class="ev-role">' + ic('fa-lock') + ' ไม่แสดงสาธารณะ</span>' : '') + '</div>' +
       (e.status === 'rejected' && e.note ? '<div class="pj-note big">' + ic('fa-rotate-left') + ' <b>ส่งกลับแก้:</b> ' + esc(e.note) + '</div>' : '') +
-      (e.status === 'pending' ? '<div class="pj-hint big">' + ic('fa-hourglass-half') + ' รอผู้ดูแลกิจกรรมโรงเรียนอนุมัติ — ระหว่างนี้แก้ไขได้</div>' : '') +
-      (e.status === 'draft' && c.edit ? '<div class="pj-hint big">' + ic('fa-circle-info') + ' ยังไม่เผยแพร่ — นักเรียนยังไม่เห็นหน้านี้' + (c.manage ? '' : ' · กด "ส่งขออนุมัติ" เมื่อพร้อม') + '</div>' : '') +
-      '<div class="ev-acts">' + act.join('') + '</div></div>';
-    var itemsHtml = its.length ? its.map(itemBox).join('') : '<div class="card pj-empty">' + ic('fa-layer-group') + '<p>ยังไม่มีกิจกรรมย่อย / การแข่งขัน</p>' + (c.edit ? '<div class="pj-mut">กด "แก้ไข" เพื่อเพิ่มรายการ</div>' : '') + '</div>';
-    var nRes = CUR.regs.filter(function (g) { return !g.out && g.result; }).length, nLive = CUR.regs.filter(function (g) { return !g.out; }).length;
-    var resCard = c.edit && nLive ? '<div class="card ev-rescard"><h3 class="pj-h0">' + ic('fa-ranking-star') + ' ผลการแข่งขัน &amp; เกียรติบัตร</h3>' +
-      '<div class="ev-resrow"><span>' + ic('fa-list-check') + ' บันทึกผลแล้ว <b>' + nRes + '</b> / ' + nLive + ' รายการ <small class="pj-mut">(กด "บันทึกผล" ในแต่ละกิจกรรมย่อย)</small></span></div>' +
-      '<label class="ev-sw" style="margin-top:10px"><input type="checkbox" id="evResPub"' + (e.resPub ? ' checked' : '') + (e.status === 'approved' ? '' : ' disabled') + '> <span><b>ประกาศผลที่หน้าสาธารณะ</b><br><small class="pj-mut">แสดงผู้ได้รางวัลในหน้ากิจกรรมของนักเรียน' + (e.status === 'approved' ? '' : ' (เผยแพร่งานก่อน)') + '</small></span></label>' +
-      '<div class="ev-acts">' + (e.certId ? '<a class="btn btn-secondary btn-sm" href="certs.html">' + ic('fa-award') + ' ออกเกียรติบัตรแล้ว — ดูในคลังเกียรติบัตร</a>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-cert' + (nLive ? '' : ' disabled') + '>' + ic('fa-award') + ' ออกเกียรติบัตร</button>') + '</div></div>' : '';
-    body.innerHTML = head + resCard + '<datalist id="evResDL">' + (B.results || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist><div class="ev-sec-h"><h3>' + ic('fa-layer-group') + ' กิจกรรมย่อย / การแข่งขัน <small>' + its.length + ' รายการ</small></h3>' + (CUR.regs.length ? '<button type="button" class="btn btn-ghost btn-sm" data-ev-xls>' + ic('fa-file-excel') + ' ส่งออกรายชื่อ (Excel)</button>' : '') + '</div>' + itemsHtml +
-      (e.schedule && e.schedule.length ? '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ</h3><div class="ev-sched">' + e.schedule.map(function (s) { return '<div><b>' + esc(s.t) + '</b><span>' + esc(s.x) + '</span></div>'; }).join('') + '</div></div>' : '') +
-      (CUR.album ? '<div class="card"><h3 class="pj-h0">' + ic('fa-images') + ' อัลบั้มรูป</h3><a class="ev-alb" href="gallery.html#album=' + esc(CUR.album.id) + '">' + (CUR.album.cover ? '<img src="' + esc(CUR.album.cover) + '" alt="" referrerpolicy="no-referrer">' : '<span class="ev-alb-ph">' + ic('fa-images') + '</span>') + '<span><b>' + esc(CUR.album.title) + '</b><small>' + (CUR.album.photos ? CUR.album.photos + ' รูป' : '') + (CUR.album.isPublic ? '' : ' · ยังไม่เปิดสาธารณะ (หน้ากิจกรรมจะไม่แสดง)') + '</small></span></a></div>' : '') +
-      (e.info ? '<div class="card"><h3 class="pj-h0">' + ic('fa-circle-info') + ' รายละเอียด</h3><div class="ev-pre">' + esc(e.info) + '</div></div>' : '') +
-      (CUR.log && CUR.log.length ? '<details class="card ev-log"><summary>' + ic('fa-clock-rotate-left') + ' ประวัติ</summary>' + CUR.log.slice().reverse().map(function (l) { return '<div><small>' + esc(new Date(l.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + '</small> ' + esc(l.by) + ' · ' + esc(l.act) + (l.note ? ' — ' + esc(l.note) : '') + '</div>'; }).join('') + '</details>' : '');
+      (e.status === 'pending' ? '<div class="pj-hint big">' + ic('fa-hourglass-half') + ' รอผู้ดูแลกิจกรรมโรงเรียนอนุมัติ — ระหว่างนี้แก้ไข / เพิ่มรายชื่อได้</div>' : '') +
+      (e.status === 'draft' && c.edit ? '<div class="pj-hint big">' + ic('fa-circle-info') + ' ฉบับร่าง' + (M.pub ? ' — นักเรียนยังไม่เห็นหน้านี้' + (e.showCal ? ' (ปฏิทินแสดงว่า "กำลังเตรียม")' : '') : '') + (c.manage ? '' : ' · กด "ส่งขออนุมัติ" เมื่อพร้อม') + '</div>' : '') +
+      '<div class="ev-acts">' + act.join('') + '</div></div>' +
+      '<div class="tabs ev-ctabs">' + T.map(function (t) { return '<button type="button" class="tab-btn' + (t[0] === CT.tab ? ' active' : '') + '" data-ct="' + t[0] + '">' + ic(t[1] + ' ui-icon') + ' ' + t[2] + '</button>'; }).join('') + '</div>';
+    body.innerHTML = head + '<datalist id="evResDL">' + (B.results || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist><div id="ctBody">' + pageTab() + '</div>';
+    if (CT.tab === 'report') reportLoad();
+    if (CT.tab === 'survey') svQr();
+  }
+  function rePaintTab() { var b = body.querySelector('#ctBody'); if (b) { b.innerHTML = pageTab(); if (CT.tab === 'report') reportLoad(); if (CT.tab === 'survey') svQr(); } else paintEv(); }
+  function pageTab() {
+    var e = CUR.ev, c = CUR.can, its = CUR.items;
+    if (CT.tab === 'items') {
+      var itemsHtml = its.length ? its.map(itemBox).join('') : '<div class="card pj-empty">' + ic('fa-layer-group') + '<p>ยังไม่มีกิจกรรมย่อย / การแข่งขัน</p>' + (c.edit ? '<div class="pj-mut">กด "แก้ไข" เพื่อเพิ่มรายการ</div>' : '') + '</div>';
+      return (MD().ppl ? '<div class="pj-hint" style="margin-bottom:10px">' + ic('fa-circle-info') + ' งานนี้มี "ผู้เข้าร่วม" — นักเรียนต้องอยู่ในรายชื่อผู้เข้าร่วมก่อน จึงสมัครกิจกรรมย่อยได้</div>' : '') +
+        '<div class="ev-sec-h"><h3>' + ic('fa-layer-group') + ' กิจกรรมย่อย / การแข่งขัน <small>' + its.length + ' รายการ</small></h3>' + (CUR.regs.length ? '<button type="button" class="btn btn-ghost btn-sm" data-ev-xls>' + ic('fa-file-excel') + ' ส่งออกรายชื่อ (Excel)</button>' : '') + '</div>' + itemsHtml;
+    }
+    if (CT.tab === 'cert') return certTab();
+    if (CT.tab === 'survey') return surveyTab();
+    if (CT.tab === 'report') return reportTab();
+    if (CT.tab === 'info') {
+      var S = e.schedule || [];
+      return (S.length && !slotMode(MD()) ? '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ</h3><div class="ev-sched">' + S.map(function (s) { return '<div><b>' + esc(s.t) + '</b><span>' + esc(s.x) + '</span></div>'; }).join('') + '</div></div>' : '') +
+        (CUR.album ? '<div class="card"><h3 class="pj-h0">' + ic('fa-images') + ' อัลบั้มรูป</h3><a class="ev-alb" href="gallery.html#album=' + esc(CUR.album.id) + '">' + (CUR.album.cover ? '<img src="' + esc(CUR.album.cover) + '" alt="" referrerpolicy="no-referrer">' : '<span class="ev-alb-ph">' + ic('fa-images') + '</span>') + '<span><b>' + esc(CUR.album.title) + '</b><small>' + (CUR.album.photos ? CUR.album.photos + ' รูป' : '') + (CUR.album.isPublic ? '' : ' · ยังไม่เปิดสาธารณะ (หน้ากิจกรรมจะไม่แสดง)') + '</small></span></a></div>' : '') +
+        '<div class="card"><h3 class="pj-h0">' + ic('fa-circle-info') + ' รายละเอียด</h3>' + (e.info ? '<div class="ev-pre">' + esc(e.info) + '</div>' : '<p class="pj-mut">—</p>') +
+        '<div class="ev-modchips">' + MODS.filter(function (m) { return MD()[m[0]]; }).map(function (m) { return '<span>' + ic(m[1]) + ' ' + m[2] + '</span>'; }).join('') + '</div></div>' +
+        (CUR.log && CUR.log.length ? '<details class="card ev-log"><summary>' + ic('fa-clock-rotate-left') + ' ประวัติ</summary>' + CUR.log.slice().reverse().map(function (l) { return '<div><small>' + esc(new Date(l.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) + '</small> ' + esc(l.by) + ' · ' + esc(l.act) + (l.note ? ' — ' + esc(l.note) : '') + '</div>'; }).join('') + '</details>' : '');
+    }
+    return campTab();
   }
   function canReg(it) { var r = CUR.can.regItems; return r === 'all' || (Array.isArray(r) && r.indexOf(it.id) >= 0); }
   function itemBox(it) {
@@ -209,66 +269,185 @@
   }
 
   // ---------- ตัวแก้ไข ----------
-  function blankEv(kind) {
-    var camp = kind === 'camp';
-    return { id: '', ev: { kind: camp ? 'camp' : 'event', title: '', sub: '', icon: camp ? '🏕️' : '🎉', color: camp ? '#0d9488' : B.colors[6], dateFrom: B.today, dateTo: B.today, timeText: '', place: '', host: '', info: '', schedule: [], albumId: '', staff: [],
-      camp: camp ? { mode: 'day', below: '', slots: [], bases: [], groups: [], grid: {}, restore: { mode: 'to', n: 0, minPct: 80 }, letter: { title: 'ขอแจ้งให้นักเรียนเข้าร่วมค่ายปรับปรุงพฤติกรรม', body: '', sign: (B.certCtx || {}).signName || '', signRole: (B.certCtx || {}).signRole || '' } } : null }, items: [] };
-  }
-  function startEdit(src, kind) {
-    if (src) ED = { id: src.ev.id, ev: JSON.parse(JSON.stringify(src.ev)), items: JSON.parse(JSON.stringify(src.items)) };
-    else ED = blankEv(kind);
-    ED.dirty = false; paintEditor(); window.scrollTo(0, 0);
-  }
+  // ---------- สร้าง / แก้ไขงาน: ทีละขั้น (2.45.0) ----------
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function inp(k, v, o) { o = o || {}; return '<input type="' + (o.t || 'text') + '" data-e="' + k + '" value="' + esc(v) + '"' + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + '>'; }
   function fld(label, html, cls) { return '<div class="ev-f' + (cls ? ' ' + cls : '') + '"><label class="ev-lb">' + label + '</label>' + html + '</div>'; }
   function chipsPeople(attr, ids, max) {
     return '<div class="ev-chips">' + ids.map(function (id) { return '<span class="ev-chip">' + esc(pName(id) || id) + '<button type="button" data-' + attr + '-rm="' + esc(id) + '" aria-label="เอาออก">✕</button></span>'; }).join('') +
       (ids.length < max ? '<select data-' + attr + '-add><option value="">+ เพิ่ม</option>' + B.people.filter(function (p) { return ids.indexOf(p.id) < 0; }).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '</select>' : '') + '</div>';
   }
+  function blankEv() {
+    var cc = B.certCtx || {};
+    return { id: '', step: 'type', items: [], ev: { preset: '', mods: modsFrom('event'), showCal: false, title: '', sub: '', icon: '🎉', color: B.colors[6], dateFrom: B.today, dateTo: B.today, timeText: '', place: '', host: '', info: '', schedule: [], albumId: '', staff: [],
+      camp: { mode: 'day', below: '', slots: [], bases: [], groups: [], grid: {}, restore: { mode: 'to', n: 0, minPct: 80 }, letter: { title: '', body: '', sign: cc.signName || '', signRole: cc.signRole || '' } } } };
+  }
+  function startEdit(src, step) {
+    if (src) ED = { id: src.ev.id, ev: clone(src.ev), items: clone(src.items), step: step || 'basic' };
+    else ED = blankEv();
+    ED.ev.mods = fixM(ED.ev.mods || modsFrom(ED.ev.preset || 'event')); campEdState();
+    ED.dirty = false; paintEditor(); window.scrollTo(0, 0);
+  }
+  function steps() {
+    var M = ED.ev.mods, S = [];
+    if (!ED.id) S.push(['type', 'ประเภท']);
+    S.push(['basic', 'ข้อมูลงาน'], ['mods', 'องค์ประกอบ']);
+    if (M.ppl) S.push(['ppl', 'ผู้เข้าร่วม']);
+    if (M.items) S.push(['items', 'กิจกรรมย่อย']);
+    if (M.sched || M.groups) S.push(['plan', M.groups ? 'กลุ่ม & กำหนดการ' : 'กำหนดการ']);
+    if (M.cert || M.album || M.letter || M.behav || M.att) S.push(['more', 'ตั้งค่าเพิ่มเติม']);
+    S.push(['review', 'ตรวจทาน']);
+    return S;
+  }
   function paintEditor() {
     paintTabs(false); topAct.hidden = true;
-    var e = ED.ev;
-    if (e.kind === 'camp') return paintCampEditor();
-    var albOpts = '<option value="">— ไม่ผูกอัลบั้ม —</option>' + (B.albums || []).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === e.albumId ? ' selected' : '') + '>' + esc(a.t) + (a.y ? ' (' + esc(a.y) + ')' : '') + '</option>'; }).join('');
+    var S = steps(), i = S.map(function (s) { return s[0]; }).indexOf(ED.step); if (i < 0) { i = 0; ED.step = S[0][0]; }
+    var e = ED.ev, pre = PRE[e.preset];
     body.innerHTML = '<div class="ev-back"><button type="button" class="btn btn-ghost btn-sm" data-ed-cancel>' + ic('fa-arrow-left') + ' ยกเลิก</button></div>' +
-      '<h2 class="ev-edh">' + (ED.id ? 'แก้ไขงานกิจกรรม' : 'สร้างงานกิจกรรม') + '</h2>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-circle-info') + ' ข้อมูลงาน</h3><div class="ev-grid">' +
-        fld('ชื่องานกิจกรรม *', inp('title', e.title, { max: 160, ph: 'เช่น วันคริสต์มาส 2569' }), 'w2') +
+      '<h2 class="ev-edh">' + (ED.id ? 'แก้ไขงาน' : 'สร้างงานใหม่') + (pre ? ' <span class="ev-prechip">' + pre[0] + ' ' + pre[1] + '</span>' : '') + (e.title && ED.id ? '<small>' + esc(e.title) + '</small>' : '') + '</h2>' +
+      '<div class="ev-wz" role="tablist">' + S.map(function (s, j) { var lock = !ED.id && !e.preset && j > 0; return '<button type="button" class="ev-wzs' + (j < i ? ' done' : '') + (j === i ? ' on' : '') + '" data-wz="' + s[0] + '"' + (lock ? ' disabled' : '') + '><b>' + (j < i ? ic('fa-check') : j + 1) + '</b><span>' + s[1] + '</span></button>'; }).join('') + '</div>' +
+      '<div class="ev-wzbar"><i style="width:' + Math.round(i / Math.max(1, S.length - 1) * 100) + '%"></i></div>' +
+      '<div class="ev-step">' + stepHtml(ED.step) + '</div>' +
+      (ED.step === 'type' ? '' : '<div class="ev-savebar">' + (i > 0 ? '<button type="button" class="btn btn-ghost" data-wz-prev>' + ic('fa-arrow-left') + ' ย้อนกลับ</button>' : '') + '<span style="flex:1"></span><button type="button" class="btn btn-secondary" data-ed-draft>' + ic('fa-floppy-disk') + ' บันทึกร่าง</button>' +
+        (ED.step === 'review' ? '<button type="button" class="btn btn-primary" data-ed-save>' + ic('fa-check') + ' บันทึกและไปหน้างาน</button>' : '<button type="button" class="btn btn-primary" data-wz-next>ถัดไป ' + ic('fa-arrow-right') + '</button>') + '</div>');
+  }
+  function stepHtml(k) {
+    var e = ED.ev, M = e.mods, c = campEdState();
+    if (k === 'type') return '<p class="pj-mut">เลือกแบบที่ใกล้เคียงที่สุด — ระบบจะเปิดองค์ประกอบที่เหมาะให้ (ปรับเพิ่ม/ลดเองได้ในขั้นถัดไป)</p><div class="ev-pres">' + Object.keys(PRE).map(function (p) { return '<button type="button" class="ev-pre" data-pre="' + p + '"><span class="e">' + PRE[p][0] + '</span><b>' + PRE[p][1] + '</b><small>' + PRE[p][2] + '</small><span class="m">' + (PRESET_M[p].length > 1 ? PRESET_M[p].map(modName).join(' · ') : 'เลือกเองทั้งหมด') + '</span></button>'; }).join('') + '</div>';
+    if (k === 'basic') {
+      var EM = EMOJI.concat(['⛺', '🏕️', '🧩', '🧭', '🚌']);
+      return '<div class="card"><h3 class="pj-h0">' + ic('fa-circle-info') + ' ข้อมูลงาน</h3><div class="ev-grid">' +
+        fld('ชื่องาน *', inp('title', e.title, { max: 160, ph: M.behav ? 'เช่น ค่ายปรับปรุงพฤติกรรม ภาคเรียนที่ 2/2569' : 'เช่น วันคริสต์มาส 2569' }), 'w2') +
         fld('คำโปรย / ชื่อภาษาอังกฤษ', inp('sub', e.sub, { max: 160, ph: 'เช่น Merry Christmas & Happy New Year' }), 'w2') +
-        fld('วันที่เริ่ม *', inp('dateFrom', e.dateFrom, { t: 'date' })) + fld('วันที่สิ้นสุด', inp('dateTo', e.dateTo, { t: 'date' })) +
+        fld('วันที่เริ่ม *', inp('dateFrom', e.dateFrom, { t: 'date' })) + fld('วันที่สิ้นสุด' + (M.att ? ' <small>(เช็คชื่อ: ไม่เกิน 14 วัน)</small>' : ''), inp('dateTo', e.dateTo, { t: 'date' })) +
         fld('เวลา', inp('timeText', e.timeText, { max: 60, ph: 'เช่น 08:30–15:30 น.' })) + fld('สถานที่', inp('place', e.place, { max: 200, ph: 'เช่น หอประชุมโรงเรียน' })) +
         fld('ผู้จัด / หน่วยงาน', inp('host', e.host, { max: 160, ph: 'เช่น กลุ่มสาระภาษาต่างประเทศ' }), 'w2') +
-        fld('ไอคอนงาน', '<div class="ev-emos">' + EMOJI.map(function (x) { return '<button type="button" class="' + (x === e.icon ? 'on' : '') + '" data-emo="' + x + '">' + x + '</button>'; }).join('') + inp('icon', e.icon, { max: 8 }) + '</div>', 'w2') +
-        fld('สีธีม', '<div class="ev-cols">' + B.colors.map(function (c) { return '<button type="button" class="' + (c === e.color ? 'on' : '') + '" data-col="' + c + '" style="--c:' + c + '" aria-label="สี ' + c + '"></button>'; }).join('') + '</div>', 'w2') +
-        fld('รายละเอียด', '<textarea data-e="info" rows="3" maxlength="4000" placeholder="รายละเอียดงาน วัตถุประสงค์ การแต่งกาย ฯลฯ">' + esc(e.info) + '</textarea>', 'w2') +
-        fld('ทีมงาน <small>(แก้ไขงานและดูรายชื่อได้ · ไม่เกิน 10 คน)</small>', chipsPeople('st', e.staff, 10), 'w2') +
-        fld('อัลบั้มรูป <small>(จากคลังรูปภาพ · หน้ากิจกรรมแสดงเฉพาะอัลบั้มสาธารณะ)</small>', '<select data-e="albumId">' + albOpts + '</select>', 'w2') +
-      '</div></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ <small>' + e.schedule.length + ' ช่วง</small></h3><div class="ev-sch-ed">' +
-        e.schedule.map(function (s, i) { return '<div class="ev-sr"><input type="text" data-sc-t="' + i + '" value="' + esc(s.t) + '" placeholder="08:30" maxlength="11"><input type="text" data-sc-x="' + i + '" value="' + esc(s.x) + '" placeholder="รายการ" maxlength="160"><button type="button" class="icon-btn" data-sc-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
-        '</div><button type="button" class="btn btn-ghost btn-sm" data-sc-add>' + ic('fa-plus') + ' เพิ่มช่วงเวลา</button></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-layer-group') + ' กิจกรรมย่อย / การแข่งขัน <small>' + ED.items.length + ' รายการ</small></h3>' +
-        (ED.items.length ? ED.items.map(function (it, i) {
-          return '<div class="ev-ei" style="--ic:' + esc(it.color) + '"><span class="ev-iic">' + ic(it.icon) + '</span><div class="t"><b>' + esc(it.name) + '</b><small>' + esc([lvTxt(it.levels), KIND[it.kind], it.date ? thD(it.date) + (it.time ? ' ' + it.time : '') : '', it.regTo && it.kind !== 'none' ? 'ปิดรับ ' + thDT(it.regTo) : ''].filter(Boolean).join(' · ')) + (it.n ? ' · <b>' + it.n + ' ผู้สมัคร</b>' : '') + '</small></div>' +
-            '<button type="button" class="icon-btn" data-it-up="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="เลื่อนขึ้น">' + ic('fa-arrow-up') + '</button><button type="button" class="icon-btn" data-it-dn="' + i + '"' + (i < ED.items.length - 1 ? '' : ' disabled') + ' aria-label="เลื่อนลง">' + ic('fa-arrow-down') + '</button>' +
-            '<button type="button" class="btn btn-secondary btn-sm" data-it-ed="' + i + '">' + ic('fa-pen') + ' แก้</button><button type="button" class="icon-btn pj-danger" data-it-rm="' + i + '" aria-label="ลบ">' + ic('fa-trash-can') + '</button></div>';
-        }).join('') : '<div class="pj-mut ev-none">ยังไม่มีรายการ — เช่น ร้องเพลงสากล, ประกวดตกแต่งต้นคริสต์มาส, Spelling Bee</div>') +
-        '<button type="button" class="btn btn-secondary btn-sm" data-it-add>' + ic('fa-plus') + ' เพิ่มกิจกรรมย่อย / การแข่งขัน</button></div>' +
-      '<div class="ev-savebar"><button type="button" class="btn btn-ghost" data-ed-cancel>ยกเลิก</button><button type="button" class="btn btn-primary" data-ed-save>' + ic('fa-floppy-disk') + ' บันทึก</button></div>';
+        fld('ไอคอนงาน', '<div class="ev-emos">' + EM.map(function (x) { return '<button type="button" class="' + (x === e.icon ? 'on' : '') + '" data-emo="' + x + '">' + x + '</button>'; }).join('') + inp('icon', e.icon, { max: 8 }) + '</div>', 'w2') +
+        fld('สีธีม', '<div class="ev-cols">' + B.colors.map(function (col) { return '<button type="button" class="' + (col === e.color ? 'on' : '') + '" data-col="' + col + '" style="--c:' + col + '" aria-label="สี ' + col + '"></button>'; }).join('') + '</div>', 'w2') +
+        fld('รายละเอียด', '<textarea data-e="info" rows="3" maxlength="4000" placeholder="วัตถุประสงค์ การแต่งกาย สิ่งที่ต้องเตรียม ฯลฯ">' + esc(e.info) + '</textarea>', 'w2') +
+        fld('ทีมงาน <small>(แก้ไขงาน · ดูรายชื่อ · เช็คชื่อได้ · ไม่เกิน 10 คน)</small>', chipsPeople('st', e.staff, 10), 'w2') +
+        (M.pub ? fld('', '<label class="ev-sw"><input type="checkbox" data-ecb="showCal"' + (e.showCal ? ' checked' : '') + '> <span><b>แสดงในปฏิทินกิจกรรมล่วงหน้า</b><br><small class="pj-mut">ระหว่างยังไม่เผยแพร่ ปฏิทินสาธารณะจะแสดงเฉพาะชื่องาน + วันที่ ว่า "กำลังเตรียม"</small></span></label>', 'w2') : '') +
+        '</div></div>';
+    }
+    if (k === 'mods') return '<div class="card"><h3 class="pj-h0">' + ic('fa-puzzle-piece') + ' องค์ประกอบของงาน</h3><p class="pj-mut">เปิดเฉพาะที่ใช้ · ปิดแล้วข้อมูลเดิมยังอยู่ (เปิดกลับมาก็เห็นเหมือนเดิม)</p><div class="ev-mods">' +
+      MODS.map(function (m) { var on = !!M[m[0]], forced = (m[0] === 'ppl' && (M.att || M.groups || M.letter || M.behav)) || (m[0] === 'pub' && M.behav); return '<label class="ev-mod' + (on ? ' on' : '') + (forced ? ' dis' : '') + '"><input type="checkbox" data-mod="' + m[0] + '"' + (on ? ' checked' : '') + (forced ? ' disabled' : '') + '><span class="i">' + ic(m[1]) + '</span><span class="t"><b>' + m[2] + '</b><small>' + m[3] + (forced ? '<br><em>' + (m[0] === 'pub' ? 'ปิดอัตโนมัติ — มีคะแนนพฤติกรรม (ข้อมูลส่วนตัว)' : 'เปิดอัตโนมัติ — จำเป็นต่อองค์ประกอบที่เลือก') + '</em>' : '') + '</small></span></label>'; }).join('') + '</div></div>';
+    if (k === 'ppl') {
+      var pc = M.pc;
+      return '<div class="card"><h3 class="pj-h0">' + ic('fa-users') + ' ผู้เข้าร่วม</h3>' +
+        '<label class="ev-sw"><input type="checkbox" data-pc="force"' + (pc.force ? ' checked' : '') + '> <span><b>ครูเพิ่มรายชื่อ (บังคับเข้าร่วม)</b><br><small class="pj-mut">เพิ่มทั้งห้อง / ทั้งระดับ / รายคน' + (M.behav ? ' / ดึงจาก Care Center' : '') + ' ได้ที่หน้างานหลังบันทึก</small></span></label>' +
+        (M.behav ? '' : '<label class="ev-sw" style="margin-top:8px"><input type="checkbox" data-pc="self"' + (pc.self ? ' checked' : '') + (M.pub ? '' : ' disabled') + '> <span><b>เปิดให้นักเรียนสมัครเอง</b><br><small class="pj-mut">' + (M.pub ? 'ที่หน้ากิจกรรมสาธารณะ (เลือกห้อง → เลือกชื่อ)' : 'ต้องเปิด "หน้าสาธารณะ" ก่อน') + '</small></span></label>') +
+        (pc.self && !M.behav ? '<div class="ev-grid" style="margin-top:8px">' + fld('รับเฉพาะระดับชั้น <small>(ไม่เลือก = ทุกระดับ)</small>', '<div class="ev-lvs">' + ['1', '2', '3', '4', '5', '6'].map(function (x) { return '<label><input type="checkbox" data-pclv="' + x + '"' + (pc.levels.indexOf(x) >= 0 ? ' checked' : '') + '> ม.' + x + '</label>'; }).join('') + '</div>', 'w2') +
+          fld('รับทั้งหมด <small>(คน · 0 = ไม่จำกัด)</small>', '<input type="number" data-pc="quotaTotal" min="0" max="2000" value="' + (pc.quotaTotal || 0) + '">') + fld('ห้องละไม่เกิน <small>(คน · 0 = ไม่จำกัด)</small>', '<input type="number" data-pc="quotaRoom" min="0" max="99" value="' + (pc.quotaRoom || 0) + '">') +
+          fld('เปิดรับสมัคร <small>(ว่าง = ทันที)</small>', '<input type="datetime-local" data-pc="regFrom" value="' + esc(pc.regFrom || '') + '">') + fld('ปิดรับสมัคร <small>(ว่าง = ไม่ปิด)</small>', '<input type="datetime-local" data-pc="regTo" value="' + esc(pc.regTo || '') + '">') + '</div>' : '') +
+        (M.items ? '<div class="pj-hint" style="margin-top:10px">' + ic('fa-circle-info') + ' นักเรียนต้องอยู่ในรายชื่อผู้เข้าร่วมก่อน จึงสมัครกิจกรรมย่อยได้</div>' : '') +
+        (M.behav ? '<div class="ev-grid" style="margin-top:10px">' + fld('คะแนนพฤติกรรมที่ต้องเข้าค่าย <small>(ต่ำกว่า · ว่าง = เกณฑ์ "พอใช้" ของ Care Center)</small>', '<input type="number" data-cf="below" value="' + esc(c.below === undefined ? '' : c.below) + '">', 'w2') + '</div>' : '') + '</div>';
+    }
+    if (k === 'items') return '<div class="card"><h3 class="pj-h0">' + ic('fa-layer-group') + ' กิจกรรมย่อย / การแข่งขัน <small>' + ED.items.length + ' รายการ</small></h3>' +
+      (ED.items.length ? ED.items.map(function (it, i) {
+        return '<div class="ev-ei" style="--ic:' + esc(it.color) + '"><span class="ev-iic">' + ic(it.icon) + '</span><div class="t"><b>' + esc(it.name) + '</b><small>' + esc([lvTxt(it.levels), KIND[it.kind], it.date ? thD(it.date) + (it.time ? ' ' + it.time : '') : '', it.regTo && it.kind !== 'none' ? 'ปิดรับ ' + thDT(it.regTo) : ''].filter(Boolean).join(' · ')) + (it.n ? ' · <b>' + it.n + ' ผู้สมัคร</b>' : '') + '</small></div>' +
+          '<button type="button" class="icon-btn" data-it-up="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="เลื่อนขึ้น">' + ic('fa-arrow-up') + '</button><button type="button" class="icon-btn" data-it-dn="' + i + '"' + (i < ED.items.length - 1 ? '' : ' disabled') + ' aria-label="เลื่อนลง">' + ic('fa-arrow-down') + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-it-ed="' + i + '">' + ic('fa-pen') + ' แก้</button><button type="button" class="icon-btn pj-danger" data-it-rm="' + i + '" aria-label="ลบ">' + ic('fa-trash-can') + '</button></div>';
+      }).join('') : '<div class="pj-mut ev-none">ยังไม่มีรายการ — เช่น ร้องเพลงสากล, ประกวดตกแต่งต้นคริสต์มาส, Spelling Bee</div>') +
+      '<button type="button" class="btn btn-secondary btn-sm" data-it-add>' + ic('fa-plus') + ' เพิ่มกิจกรรมย่อย / การแข่งขัน</button></div>';
+    if (k === 'plan') {
+      var days = campDays(), h = '';
+      var dayOpt = function (v) { return '<option value="">ทุกวัน</option>' + days.map(function (d, i) { return '<option value="' + d + '"' + (d === v ? ' selected' : '') + '>วันที่ ' + (i + 1) + ' · ' + thShort(d) + '</option>'; }).join(''); };
+      if (M.groups) {
+        h += '<div class="card"><h3 class="pj-h0">' + ic('fa-people-group') + ' กลุ่ม <small>' + c.groups.length + '</small></h3>' +
+          c.groups.map(function (g, i) { return '<div class="ev-sr"><input type="color" data-gc="' + i + '" value="' + esc(g.c || '#0d9488') + '" style="width:44px;height:38px;padding:2px"><input type="text" data-gn="' + i + '" value="' + esc(g.n) + '" maxlength="40" placeholder="ชื่อกลุ่ม เช่น กลุ่มสีแดง"><button type="button" class="icon-btn" data-g-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-g-add>' + ic('fa-plus') + ' เพิ่มกลุ่ม</button></div>' +
+          '<div class="card"><h3 class="pj-h0">' + ic('fa-flag') + ' ฐานกิจกรรม <small>' + c.bases.length + '</small></h3>' +
+          c.bases.map(function (b, i) { return '<div class="ev-base"><div class="ev-sr"><input type="text" data-bn="' + i + '" value="' + esc(b.n) + '" maxlength="80" placeholder="ชื่อฐาน เช่น ฐานวินัย"><button type="button" class="icon-btn" data-b-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>' + '<div class="ev-lb" style="font-weight:600;font-size:.84rem">ครูประจำฐาน (เช็คชื่อได้)</div>' + chipsPeople('b' + i, b.staff || [], 6) + '</div>'; }).join('') +
+          '<button type="button" class="btn btn-ghost btn-sm" data-b-add>' + ic('fa-plus') + ' เพิ่มฐาน</button></div>';
+      }
+      if (M.sched && slotMode(M)) {
+        var Bs = M.groups ? c.bases : [];
+        h += '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ <small>' + c.slots.length + ' ช่วง' + (M.att && c.mode === 'act' ? ' · เช็คชื่อทุกช่วง' : '') + '</small></h3>' +
+          (c.slots.length && Bs.length && c.groups.length ? '<p class="pj-mut" style="font-size:.86rem">เลือกกลุ่มที่อยู่แต่ละฐานในแต่ละช่วงเวลา (หมุนฐาน)</p>' : '') +
+          '<div class="pj-tw"><table class="pj-t ev-t ev-slot-t"><thead><tr><th>วัน</th><th>เวลา</th><th>กิจกรรม</th>' + Bs.map(function (b) { return '<th>' + esc(b.n || 'ฐาน') + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+          c.slots.map(function (s, i) { var row = c.grid[s.id] || {}; return '<tr><td><select data-sd="' + i + '">' + dayOpt(s.day) + '</select></td><td><input type="text" data-stt="' + i + '" value="' + esc(s.t) + '" maxlength="20" placeholder="08:30" style="width:90px"></td><td><input type="text" data-sx="' + i + '" value="' + esc(s.x) + '" maxlength="120" placeholder="กิจกรรม" style="min-width:180px"></td>' +
+            Bs.map(function (b) { return '<td><select data-cell="' + esc(s.id) + '|' + esc(b.id) + '"><option value="">—</option>' + c.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (row[b.id] === g.id ? ' selected' : '') + '>' + esc(g.n) + '</option>'; }).join('') + '</select></td>'; }).join('') +
+            '<td><button type="button" class="icon-btn" data-s-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-s-add>' + ic('fa-plus') + ' เพิ่มช่วงเวลา</button>' + (Bs.length && c.groups.length && c.slots.length ? ' <button type="button" class="btn btn-ghost btn-sm" data-s-rot>' + ic('fa-arrows-rotate') + ' หมุนฐานอัตโนมัติ</button>' : '') + '</div>';
+      } else if (M.sched) {
+        h += '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ <small>' + e.schedule.length + ' ช่วง</small></h3><div class="ev-sch-ed">' +
+          e.schedule.map(function (s, i) { return '<div class="ev-sr"><input type="text" data-sc-t="' + i + '" value="' + esc(s.t) + '" placeholder="08:30" maxlength="11"><input type="text" data-sc-x="' + i + '" value="' + esc(s.x) + '" placeholder="รายการ" maxlength="160"><button type="button" class="icon-btn" data-sc-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
+          '</div><button type="button" class="btn btn-ghost btn-sm" data-sc-add>' + ic('fa-plus') + ' เพิ่มช่วงเวลา</button></div>';
+      }
+      return h;
+    }
+    if (k === 'more') {
+      var rs = c.restore, L = c.letter, cc = M.cc, albOpts = '<option value="">— ไม่ผูกอัลบั้ม —</option>' + (B.albums || []).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === e.albumId ? ' selected' : '') + '>' + esc(a.t) + (a.y ? ' (' + esc(a.y) + ')' : '') + '</option>'; }).join('');
+      return (M.att ? '<div class="card"><h3 class="pj-h0">' + ic('fa-clipboard-check') + ' การเช็คชื่อ</h3><div class="ev-seg"><button type="button" class="' + (c.mode !== 'act' ? 'on' : '') + '" data-cmode="day">รายวัน</button><button type="button" class="' + (c.mode === 'act' ? 'on' : '') + '" data-cmode="act">รายกิจกรรม (ทุกช่วงในกำหนดการ)</button></div></div>' : '') +
+        (M.cert ? '<div class="card"><h3 class="pj-h0">' + ic('fa-award') + ' เกณฑ์ได้เกียรติบัตร</h3><div class="ev-seg ev-seg-w">' + (M.items ? '<button type="button" data-ccm="result" class="' + (cc.mode === 'result' ? 'on' : '') + '">ตามผลการแข่งขัน</button>' : '') + (M.ppl ? '<button type="button" data-ccm="pct" class="' + (cc.mode === 'pct' ? 'on' : '') + '">ตาม % การเข้าร่วม</button><button type="button" data-ccm="manual" class="' + (cc.mode === 'manual' ? 'on' : '') + '">ครูเลือกเองรายคน</button>' : '') + '</div>' +
+          (cc.mode === 'pct' ? '<div class="ev-grid" style="margin-top:8px">' + fld('เข้าร่วมอย่างน้อย (%)', '<input type="number" data-cc="pct" min="0" max="100" value="' + (cc.pct == null ? 80 : cc.pct) + '">') + '</div><p class="pj-mut" style="font-size:.86rem">ปรับรายคนได้ภายหลัง (ให้ได้ / ไม่ให้) ที่แท็บผล & เกียรติบัตร' + (M.att ? '' : ' · ไม่มีเช็คชื่อ = ได้ทุกคน') + '</p>' : '') + '</div>' : '') +
+        (M.album ? '<div class="card"><h3 class="pj-h0">' + ic('fa-images') + ' อัลบั้มรูป</h3><select data-e="albumId">' + albOpts + '</select><p class="pj-mut" style="font-size:.86rem">จากคลังรูปภาพ · หน้ากิจกรรมแสดงเฉพาะอัลบั้มสาธารณะ</p></div>' : '') +
+        (M.behav ? '<div class="card"><h3 class="pj-h0">' + ic('fa-arrow-trend-up') + ' การคืนคะแนน</h3><div class="ev-grid">' +
+          fld('วิธีเริ่มต้น', '<select data-cf="rmode"><option value="to"' + (rs.mode !== 'add' ? ' selected' : '') + '>คืนถึงเกณฑ์</option><option value="add"' + (rs.mode === 'add' ? ' selected' : '') + '>เพิ่มคนละ N คะแนน</option></select>') +
+          fld('คะแนน <small>(คืนถึง = 0 ใช้เกณฑ์พอใช้)</small>', '<input type="number" data-cf="rn" min="0" max="500" value="' + (rs.n || 0) + '">') +
+          fld('เกณฑ์ผ่าน <small>(% เข้าร่วม)</small>', '<input type="number" data-cf="rpct" min="0" max="100" value="' + (rs.minPct || 0) + '">') + '</div></div>' : '') +
+        (M.letter ? '<div class="card"><h3 class="pj-h0">' + ic('fa-envelope-open-text') + ' หนังสือผู้ปกครอง</h3><div class="ev-grid">' +
+          fld('เรื่อง', '<input type="text" data-cf="ltitle" maxlength="160" value="' + esc(L.title || '') + '" placeholder="' + (M.behav ? 'ขอแจ้งให้นักเรียนเข้าร่วมค่ายปรับปรุงพฤติกรรม' : 'ขออนุญาตให้นักเรียนเข้าร่วมกิจกรรม') + '">', 'w2') +
+          fld('ข้อความเพิ่มเติม <small>(เช่น สิ่งที่ต้องเตรียม การแต่งกาย)</small>', '<textarea data-cf="lbody" rows="3" maxlength="3000">' + esc(L.body || '') + '</textarea>', 'w2') +
+          fld('ผู้ลงนาม', '<input type="text" data-cf="lsign" maxlength="160" value="' + esc(L.sign || '') + '">') + fld('ตำแหน่ง', '<input type="text" data-cf="lrole" maxlength="160" value="' + esc(L.signRole || '') + '">') + '</div></div>' : '');
+    }
+    if (k === 'review') {
+      var ck = [], ok = function (b, t, step) { ck.push('<div class="ev-ck ' + (b === true ? 'y' : b === false ? 'n' : 'w') + '">' + ic(b === true ? 'fa-circle-check' : b === false ? 'fa-circle-xmark' : 'fa-circle-exclamation') + '<span>' + t + '</span>' + (step && b !== true ? '<button type="button" class="btn btn-ghost btn-sm" data-wz="' + step + '">ไปแก้</button>' : '') + '</div>'); };
+      ok(!!e.title.trim(), 'ชื่องาน' + (e.title ? ': <b>' + esc(e.title) + '</b>' : ' — ยังไม่ได้ใส่'), 'basic');
+      ok(!!e.dateFrom, 'วันที่: ' + esc(thRange(e.dateFrom, e.dateTo) || '—'), 'basic');
+      ok(e.place ? true : null, 'สถานที่: ' + esc(e.place || 'ยังไม่ระบุ (ไม่บังคับ)'), 'basic');
+      if (M.items) ok(ED.items.length ? true : (M.ppl ? null : false), 'กิจกรรมย่อย ' + ED.items.length + ' รายการ' + (ED.items.length ? '' : ' — ต้องมีอย่างน้อย 1 รายการก่อนส่ง'), 'items');
+      if (M.ppl) ok(true, 'ผู้เข้าร่วม: ' + [M.pc.force ? 'ครูเพิ่มรายชื่อ' : '', M.pc.self ? 'เปิดให้สมัครเอง' + (M.pc.quotaTotal ? ' (รับ ' + M.pc.quotaTotal + ' คน)' : '') : ''].filter(Boolean).join(' + ') + ' · เพิ่มรายชื่อได้ที่หน้างาน', 'ppl');
+      if (M.groups) ok(c.groups.length ? true : null, 'กลุ่ม ' + c.groups.length + ' · ฐาน ' + c.bases.length, 'plan');
+      if (M.sched) ok((slotMode(M) ? c.slots.length : e.schedule.length) ? true : null, 'กำหนดการ ' + (slotMode(M) ? c.slots.length : e.schedule.length) + ' ช่วง', 'plan');
+      if (M.cert) ok(true, 'เกียรติบัตร: ' + (M.cc.mode === 'result' ? 'ตามผลการแข่งขัน' : M.cc.mode === 'manual' ? 'ครูเลือกเอง' : 'เข้าร่วม ≥ ' + M.cc.pct + '%'), 'more');
+      if (M.album) ok(e.albumId ? true : null, 'อัลบั้มรูป: ' + (e.albumId ? 'ผูกแล้ว' : 'ยังไม่ผูก (ผูกภายหลังได้)'), 'more');
+      if (M.survey) ok(true, 'แบบประเมินความพึงพอใจ — ตั้งค่าข้อคำถาม / หน้าตา / QR ได้ที่หน้างาน');
+      if (M.report) ok(true, 'รายงานโครงการ — กรอกและดาวน์โหลด Word / PDF ได้ที่หน้างาน');
+      ok(M.pub ? true : null, M.pub ? 'แสดงหน้าสาธารณะเมื่อได้รับอนุมัติ' + (e.showCal ? ' · ปฏิทินแสดง "กำลังเตรียม" ตั้งแต่ตอนนี้' : '') : 'ไม่แสดงหน้าสาธารณะ', 'mods');
+      return '<div class="card"><h3 class="pj-h0">' + ic('fa-list-check') + ' ตรวจทานก่อนบันทึก</h3><div class="ev-cks">' + ck.join('') + '</div><p class="pj-mut" style="margin-top:10px">บันทึกแล้วเป็น "ฉบับร่าง" — ' + (R().manage ? 'กดเผยแพร่ / อนุมัติที่หน้างานเมื่อพร้อม' : 'กด "ส่งขออนุมัติ" ที่หน้างานเมื่อพร้อม') + '</p></div>';
+    }
+    return '';
   }
   function readEd() {
+    if (!ED) return;
     body.querySelectorAll('[data-e]').forEach(function (x) { ED.ev[x.getAttribute('data-e')] = x.value; });
-    if (ED.ev.kind === 'camp') readCamp();
+    body.querySelectorAll('[data-ecb]').forEach(function (x) { ED.ev[x.getAttribute('data-ecb')] = x.checked; });
+    var M = ED.ev.mods;
+    body.querySelectorAll('[data-pc]').forEach(function (x) { var k = x.getAttribute('data-pc'); M.pc[k] = x.type === 'checkbox' ? x.checked : x.type === 'number' ? (Number(x.value) || 0) : x.value; });
+    if (body.querySelector('[data-pclv]')) M.pc.levels = Array.prototype.filter.call(body.querySelectorAll('[data-pclv]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-pclv'); });
+    body.querySelectorAll('[data-cc]').forEach(function (x) { M.cc[x.getAttribute('data-cc')] = Number(x.value) || 0; });
+    readCamp();
     body.querySelectorAll('[data-sc-t]').forEach(function (x) { var i = +x.getAttribute('data-sc-t'); if (ED.ev.schedule[i]) ED.ev.schedule[i].t = x.value; });
     body.querySelectorAll('[data-sc-x]').forEach(function (x) { var i = +x.getAttribute('data-sc-x'); if (ED.ev.schedule[i]) ED.ev.schedule[i].x = x.value; });
   }
-  async function saveEd() {
+  function stepOk(k) {
+    var e = ED.ev;
+    if (k === 'basic') {
+      if (!e.title.trim()) { showToast('กรุณาใส่ชื่องาน', true); var t = body.querySelector('[data-e="title"]'); if (t) t.focus(); return false; }
+      if (!e.dateFrom) { showToast('กรุณาเลือกวันที่เริ่ม', true); return false; }
+      if (e.dateTo && e.dateTo < e.dateFrom) { showToast('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม', true); return false; }
+      if (e.mods.att && campDays().length && (e.dateTo || e.dateFrom) > campDays()[campDays().length - 1]) { showToast('งานที่มีการเช็คชื่อ ยาวได้ไม่เกิน 14 วัน', true); return false; }
+    }
+    return true;
+  }
+  function go(dir) {
+    var S = steps().map(function (s) { return s[0]; }), i = S.indexOf(ED.step);
+    if (dir > 0 && !stepOk(ED.step)) return;
+    ED.step = S[Math.max(0, Math.min(S.length - 1, i + dir))]; paintEditor(); window.scrollTo(0, 0);
+  }
+  async function saveEd(stay) {
     readEd();
-    var r = await withProgress('กำลังบันทึก', function () { return apiCall('evSave', { id: ED.id, ev: ED.ev, items: ED.items }); }, { successLabel: 'บันทึกแล้ว' });
+    if (!ED.ev.title.trim() || !ED.ev.dateFrom) { ED.step = 'basic'; paintEditor(); stepOk('basic'); return; }
+    ED.ev.kind = ED.ev.mods.behav ? 'camp' : 'event';
+    var r = await withProgress('กำลังบันทึก', function () { return apiCall('evSave', { id: ED.id, ev: ED.ev, items: ED.items }); }, { successLabel: stay ? 'บันทึกร่างแล้ว' : 'บันทึกแล้ว' });
     if (!r.ok) return;
-    CUR = r.data; ED = null; B = await apiCall('evBoot', {}).catch(function () { return B; });
-    if (location.hash !== '#ev=' + CUR.ev.id) { history.replaceState(null, '', '#ev=' + CUR.ev.id); }
+    CUR = r.data; B = await apiCall('evBoot', {}).catch(function () { return B; });
+    if (stay) { ED.id = CUR.ev.id; ED.items = clone(CUR.items); ED.ev.camp = clone(CUR.ev.camp); ED.ev.mods = fixM(clone(CUR.ev.mods)); campEdState(); paintEditor(); return; }
+    ED = null; CT.tab = ''; PEND = CUR.ev.id;
     paintEv(); window.scrollTo(0, 0);
+    // ป็อปอัปความคืบหน้าใช้ประวัติเบราว์เซอร์ (ปุ่ม Back ปิดป็อปอัป) — ตั้ง #ev= หลังป็อปอัปปิดแล้ว ไม่งั้นถูกย้อนทับ
+    setTimeout(function () { if (PEND && location.hash !== '#ev=' + PEND) history.replaceState(null, '', '#ev=' + PEND); PEND = null; }, 700);
   }
 
   // ---------- ฟอร์มกิจกรรมย่อย ----------
@@ -336,10 +515,10 @@
   // ---------- เหตุการณ์ ----------
   tabsEl.addEventListener('click', function (ev) { var b = ev.target.closest('[data-ev-tab]'); if (!b) return; st.tab = b.getAttribute('data-ev-tab'); route(); });
   topAct.addEventListener('click', function (ev) {
-    var camp = !!ev.target.closest('[data-ev-newcamp]');
-    if (ev.target.closest('[data-ev-new]') || camp) { if (location.hash) history.replaceState(null, '', location.pathname); startEdit(null, camp ? 'camp' : 'event'); }
+    if (ev.target.closest('[data-ev-new]')) { if (location.hash) history.replaceState(null, '', location.pathname); startEdit(null); }
   });
-  window.addEventListener('hashchange', function () { if (ED) return; route(); });
+  var PEND = null;
+  window.addEventListener('hashchange', function () { if (ED || PEND) return; route(); });
   body.addEventListener('change', function (ev) {
     var s = ev.target.closest('[data-st-add]'); if (s && s.value && ED) { readEd(); ED.ev.staff.push(s.value); paintEditor(); return; }
     if (ev.target.matches('[data-e="icon"]') && ED) { readEd(); paintEditor(); }
@@ -381,8 +560,14 @@
     }
     // ตัวแก้ไข
     if (!ED) return;
-    if (t.closest('[data-ed-cancel]')) { readEd(); ED = null; route(); return; }
-    if (t.closest('[data-ed-save]')) { saveEd(); return; }
+    if (t.closest('[data-ed-cancel]')) { readEd(); if (!(await askConfirm('ออกจากหน้าแก้ไข? ข้อมูลที่ยังไม่ได้บันทึกจะหาย', 'ออก'))) return; var back = ED.id; ED = null; if (back) { if (location.hash !== '#ev=' + back) history.replaceState(null, '', '#ev=' + back); openEv(back); } else route(); return; }
+    if (t.closest('[data-ed-save]')) { saveEd(false); return; }
+    if (t.closest('[data-ed-draft]')) { saveEd(true); return; }
+    if ((b = t.closest('[data-pre]'))) { var pk = b.getAttribute('data-pre'); ED.ev.preset = pk; ED.ev.mods = modsFrom(pk); ED.ev.icon = PRE[pk][0]; ED.ev.color = pk === 'behav' ? '#0d9488' : pk === 'camp' ? '#16a34a' : ED.ev.color; ED.step = 'basic'; paintEditor(); return; }
+    if ((b = t.closest('[data-wz]')) && !b.disabled) { readEd(); var to = b.getAttribute('data-wz'), S0 = steps().map(function (s) { return s[0]; }); if (S0.indexOf(to) > S0.indexOf(ED.step) && !stepOk(ED.step)) return; ED.step = to; paintEditor(); window.scrollTo(0, 0); return; }
+    if (t.closest('[data-wz-next]')) { readEd(); go(1); return; }
+    if (t.closest('[data-wz-prev]')) { readEd(); go(-1); return; }
+    if ((b = t.closest('[data-ccm]'))) { readEd(); ED.ev.mods.cc.mode = b.getAttribute('data-ccm'); paintEditor(); return; }
     if ((b = t.closest('[data-emo]'))) { readEd(); ED.ev.icon = b.getAttribute('data-emo'); paintEditor(); return; }
     if ((b = t.closest('[data-col]'))) { readEd(); ED.ev.color = b.getAttribute('data-col'); paintEditor(); return; }
     if ((b = t.closest('[data-st-rm]'))) { readEd(); ED.ev.staff = ED.ev.staff.filter(function (x) { return x !== b.getAttribute('data-st-rm'); }); paintEditor(); return; }
@@ -422,78 +607,102 @@
   }
 
   // ---------- ออกเกียรติบัตร (สร้างชุดในคลังเกียรติบัตร + สร้างไฟล์ภาพอัตโนมัติ) ----------
+  // ---------- ผล & เกียรติบัตร (2.45.0) ----------
+  function certPeople() {
+    var M = MD(), cc = M.cc || {}, D = cmp();
+    return D.people.map(function (x) {
+      var s = attStat(x.id), auto = cc.mode === 'manual' ? false : (!M.att || s.pct === null ? true : s.pct >= (cc.pct || 0));
+      return { x: x, s: s, auto: auto, ok: x.cert === true || (x.cert === null && auto) };
+    });
+  }
+  function certTab() {
+    var e = CUR.ev, M = MD(), cc = M.cc || {}, c = CUR.can, h = '';
+    var nRes = CUR.regs.filter(function (g) { return !g.out && g.result; }).length, nLive = CUR.regs.filter(function (g) { return !g.out; }).length;
+    if (M.items) h += '<div class="card"><h3 class="pj-h0">' + ic('fa-ranking-star') + ' ผลการแข่งขัน</h3><div class="ev-resrow"><span>' + ic('fa-list-check') + ' บันทึกผลแล้ว <b>' + nRes + '</b> / ' + nLive + ' รายการ <small class="pj-mut">(กด "บันทึกผล" ในแต่ละกิจกรรมย่อย ที่แท็บกิจกรรมย่อย)</small></span></div>' +
+      (M.pub ? '<label class="ev-sw" style="margin-top:10px"><input type="checkbox" id="evResPub"' + (e.resPub ? ' checked' : '') + (e.status === 'approved' ? '' : ' disabled') + '> <span><b>ประกาศผลที่หน้าสาธารณะ</b><br><small class="pj-mut">แสดงผู้ได้รางวัลในหน้ากิจกรรมของนักเรียน' + (e.status === 'approved' ? '' : ' (เผยแพร่งานก่อน)') + '</small></span></label>' : '') + '</div>';
+    if (!M.cert) return h;
+    var rule = cc.mode === 'result' ? 'ตามผลการแข่งขัน (ผู้ได้รางวัล / ทุกคนที่สมัคร)' : cc.mode === 'manual' ? 'ครูเลือกเองรายคน' : 'เข้าร่วมอย่างน้อย ' + (cc.pct || 0) + '%' + (M.att ? ' ของการเช็คชื่อ' : ' (ไม่มีเช็คชื่อ = ได้ทุกคน)');
+    h += '<div class="card"><h3 class="pj-h0">' + ic('fa-award') + ' เกียรติบัตร</h3><p class="pj-mut">เกณฑ์: <b>' + esc(rule) + '</b> · เปลี่ยนได้ที่ "แก้ไข" › ตั้งค่าเพิ่มเติม</p>' +
+      '<div class="ev-acts">' + (e.certId ? '<a class="btn btn-secondary btn-sm" href="certs.html">' + ic('fa-award') + ' ออกเกียรติบัตรแล้ว — ดูในคลังเกียรติบัตร</a>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-cert>' + ic('fa-award') + ' ออกเกียรติบัตร</button>') + '</div>';
+    if (cc.mode !== 'result' && M.ppl) {
+      var P = certPeople(), n = P.filter(function (p) { return p.ok; }).length;
+      h += '<div class="ev-rh"><b>ได้เกียรติบัตร ' + n + ' / ' + P.length + ' คน</b></div>' + (P.length ? '<div class="pj-tw"><table class="pj-t ev-t"><thead><tr><th>#</th><th>ห้อง</th><th>ชื่อ-สกุล</th>' + (M.att ? '<th>เข้าร่วม</th>' : '') + '<th>ผล</th><th>กำหนดเอง</th></tr></thead><tbody>' +
+        P.map(function (p, i) { var x = p.x; return '<tr' + (p.ok ? '' : ' class="out"') + '><td>' + (i + 1) + '</td><td class="nw">' + esc(x.roomName) + '</td><td>' + esc(x.name) + '</td>' + (M.att ? '<td class="nw">' + (p.s.pct === null ? '<span class="pj-mut">—</span>' : p.s.ok + '/' + p.s.n + ' (' + p.s.pct + '%)') + '</td>' : '') +
+          '<td>' + (p.ok ? '<span class="ev-res r0">' + ic('fa-check') + ' ได้</span>' : '<span class="pj-mut">ไม่ได้</span>') + '</td><td><select data-pcert="' + esc(x.id) + '"' + (c.edit ? '' : ' disabled') + '><option value=""' + (x.cert === null ? ' selected' : '') + '>ตามเกณฑ์ (' + (p.auto ? 'ได้' : 'ไม่ได้') + ')</option><option value="1"' + (x.cert === true ? ' selected' : '') + '>ให้ได้</option><option value="0"' + (x.cert === false ? ' selected' : '') + '>ไม่ให้</option></select></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="pj-mut ev-none">ยังไม่มีผู้เข้าร่วม</div>');
+    }
+    return h + '</div>';
+  }
+  var CTPL = null; // เทมเพลตที่เลือกล่าสุด
   async function certModal() {
-    var e = CUR.ev, cc = B.certCtx || {}, t = {}; try { t = (await currentAcademicTerm()) || {}; } catch (x) { t = {}; }
+    var e = CUR.ev, M = MD(), cc0 = M.cc || {}, cc = B.certCtx || {}, t = {}; try { t = (await currentAcademicTerm()) || {}; } catch (x) { t = {}; }
+    var res = cc0.mode === 'result' || !M.ppl;
     var win = CUR.regs.filter(function (g) { return !g.out && g.result && g.result !== 'เข้าร่วม'; }), all = CUR.regs.filter(function (g) { return !g.out; });
+    var pp = res ? [] : certPeople().filter(function (p) { return p.ok; });
+    if (!CTPL) CTPL = CertTpl.PRESETS[0];
     var m = document.createElement('div'); m.className = 'modal-backdrop';
     m.innerHTML = '<div class="modal-box ev-mbox ev-imodal" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-award') + ' ออกเกียรติบัตร: ' + esc(e.title) + '</h3>' +
-      '<p class="pj-mut">ระบบสร้างเกียรติบัตรภายในโรงเรียน (ออกเลขที่ให้) ในคลังเกียรติบัตร พร้อมไฟล์ภาพเกียรติบัตรรายคน · นักเรียนค้นหาได้ที่หน้าค้นหาเกียรติบัตร · ครูผู้รับผิดชอบจะเป็น "ครูผู้ฝึกสอน" (ขึ้นในผลงานนักเรียนของครู)</p>' +
-      '<label class="ev-lb">ออกให้ใคร</label><div class="ev-seg"><button type="button" class="on" data-who="win">ผู้ได้รางวัล (' + win.length + ')</button><button type="button" data-who="all">ทุกคนที่สมัคร (' + all.length + ')</button></div>' +
-      '<p class="pj-mut" style="font-size:.84rem;margin:6px 0 0">"ทุกคน" = คนที่ยังไม่มีผลหรือผล "เข้าร่วม" ได้เกียรติบัตรเข้าร่วมกิจกรรม</p>' +
+      '<p class="pj-mut">สร้างเกียรติบัตรภายในโรงเรียน (ออกเลขที่ให้) ในคลังเกียรติบัตร พร้อมไฟล์รายคน · นักเรียนค้นหาได้ที่หน้าค้นหาเกียรติบัตร' + (M.items ? ' · ครูผู้รับผิดชอบรายการจะเป็น "ครูผู้ฝึกสอน"' : '') + '</p>' +
+      (res ? '<label class="ev-lb">ออกให้ใคร</label><div class="ev-seg"><button type="button" class="on" data-who="win">ผู้ได้รางวัล (' + win.length + ')</button><button type="button" data-who="all">ทุกคนที่สมัคร (' + all.length + ')</button></div>' +
+        '<p class="pj-mut" style="font-size:.84rem;margin:6px 0 0">"ทุกคน" = คนที่ยังไม่มีผลหรือผล "เข้าร่วม" ได้เกียรติบัตรเข้าร่วมกิจกรรม</p>' : '<p><b>ผู้ได้รับ ' + pp.length + ' คน</b> <small class="pj-mut">(ตามเกณฑ์ในแท็บผล & เกียรติบัตร)</small></p>') +
+      '<label class="ev-lb">เทมเพลต</label><div class="ev-tplrow"><span id="ecTpl"><b>' + esc(CTPL.name) + '</b> <small class="pj-mut">' + (CTPL.scope === 'global' ? 'เทมเพลตกลาง' : CTPL.scope === 'preset' ? 'สำเร็จรูป' : 'ของฉัน') + '</small></span><button type="button" class="btn btn-ghost btn-sm" data-tpl>' + ic('fa-swatchbook') + ' เลือก / สร้างเทมเพลต</button></div>' +
       '<div class="ev-grid" style="margin-top:6px">' +
       fld('วันที่ในเกียรติบัตร', '<input type="date" id="ecDate" value="' + esc(e.dateTo || e.dateFrom) + '">') +
       fld('ปีการศึกษา / ภาคเรียน', '<div style="display:flex;gap:6px"><input type="text" id="ecYear" value="' + esc(e.year || t.year || '') + '" maxlength="4" style="width:90px"><select id="ecSem"><option value="1"' + (String(t.semester) === '1' ? ' selected' : '') + '>ภาคเรียนที่ 1</option><option value="2"' + (String(t.semester) !== '1' ? ' selected' : '') + '>ภาคเรียนที่ 2</option></select></div>') +
       fld('กลุ่มบริหารงาน *', '<select id="ecDept"><option value="">— เลือก —</option>' + (cc.departments || []).map(function (d) { return '<option' + (d === cc.myDept ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select>', 'w2') +
       fld('ผู้ลงนาม', '<input type="text" id="ecSign" maxlength="120" value="' + esc(cc.signName || '') + '" placeholder="ชื่อ-สกุล">') +
       fld('ตำแหน่ง', '<input type="text" id="ecRole" maxlength="160" value="' + esc(cc.signRole || '') + '">') +
-      fld('', '<label class="ev-sw"><input type="checkbox" id="ecImg" checked> <span>สร้างไฟล์ภาพเกียรติบัตรอัตโนมัติ (อัปเข้าคลังให้เลย)<br><small class="pj-mut">ไม่เลือก = จองเลขอย่างเดียว แล้วอัปไฟล์เองทีหลัง</small></span></label>', 'w2') +
+      fld('ชนิดไฟล์', '<div class="ev-seg"><button type="button" class="on" data-fmt="jpg">JPG (ไฟล์เล็ก)</button><button type="button" data-fmt="pdf">PDF (คมกว่า)</button></div>') +
+      fld('', '<label class="ev-sw"><input type="checkbox" id="ecQr" checked> <span>ใส่ QR ตรวจสอบ <small class="pj-mut">(ถ้าเทมเพลตมีช่อง QR)</small></span></label>') +
+      fld('', '<label class="ev-sw"><input type="checkbox" id="ecImg" checked> <span>สร้างไฟล์เกียรติบัตรอัตโนมัติ (อัปเข้าคลังให้เลย)<br><small class="pj-mut">ไม่เลือก = จองเลขอย่างเดียว แล้วอัปไฟล์เองทีหลัง</small></span></label>', 'w2') +
       '</div><div id="ecPrev" class="ev-cprev"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-prev>' + ic('fa-eye') + ' ดูตัวอย่าง</button><span class="pj-sp" style="flex:1"></span><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-go>' + ic('fa-award') + ' ออกเกียรติบัตร</button></div></div>';
     document.body.appendChild(m); showModalEl(m);
-    var who = 'win', close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
+    var who = 'win', fmt = 'jpg', close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
     function people() {
-      var src = who === 'win' ? win : all, out = [];
+      var out = [];
+      if (!res) { pp.forEach(function (p) { out.push({ it: null, g: null, res: '', name: p.x.name, cls: p.x.roomName, code: '' }); }); return out; }
+      var src = who === 'win' ? win : all;
       CUR.items.forEach(function (it) {
         src.filter(function (g) { return g.itemId === it.id; }).forEach(function (g) {
-          var res = g.result && g.result !== 'เข้าร่วม' ? g.result : '';
-          g.members.forEach(function (mm) { out.push({ it: it, g: g, res: res, name: mm.n, cls: g.roomName, code: mm.c || '' }); });
+          var r = g.result && g.result !== 'เข้าร่วม' ? g.result : '';
+          g.members.forEach(function (mm) { out.push({ it: it, g: g, res: r, name: mm.n, cls: g.roomName, code: mm.c || '' }); });
         });
       });
       return out;
     }
-    function opts() { return { school: cc.school || '', event: e.title, date: m.querySelector('#ecDate').value, sign: m.querySelector('#ecSign').value.trim(), role: m.querySelector('#ecRole').value.trim(), color: e.color || '#2563eb' }; }
+    function dataOf(x) { var o = m.querySelector('#ecDate').value; return { name: x.name, cls: x.cls, place: x.res, award: x.res ? '' : 'เข้าร่วมกิจกรรม', comp: x.it ? (x.it.kind === 'none' ? 'กิจกรรม ' : 'การแข่งขัน ') + x.it.name + (x.g && x.g.team ? ' (ทีม ' + x.g.team + ')' : '') : '', act: e.title, date: o, school: cc.school || '', signName: m.querySelector('#ecSign').value.trim(), signRole: m.querySelector('#ecRole').value.trim() }; }
     m.addEventListener('click', async function (ev) {
       var t2 = ev.target, b;
       if (t2.closest('[data-x]') || t2 === m) return close();
       if ((b = t2.closest('[data-who]'))) { who = b.getAttribute('data-who'); m.querySelectorAll('[data-who]').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+      if ((b = t2.closest('[data-fmt]'))) { fmt = b.getAttribute('data-fmt'); m.querySelectorAll('[data-fmt]').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+      if (t2.closest('[data-tpl]')) { var tp = await CertTpl.pick({ title: 'เลือกเทมเพลตเกียรติบัตร' }); if (tp) { CTPL = tp; m.querySelector('#ecTpl').innerHTML = '<b>' + esc(tp.name) + '</b>'; m.querySelector('#ecPrev').innerHTML = ''; } return; }
       if (t2.closest('[data-prev]')) {
-        var P = people(); if (!P.length) { showToast('ยังไม่มีผู้ได้รางวัล — บันทึกผลก่อน หรือเลือก "ทุกคนที่สมัคร"', true); return; }
-        var cv = await drawCert(P[0], 'บนค. ' + (m.querySelector('#ecYear').value || '') + '/xxxx', opts());
-        var box = m.querySelector('#ecPrev'); box.innerHTML = ''; cv.style.width = '100%'; cv.style.height = 'auto'; box.appendChild(cv); return;
+        var P = people(); if (!P.length) { showToast(res ? 'ยังไม่มีผู้ได้รางวัล — บันทึกผลก่อน หรือเลือก "ทุกคนที่สมัคร"' : 'ยังไม่มีผู้ได้รับเกียรติบัตร', true); return; }
+        var box = m.querySelector('#ecPrev'); box.innerHTML = '<div class="loading">กำลังวาด...</div>';
+        try { var A = await CertTpl.assets(CTPL), cv = await CertTpl.render(CTPL, A, Object.assign(dataOf(P[0]), { no: 'บนค. ' + (m.querySelector('#ecYear').value || '') + '/xxxx', qr: m.querySelector('#ecQr').checked ? location.origin + '/verify.html?t=preview' : '' }), { scale: 0.5 }); box.innerHTML = ''; cv.style.width = '100%'; cv.style.height = 'auto'; box.appendChild(cv); } catch (x2) { box.innerHTML = err(x2.message); }
+        return;
       }
       if (!t2.closest('[data-go]')) return;
-      var P2 = people(); if (!P2.length) { showToast('ยังไม่มีผู้ได้รางวัล — บันทึกผลก่อน หรือเลือก "ทุกคนที่สมัคร"', true); return; }
+      var P2 = people(); if (!P2.length) { showToast(res ? 'ยังไม่มีผู้ได้รางวัล — บันทึกผลก่อน หรือเลือก "ทุกคนที่สมัคร"' : 'ยังไม่มีผู้ได้รับเกียรติบัตร', true); return; }
       var dept = m.querySelector('#ecDept').value; if (!dept) { showToast('กรุณาเลือกกลุ่มบริหารงาน', true); return; }
-      var year = m.querySelector('#ecYear').value.trim(), sem = m.querySelector('#ecSem').value, mkImg = m.querySelector('#ecImg').checked, o = opts();
+      var year = m.querySelector('#ecYear').value.trim(), sem = m.querySelector('#ecSem').value, mkImg = m.querySelector('#ecImg').checked, qr = m.querySelector('#ecQr').checked, date = m.querySelector('#ecDate').value;
       if (!(await askConfirm('ออกเกียรติบัตร <b>' + P2.length + ' ใบ</b> (จองเลขที่ทันที — ลบแล้วเลขไม่นำกลับมาใช้)?', 'ออกเกียรติบัตร'))) return;
-      // รายการแข่งขันละ 1 กลุ่มต่อผล (คนที่ได้ผลเดียวกันในรายการเดียวกันอยู่กลุ่มเดียวกัน)
       var gm = {}, groups = [], flat = [];
       P2.forEach(function (x) {
-        var k = x.it.id + '|' + x.res;
-        if (!gm[k]) { gm[k] = { competition: x.it.name, award: x.res ? '' : 'เข้าร่วมกิจกรรม', place: x.res, coaches: x.it.teachers || [], people: [], _p: [] }; groups.push(gm[k]); }
+        var k = (x.it ? x.it.id : '-') + '|' + x.res;
+        if (!gm[k]) { gm[k] = { competition: x.it ? x.it.name : '', award: x.res ? '' : 'เข้าร่วมกิจกรรม', place: x.res, coaches: x.it ? (x.it.teachers || []) : [], people: [], _p: [] }; groups.push(gm[k]); }
         gm[k].people.push({ name: x.name, cls: x.cls, code: x.code }); gm[k]._p.push(x);
       });
       groups.forEach(function (g) { g._p.forEach(function (x) { flat.push(x); }); });
-      close();
+      var rows0 = flat.map(dataOf), tpl = CTPL; close();
       var r = await withProgress('กำลังออกเกียรติบัตร', async function (pr) {
         pr.setProgress(3, 'กำลังจองเลขที่เกียรติบัตร');
-        var res = await apiCall('certCreate', { scope: 'internal', kind: 'student', academicYear: year, semester: sem, activity: e.title, certDate: o.date, certType: 'award', agency: cc.school || 'โรงเรียน', attendMode: 'onsite', department: dept, responsibleIds: [CUR.ev.ownerId].filter(Boolean),
+        var rs = await apiCall('certCreate', { scope: 'internal', kind: 'student', academicYear: year, semester: sem, activity: e.title, certDate: date, certType: 'award', agency: cc.school || 'โรงเรียน', attendMode: 'onsite', department: dept, responsibleIds: [CUR.ev.ownerId].filter(Boolean),
           groups: groups.map(function (g) { return { competition: g.competition, award: g.award, place: g.place, coaches: g.coaches, people: g.people }; }) });
-        await apiCall('evCertSet', { id: e.id, certId: res.certId });
+        await apiCall('evCertSet', { id: e.id, certId: rs.certId });
         var fails = [];
-        if (mkImg) {
-          for (var i = 0; i < res.items.length; i++) {
-            var x = flat[i], itm = res.items[i], s0 = 8 + i * 90 / res.items.length, seg = 90 / res.items.length;
-            try {
-              pr.setProgress(s0, (i + 1) + '/' + res.items.length + ': สร้างเกียรติบัตรของ ' + x.name);
-              var cv2 = await drawCert(x, itm.certNo, o), blob = await new Promise(function (ok) { cv2.toBlob(ok, 'image/jpeg', 0.9); });
-              var file = new File([blob], (itm.certNo + ' ' + x.name).replace(/[\\/:*?"<>|]/g, ' ') + '.jpg', { type: 'image/jpeg' });
-              var fp = await apiCall('certItemFilePrepare', Object.assign({ certId: res.certId, itemId: itm.id, fileName: file.name, mimeType: 'image/jpeg', fileSize: file.size }, directUploadParams()));
-              var u = await sendPreparedFileProgress(fp, file, pr, s0 + seg * 0.2, s0 + seg * 0.9, (i + 1) + '/' + res.items.length + ': อัปโหลดเกียรติบัตรของ ' + x.name, { mimeType: 'image/jpeg' });
-              await apiCall('certItemFileFinalize', { certId: res.certId, itemId: itm.id, fileId: u.fileId, fileUrl: u.url, directUrl: u.directUrl, originalName: file.name, mimeType: 'image/jpeg', via: u.via, fallbackReason: u.fallbackReason || '' });
-            } catch (err) { fails.push(x.name + ': ' + (err && err.message)); }
-          }
-        }
-        return { fails: fails, n: res.items.length };
+        if (mkImg) fails = (await CertTpl.generate({ certId: rs.certId, tpl: tpl, fmt: fmt, qr: qr, pr: pr, from: 8, to: 98, rows: rs.items.map(function (itm, i) { return { itemId: itm.id, certNo: itm.certNo, data: rows0[i] }; }) })).fails;
+        return { fails: fails, n: rs.items.length };
       }, { successLabel: 'ออกเกียรติบัตรแล้ว', upload: mkImg });
       if (r.ok) {
         if (r.data.fails.length) showToast('ออก ' + r.data.n + ' ใบ · อัปไฟล์ไม่สำเร็จ ' + r.data.fails.length + ' ใบ (อัปเองได้ที่คลังเกียรติบัตร)', true);
@@ -501,52 +710,33 @@
       }
     });
   }
-  var _logoImg = null;
-  async function certLogo() {
-    if (_logoImg !== null) return _logoImg;
-    _logoImg = false;
-    try {
-      var s = await getSiteSettings(), src = s.logoDataUrl || ''; if (!src) return false;
-      var img = new Image(); img.crossOrigin = 'anonymous';
-      await new Promise(function (ok, no) { img.onload = ok; img.onerror = no; img.src = src; });
-      var t = document.createElement('canvas'); t.width = t.height = 8; t.getContext('2d').drawImage(img, 0, 0, 8, 8); t.toDataURL(); // ตรวจว่าไม่ติด CORS
-      _logoImg = img;
-    } catch (e) { _logoImg = false; }
-    return _logoImg;
+  // เพิ่มผู้เข้าร่วมทั้งห้อง / ทั้งระดับ
+  async function bulkModal() {
+    var m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box ev-mbox" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-school') + ' เพิ่มผู้เข้าร่วมทั้งห้อง / ทั้งระดับ</h3>' +
+      '<label class="ev-lb">ทั้งระดับชั้น</label><div class="ev-lvs">' + ['1', '2', '3', '4', '5', '6'].map(function (x) { return '<label><input type="checkbox" data-blv="' + x + '"> ม.' + x + '</label>'; }).join('') + '</div>' +
+      '<label class="ev-lb">หรือเลือกห้อง</label><div id="bR" class="ev-names ev-rooms"><div class="loading">กำลังโหลด...</div></div><p class="pj-mut" style="font-size:.84rem">ดึงรายชื่อนักเรียนปัจจุบันจากเว็บเช็คชื่อ · คนที่อยู่แล้วจะข้าม</p>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-ok>' + ic('fa-user-plus') + ' เพิ่ม</button></div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); }, box = m.querySelector('#bR');
+    try { var r = await apiCall('evRoster', {}); box.innerHTML = r.rooms.map(function (x) { return '<label class="ev-nm"><input type="checkbox" data-br="' + esc(x.id) + '"> ' + esc(x.name) + '</label>'; }).join('') || '<div class="pj-mut">ไม่พบห้องเรียน</div>'; } catch (e) { box.innerHTML = err(e.message); }
+    m.addEventListener('change', function (ev) { var lv = ev.target.getAttribute('data-blv'); if (lv) m.querySelectorAll('[data-br]').forEach(function (x) { if (x.getAttribute('data-br').charAt(1) === lv) { x.checked = ev.target.checked; x.disabled = ev.target.checked; } }); });
+    m.addEventListener('click', async function (ev) {
+      if (ev.target.closest('[data-x]') || ev.target === m) return close();
+      if (!ev.target.closest('[data-ok]')) return;
+      var lv = Array.prototype.filter.call(m.querySelectorAll('[data-blv]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-blv'); });
+      var rooms = Array.prototype.filter.call(m.querySelectorAll('[data-br]'), function (x) { return x.checked && !x.disabled; }).map(function (x) { return x.getAttribute('data-br'); });
+      if (!lv.length && !rooms.length) { showToast('เลือกระดับชั้นหรือห้องก่อน', true); return; }
+      var n0 = cmp().people.length;
+      var r2 = await withProgress('กำลังเพิ่มรายชื่อ', function () { return apiCall('evCampPeople', { id: CUR.ev.id, levels: lv, rooms: rooms }); }, { successLabel: 'เพิ่มแล้ว' });
+      if (r2.ok) { CUR = r2.data; close(); showToast('เพิ่มผู้เข้าร่วม ' + (cmp().people.length - n0) + ' คน'); paintEv(); }
+    });
   }
-  var TM = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-  async function drawCert(x, no, o) {
-    var W = 2339, H = 1654, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var g = cv.getContext('2d'), F = '"Noto Sans Thai", "Sarabun", sans-serif', ec = o.color || '#2563eb';
-    try { await Promise.all([document.fonts.load('700 80px "Noto Sans Thai"'), document.fonts.load('400 50px "Noto Sans Thai"')]); } catch (e) { /* ข้าม */ }
-    g.fillStyle = '#fffdf8'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = ec; g.lineWidth = 22; g.strokeRect(50, 50, W - 100, H - 100);
-    g.strokeStyle = '#c9a227'; g.lineWidth = 5; g.strokeRect(92, 92, W - 184, H - 184);
-    g.lineWidth = 2; g.strokeRect(108, 108, W - 216, H - 216);
-    [[108, 108], [W - 108, 108], [108, H - 108], [W - 108, H - 108]].forEach(function (c) { g.fillStyle = ec; g.beginPath(); g.arc(c[0], c[1], 22, 0, Math.PI * 2); g.fill(); g.fillStyle = '#c9a227'; g.beginPath(); g.arc(c[0], c[1], 10, 0, Math.PI * 2); g.fill(); });
-    var logo = await certLogo(), y = 170;
-    if (logo) { var lh = 230, lw = logo.width * lh / logo.height; g.drawImage(logo, (W - lw) / 2, y, lw, lh); y += lh + 20; } else y += 150;
-    function txt(s, size, bold, col, yy, maxW) {
-      var sz = size; g.font = (bold ? '700 ' : '400 ') + sz + 'px ' + F;
-      while (g.measureText(s).width > (maxW || 1900) && sz > 24) { sz -= 2; g.font = (bold ? '700 ' : '400 ') + sz + 'px ' + F; }
-      g.fillStyle = col || '#1e293b'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(s, W / 2, yy);
-    }
-    g.font = '400 34px ' + F; g.fillStyle = '#64748b'; g.textAlign = 'right'; g.fillText('เลขที่ ' + no, W - 150, 175);
-    txt('เกียรติบัตร', 118, true, ec, y + 100);
-    txt((o.school || 'โรงเรียน') + ' มอบเกียรติบัตรฉบับนี้ไว้เพื่อแสดงว่า', 50, false, '#334155', y + 200);
-    txt(x.name, 96, true, '#0f172a', y + 340);
-    g.strokeStyle = '#c9a227'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2 - 520, y + 372); g.lineTo(W / 2 + 520, y + 372); g.stroke();
-    var team = x.g && x.g.team ? ' (ทีม ' + x.g.team + ')' : '';
-    txt(x.res ? 'ได้รับรางวัล' + x.res + team : 'ได้เข้าร่วม' + team, 60, true, x.res ? '#b45309' : '#334155', y + 470);
-    txt((x.it.kind === 'none' ? 'กิจกรรม ' : 'การแข่งขัน ') + x.it.name, 52, false, '#334155', y + 560);
-    txt('ในงาน ' + o.event, 52, false, '#334155', y + 640);
-    var d = (o.date || '').split('-');
-    txt(d.length === 3 ? 'ให้ไว้ ณ วันที่ ' + (+d[2]) + ' ' + TM[+d[1] - 1] + ' พ.ศ. ' + (+d[0] + 543) : '', 46, false, '#475569', y + 730);
-    var sy = H - 300;
-    g.strokeStyle = '#94a3b8'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(W / 2 - 330, sy); g.lineTo(W / 2 + 330, sy); g.stroke(); g.setLineDash([]);
-    if (o.sign) txt('( ' + o.sign + ' )', 44, false, '#1e293b', sy + 60, 1000);
-    if (o.role) txt(o.role, 40, false, '#475569', sy + 115, 1200);
-    return cv;
+  function exportPpl() {
+    var M = MD(), hd = ['ที่', 'ห้อง', 'ชื่อ-สกุล', 'ที่มา'].concat(M.groups ? ['กลุ่ม'] : [], M.att ? ['เข้าร่วม (%)'] : []), rows = [];
+    cmp().people.forEach(function (x, i) { var g = grpOf(x.grp), s = attStat(x.id); rows.push([i + 1, x.roomName, x.name, x.src === 'self' ? 'สมัครเอง' : 'ครูเพิ่ม'].concat(M.groups ? [g ? g.n : ''] : [], M.att ? [s.pct === null ? '' : s.pct] : [])); });
+    var blob = buildXlsx('ผู้เข้าร่วม', hd, rows, [6, 10, 30, 12, 14, 12], 'รายชื่อผู้เข้าร่วม — ' + CUR.ev.title);
+    downloadBlob(blob, ('ผู้เข้าร่วม ' + CUR.ev.title).replace(/[\\/:*?"<>|]/g, ' ') + '.xlsx');
   }
 
   // ---------- ค่ายปรับปรุงพฤติกรรม: หน้าค่าย ----------
@@ -556,61 +746,48 @@
   function grpOf(id) { return ((CUR.ev.camp || {}).groups || []).filter(function (g) { return g.id === id; })[0] || null; }
   function grpChip(id) { var g = grpOf(id); return g ? '<span class="ev-gchip" style="--c:' + esc(g.c) + '">' + esc(g.n) + '</span>' : '<span class="pj-mut">—</span>'; }
   var STA = { p: ['มา', 'ok'], l: ['สาย', 'lt'], a: ['ขาด', 'ab'], e: ['ลา', 'lv'] };
-  function paintCamp() {
-    var e = CUR.ev, c = CUR.can, C = e.camp || {}, D = cmp(), keys = campKeys(C);
-    if (!CT.k || !keys.some(function (x) { return x.k === CT.k; })) { var td = 'd:' + B.today; CT.k = keys.some(function (x) { return x.k === td; }) ? td : (keys[0] ? keys[0].k : ''); }
-    var act = [];
-    if (c.edit) act.push('<button type="button" class="btn btn-secondary btn-sm" data-ev-edit>' + ic('fa-pen') + ' แก้ไขค่าย</button>');
-    if (c.submit) act.push(c.manage ? '<button type="button" class="btn btn-primary btn-sm" data-ev-pub>' + ic('fa-check') + ' เริ่มใช้ค่ายนี้</button>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-submit>' + ic('fa-paper-plane') + ' ส่งขออนุมัติ</button>');
-    if (c.manage && e.status === 'pending') act.push('<button type="button" class="btn btn-primary btn-sm" data-ev-dec="approve">' + ic('fa-check') + ' อนุมัติ</button><button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-dec="reject">' + ic('fa-rotate-left') + ' ส่งกลับแก้</button>');
-    if (c.manage || (c.edit && e.status !== 'approved' && e.ownerId === session.id)) act.push('<button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-del>' + ic('fa-trash-can') + ' ลบ</button>');
-    var TABS = [['ppl', 'fa-users', 'ผู้เข้าค่าย ' + D.people.length], ['att', 'fa-clipboard-check', 'เช็คชื่อ'], ['plan', 'fa-table-cells', 'ตารางฐาน'], ['res', 'fa-arrow-trend-up', 'คืนคะแนน'], ['letter', 'fa-envelope-open-text', 'หนังสือผู้ปกครอง']];
-    if (!c.edit) TABS = TABS.filter(function (t) { return t[0] === 'att' || t[0] === 'plan'; });
-    if (!TABS.some(function (t) { return t[0] === CT.tab; })) CT.tab = TABS[0][0];
-    var head = '<div class="ev-back"><a href="#" class="btn btn-ghost btn-sm">' + ic('fa-arrow-left') + ' กลับ</a></div>' +
-      '<div class="ev-hero" style="--ec:' + esc(e.color) + '"><div class="ev-hero-t"><small>ค่ายปรับปรุงพฤติกรรม' + (e.host ? ' · ' + esc(e.host) : '') + '</small><h2>' + esc(e.title) + '</h2>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</div>' + (e.icon ? '<div class="ev-hero-e">' + esc(e.icon) + '</div>' : '') + '</div>' +
-      '<div class="card ev-sum"><div class="ev-sum-r">' + stPill(e.status) + '<span>' + ic('fa-calendar') + ' ' + esc(thRange(e.dateFrom, e.dateTo)) + ' (' + (C.days || []).length + ' วัน)</span>' + (e.place ? '<span>' + ic('fa-location-dot') + ' ' + esc(e.place) + '</span>' : '') +
-      '<span>' + ic('fa-clipboard-check') + ' เช็คชื่อ' + (C.mode === 'act' ? 'รายกิจกรรม' : 'รายวัน') + '</span><span>' + ic('fa-user') + ' ' + esc(e.owner) + '</span></div>' +
-      (e.status === 'rejected' && e.note ? '<div class="pj-note big">' + ic('fa-rotate-left') + ' <b>ส่งกลับแก้:</b> ' + esc(e.note) + '</div>' : '') +
-      (e.status === 'pending' ? '<div class="pj-hint big">' + ic('fa-hourglass-half') + ' รอผู้ดูแลกิจกรรมโรงเรียนอนุมัติ — ระหว่างนี้เพิ่มรายชื่อ / เช็คชื่อได้</div>' : '') +
-      '<div class="ev-acts">' + act.join('') + '</div></div>' +
-      '<div class="tabs ev-ctabs">' + TABS.map(function (t) { return '<button type="button" class="tab-btn' + (t[0] === CT.tab ? ' active' : '') + '" data-ct="' + t[0] + '">' + ic(t[1] + ' ui-icon') + ' ' + t[2] + '</button>'; }).join('') + '</div>';
-    body.innerHTML = head + '<div id="ctBody">' + campTab() + '</div>';
+  function paintCamp() { paintEv(); }
+  function attStat(pid) {
+    var keys = campKeys(CUR.ev.camp || {}), A = cmp().att || {}, n = 0, ok = 0;
+    keys.forEach(function (k) { var row = A[k.k]; if (!row || !Object.keys(row).length) return; n++; var s = row[pid]; if (s === 'p' || s === 'l') ok++; });
+    return { n: n, ok: ok, pct: n ? Math.round(ok * 100 / n) : null };
   }
   function campTab() {
-    var e = CUR.ev, C = e.camp || {}, D = cmp(), c = CUR.can;
+    var e = CUR.ev, C = e.camp || {}, D = cmp(), c = CUR.can, M = MD();
     if (CT.tab === 'ppl') {
-      var G = C.groups || [];
-      return '<div class="card"><div class="ev-rh" style="margin-top:0;flex-wrap:wrap"><b>' + ic('fa-users') + ' ผู้เข้าค่าย ' + D.people.length + ' คน</b><span class="pj-sp" style="flex:1"></span>' +
-        (D.care ? '<button type="button" class="btn btn-secondary btn-sm" data-cp-care>' + ic('fa-arrow-trend-down') + ' ดึงจาก Care Center (คะแนนต่ำ)</button>' : '') +
-        '<button type="button" class="btn btn-secondary btn-sm" data-cp-add>' + ic('fa-user-plus') + ' เพิ่มรายชื่อ</button>' +
-        (G.length && D.people.length ? '<button type="button" class="btn btn-ghost btn-sm" data-cp-auto>' + ic('fa-shuffle') + ' แบ่งกลุ่มอัตโนมัติ</button>' : '') + '</div>' +
-        (!D.people.length ? '<div class="pj-mut ev-none">ยังไม่มีผู้เข้าค่าย — ' + (D.care ? 'กด "ดึงจาก Care Center" เพื่อเลือกนักเรียนที่คะแนนพฤติกรรมต่ำกว่าเกณฑ์ หรือ' : '') + ' เพิ่มรายชื่อเอง</div>' :
-          '<div class="pj-tw"><table class="pj-t ev-t"><thead><tr><th>#</th><th>ห้อง</th><th>ชื่อ-สกุล</th><th>คะแนนตอนเข้า</th><th>กลุ่ม</th><th>คืนคะแนน</th><th></th></tr></thead><tbody>' +
+      var G = M.groups ? (C.groups || []) : [], pc = M.pc || {};
+      return '<div class="card"><div class="ev-rh" style="margin-top:0;flex-wrap:wrap"><b>' + ic('fa-users') + ' ผู้เข้าร่วม ' + D.people.length + ' คน</b>' + (pc.self ? ' <span class="ev-sp sp-o">' + ic('fa-hand-pointer') + ' เปิดให้สมัครเอง' + (pc.quotaTotal ? ' · รับ ' + pc.quotaTotal + ' คน' : '') + (pc.quotaRoom ? ' · ห้องละ ' + pc.quotaRoom : '') + '</span>' : '') + '<span class="pj-sp" style="flex:1"></span>' +
+        (M.behav && D.care ? '<button type="button" class="btn btn-secondary btn-sm" data-cp-care>' + ic('fa-arrow-trend-down') + ' ดึงจาก Care Center (คะแนนต่ำ)</button>' : '') +
+        '<button type="button" class="btn btn-secondary btn-sm" data-cp-bulk>' + ic('fa-school') + ' เพิ่มทั้งห้อง / ทั้งระดับ</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" data-cp-add>' + ic('fa-user-plus') + ' เพิ่มรายคน</button>' +
+        (G.length && D.people.length ? '<button type="button" class="btn btn-ghost btn-sm" data-cp-auto>' + ic('fa-shuffle') + ' แบ่งกลุ่มอัตโนมัติ</button>' : '') +
+        (D.people.length ? '<button type="button" class="btn btn-ghost btn-sm" data-cp-xls>' + ic('fa-file-excel') + ' Excel</button>' : '') + '</div>' +
+        (!D.people.length ? '<div class="pj-mut ev-none">ยังไม่มีผู้เข้าร่วม — ' + (M.behav && D.care ? 'กด "ดึงจาก Care Center" เพื่อเลือกนักเรียนที่คะแนนพฤติกรรมต่ำกว่าเกณฑ์ หรือ' : '') + ' เพิ่มทั้งห้อง / รายคน' + (pc.self ? ' · หรือรอนักเรียนสมัครเองที่หน้าสาธารณะ' : '') + '</div>' :
+          '<div class="pj-tw"><table class="pj-t ev-t"><thead><tr><th>#</th><th>ห้อง</th><th>ชื่อ-สกุล</th>' + (M.behav ? '<th>คะแนนตอนเข้า</th>' : '') + (M.groups ? '<th>กลุ่ม</th>' : '') + (M.behav ? '<th>คืนคะแนน</th>' : '') + '<th></th></tr></thead><tbody>' +
           D.people.map(function (x, i) {
-            return '<tr><td>' + (i + 1) + '</td><td class="nw">' + esc(x.roomName) + '</td><td>' + esc(x.name) + '</td><td>' + (x.score == null ? '<span class="pj-mut">—</span>' : '<b>' + x.score + '</b>') + '</td>' +
-              '<td>' + (G.length ? '<select data-cp-grp="' + esc(x.id) + '"><option value="">—</option>' + G.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === x.grp ? ' selected' : '') + '>' + esc(g.n) + '</option>'; }).join('') + '</select>' : '<span class="pj-mut">ยังไม่ตั้งกลุ่ม</span>') + '</td>' +
-              '<td class="nw">' + (x.restored ? '<span class="ev-res r0">+' + x.delta + '</span>' : '<span class="pj-mut">ยังไม่คืน</span>') + '</td>' +
+            return '<tr><td>' + (i + 1) + '</td><td class="nw">' + esc(x.roomName) + '</td><td>' + esc(x.name) + (x.src === 'self' ? ' <span class="ev-self">สมัครเอง</span>' : '') + '</td>' + (M.behav ? '<td>' + (x.score == null ? '<span class="pj-mut">—</span>' : '<b>' + x.score + '</b>') + '</td>' : '') +
+              (M.groups ? '<td>' + (G.length ? '<select data-cp-grp="' + esc(x.id) + '"><option value="">—</option>' + G.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === x.grp ? ' selected' : '') + '>' + esc(g.n) + '</option>'; }).join('') + '</select>' : '<span class="pj-mut">ยังไม่ตั้งกลุ่ม</span>') + '</td>' : '') +
+              (M.behav ? '<td class="nw">' + (x.restored ? '<span class="ev-res r0">+' + x.delta + '</span>' : '<span class="pj-mut">ยังไม่คืน</span>') + '</td>' : '') +
               '<td>' + (x.restored ? '' : '<button type="button" class="icon-btn pj-danger" data-cp-rm="' + esc(x.id) + '" aria-label="เอาออก">' + ic('fa-xmark') + '</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>') + '</div>';
     }
     if (CT.tab === 'att') {
-      var keys = campKeys(C), cur = (D.att || {})[CT.k] || {}, G2 = C.groups || [];
-      if (!keys.length) return '<div class="card pj-empty">' + ic('fa-clipboard') + '<p>' + (C.mode === 'act' ? 'ยังไม่มีกิจกรรมในกำหนดการ — แก้ไขค่ายเพื่อเพิ่ม' : 'ยังไม่มีวันค่าย') + '</p></div>';
+      var keys = campKeys(C), cur = (D.att || {})[CT.k] || {}, G2 = M.groups ? (C.groups || []) : [];
+      if (!keys.length) return '<div class="card pj-empty">' + ic('fa-clipboard') + '<p>' + (C.mode === 'act' ? 'ยังไม่มีช่วงเวลาในกำหนดการ — แก้ไขงานเพื่อเพิ่ม' : 'ยังไม่มีวัน') + '</p></div>';
       var cnt = { p: 0, l: 0, a: 0, e: 0 }; D.people.forEach(function (x) { if (cur[x.id]) cnt[cur[x.id]]++; });
       var groups = G2.length ? G2.concat([{ id: '', n: 'ไม่มีกลุ่ม', c: '#94a3b8' }]) : [{ id: null, n: '', c: '' }];
       return '<div class="card"><div class="ev-rh" style="margin-top:0;flex-wrap:wrap"><select id="ctKey">' + keys.map(function (k) { return '<option value="' + esc(k.k) + '"' + (k.k === CT.k ? ' selected' : '') + '>' + esc(k.l) + '</option>'; }).join('') + '</select><span class="pj-sp" style="flex:1"></span>' +
         '<span class="ev-attsum">มา ' + cnt.p + ' · สาย ' + cnt.l + ' · ขาด ' + cnt.a + ' · ลา ' + cnt.e + ' · ยังไม่เช็ค ' + (D.people.length - cnt.p - cnt.l - cnt.a - cnt.e) + '</span>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-att-all>' + ic('fa-check-double') + ' มาทุกคน (ที่ยังไม่เช็ค)</button></div>' +
-        (!D.people.length ? '<div class="pj-mut ev-none">ยังไม่มีผู้เข้าค่าย</div>' : groups.map(function (g) {
+        (!D.people.length ? '<div class="pj-mut ev-none">ยังไม่มีผู้เข้าร่วม</div>' : groups.map(function (g) {
           var L = D.people.filter(function (x) { return g.id === null || (x.grp || '') === g.id; }); if (!L.length) return '';
           return (g.n ? '<div class="ev-attg"><span class="ev-gchip" style="--c:' + esc(g.c) + '">' + esc(g.n) + '</span> <small class="pj-mut">' + L.length + ' คน</small></div>' : '') +
             L.map(function (x) { var v = cur[x.id] || ''; return '<div class="ev-attr"><span class="nm">' + esc(x.name) + ' <small>' + esc(x.roomName) + '</small></span><span class="ev-attb">' + ['p', 'l', 'a', 'e'].map(function (s) { return '<button type="button" class="' + STA[s][1] + (v === s ? ' on' : '') + '" data-att="' + esc(x.id) + '" data-v="' + s + '">' + STA[s][0] + '</button>'; }).join('') + '</span></div>'; }).join('');
-        }).join('')) + '<p class="pj-mut" style="margin-top:10px;font-size:.86rem">' + ic('fa-circle-info') + ' แตะแล้วบันทึกทันที · แตะซ้ำที่ปุ่มเดิม = ล้าง · ครูประจำฐานและทีมงานค่ายเช็คชื่อได้</p></div>';
+        }).join('')) + '<p class="pj-mut" style="margin-top:10px;font-size:.86rem">' + ic('fa-circle-info') + ' แตะแล้วบันทึกทันที · แตะซ้ำที่ปุ่มเดิม = ล้าง · ครูประจำฐานและทีมงานเช็คชื่อได้</p></div>';
     }
     if (CT.tab === 'plan') {
-      var S = C.slots || [], Bs = C.bases || [];
-      if (!S.length) return '<div class="card pj-empty">' + ic('fa-table-cells') + '<p>ยังไม่มีกำหนดการ</p></div>';
+      var S = C.slots || [], Bs = M.groups ? (C.bases || []) : [];
+      if (!S.length) return '<div class="card"><h3 class="pj-h0">' + ic('fa-people-group') + ' กลุ่ม</h3><div class="ev-modchips">' + (C.groups || []).map(function (g) { return grpChip(g.id) + ' <small class="pj-mut">' + D.people.filter(function (p) { return p.grp === g.id; }).length + ' คน</small>'; }).join(' ') + '</div><p class="pj-mut">ยังไม่มีกำหนดการ</p></div>';
       var byDay = {}; S.forEach(function (s) { (byDay[s.day || ''] = byDay[s.day || ''] || []).push(s); });
       return Object.keys(byDay).sort().map(function (d) {
         return '<div class="card"><h3 class="pj-h0">' + ic('fa-calendar-day') + ' ' + (d ? esc(thD(d, true)) : 'ทุกวัน') + '</h3><div class="pj-tw"><table class="pj-t ev-t ev-grid-t"><thead><tr><th>เวลา</th><th>กิจกรรม</th>' + Bs.map(function (b) { return '<th>' + esc(b.n) + (b.staff && b.staff.length ? '<br><small>' + b.staff.map(pName).filter(Boolean).map(esc).join(', ') + '</small>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -620,15 +797,14 @@
     if (CT.tab === 'res') {
       var rs = C.restore || {};
       return '<div class="card"><h3 class="pj-h0">' + ic('fa-arrow-trend-up') + ' คืนคะแนนพฤติกรรม (Care Center)</h3>' +
-        (!c.restore ? '<div class="pj-hint big">' + ic('fa-lock') + ' คืนคะแนนได้เฉพาะผู้สร้างค่ายและผู้ดูแลกิจกรรมโรงเรียน</div>' : !D.care ? '<div class="pj-note big">ยังไม่ได้เชื่อม BNK Care Center</div>' :
+        (!c.restore ? '<div class="pj-hint big">' + ic('fa-lock') + ' คืนคะแนนได้เฉพาะผู้สร้างงานและผู้ดูแลกิจกรรมโรงเรียน</div>' : !D.care ? '<div class="pj-note big">ยังไม่ได้เชื่อม BNK Care Center</div>' :
         '<div class="ev-grid"><div class="ev-f"><label class="ev-lb">วิธีคืนคะแนน</label><div class="ev-seg"><button type="button" class="' + (rs.mode !== 'add' ? 'on' : '') + '" data-rm="to">คืนถึงเกณฑ์</button><button type="button" class="' + (rs.mode === 'add' ? 'on' : '') + '" data-rm="add">เพิ่มคนละ</button></div></div>' +
         '<div class="ev-f"><label class="ev-lb" id="rsNL">' + (rs.mode === 'add' ? 'คะแนนที่เพิ่ม' : 'คืนถึงคะแนน <small>(0 = เกณฑ์ "พอใช้" ของ Care Center)</small>') + '</label><input type="number" id="rsN" min="0" max="500" value="' + (rs.n || 0) + '"></div></div>' +
-        '<p class="pj-mut" style="font-size:.88rem">ผ่านค่าย = เข้าร่วม (มา/สาย) อย่างน้อย <b>' + (rs.minPct || 0) + '%</b> ของการเช็คชื่อ (ตั้งได้ที่ "แก้ไขค่าย") · คืนแล้วคืนซ้ำไม่ได้ · รายการใน Care Center ชื่อ "เข้าค่ายปรับปรุงพฤติกรรม"</p>' +
+        '<p class="pj-mut" style="font-size:.88rem">ผ่าน = เข้าร่วม (มา/สาย) อย่างน้อย <b>' + (rs.minPct || 0) + '%</b> ของการเช็คชื่อ (ตั้งได้ที่ "แก้ไข" › ตั้งค่าเพิ่มเติม) · คืนแล้วคืนซ้ำไม่ได้ · รายการใน Care Center ชื่อ "เข้าค่ายปรับปรุงพฤติกรรม"</p>' +
         '<button type="button" class="btn btn-secondary" data-rs-prev>' + ic('fa-eye') + ' ดูรายการที่จะคืน</button><div id="rsOut"></div>') + '</div>';
     }
     if (CT.tab === 'letter') {
-      var L = C.letter || {};
-      return '<div class="card"><h3 class="pj-h0">' + ic('fa-envelope-open-text') + ' หนังสือแจ้งผู้ปกครอง</h3><p class="pj-mut">แก้ข้อความได้ที่ "แก้ไขค่าย" › หนังสือผู้ปกครอง · พิมพ์ 1 หน้าต่อนักเรียน 1 คน</p>' +
+      return '<div class="card"><h3 class="pj-h0">' + ic('fa-envelope-open-text') + ' หนังสือแจ้งผู้ปกครอง</h3><p class="pj-mut">แก้ข้อความได้ที่ "แก้ไข" › ตั้งค่าเพิ่มเติม · พิมพ์ 1 หน้าต่อนักเรียน 1 คน</p>' +
         '<div class="ev-acts"><button type="button" class="btn btn-primary btn-sm" data-lt="names"' + (D.people.length ? '' : ' disabled') + '>' + ic('fa-print') + ' พิมพ์ใส่ชื่อ (' + D.people.length + ' ฉบับ)</button><button type="button" class="btn btn-secondary btn-sm" data-lt="blank">' + ic('fa-print') + ' พิมพ์แบบเว้นชื่อ (1 ฉบับ)</button></div>' +
         '<div class="ev-letter-prev">' + letterHtml(D.people[0] || null, true) + '</div></div>';
     }
@@ -638,8 +814,8 @@
     var e = CUR.ev, C = e.camp || {}, L = C.letter || {}, cc = B.certCtx || {};
     var nm = x ? esc(x.name) : '<span class="dots">..................................................</span>', rm = x ? esc(x.roomName) : '<span class="dots">..........</span>';
     var sched = (C.slots || []).length ? '<table class="lt-t"><tr><th>วัน / เวลา</th><th>กิจกรรม</th></tr>' + C.slots.map(function (s) { return '<tr><td>' + (s.day ? esc(thShort(s.day)) + ' ' : '') + esc(s.t) + '</td><td>' + esc(s.x) + '</td></tr>'; }).join('') + '</table>' : '';
-    return '<div class="lt-page"><div class="lt-h"><b>' + esc(cc.school || '') + '</b></div><div class="lt-title">เรื่อง ' + esc(L.title || 'ขอแจ้งให้นักเรียนเข้าร่วมค่ายปรับปรุงพฤติกรรม') + '</div><div class="lt-to">เรียน ผู้ปกครองของ ' + nm + ' ชั้น ' + rm + '</div>' +
-      '<p class="lt-p">ด้วย' + esc(cc.school || 'โรงเรียน') + ' กำหนดจัด<b>' + esc(e.title) + '</b> ระหว่าง' + esc(thRange(e.dateFrom, e.dateTo)) + (e.place ? ' ณ ' + esc(e.place) : '') + ' เพื่อพัฒนาและปรับปรุงพฤติกรรมของนักเรียน ทางโรงเรียนจึงขอแจ้งให้นักเรียนในความปกครองของท่านเข้าร่วมกิจกรรมดังกล่าว</p>' +
+    return '<div class="lt-page"><div class="lt-h"><b>' + esc(cc.school || '') + '</b></div><div class="lt-title">เรื่อง ' + esc(L.title || (MD().behav ? 'ขอแจ้งให้นักเรียนเข้าร่วมค่ายปรับปรุงพฤติกรรม' : 'ขออนุญาตให้นักเรียนเข้าร่วมกิจกรรม')) + '</div><div class="lt-to">เรียน ผู้ปกครองของ ' + nm + ' ชั้น ' + rm + '</div>' +
+      '<p class="lt-p">ด้วย' + esc(cc.school || 'โรงเรียน') + ' กำหนดจัด<b>' + esc(e.title) + '</b> ระหว่าง' + esc(thRange(e.dateFrom, e.dateTo)) + (e.place ? ' ณ ' + esc(e.place) : '') + (MD().behav ? ' เพื่อพัฒนาและปรับปรุงพฤติกรรมของนักเรียน ทางโรงเรียนจึงขอแจ้งให้นักเรียนในความปกครองของท่านเข้าร่วมกิจกรรมดังกล่าว' : ' เพื่อส่งเสริมการเรียนรู้และพัฒนาผู้เรียน ทางโรงเรียนจึงขออนุญาตให้นักเรียนในความปกครองของท่านเข้าร่วมกิจกรรมดังกล่าว') + '</p>' +
       (L.body ? '<p class="lt-p">' + esc(L.body).replace(/\n/g, '<br>') + '</p>' : '') + sched + '<p class="lt-p">จึงเรียนมาเพื่อโปรดทราบ</p>' +
       '<div class="lt-sign"><div>ขอแสดงความนับถือ</div><div class="ln"></div><div>( ' + esc(L.sign || '..................................................') + ' )</div><div>' + esc(L.signRole || '') + '</div></div>' +
       '<div class="lt-cut">' + (prev ? '' : '') + 'ใบตอบรับ — ข้าพเจ้า ............................................. ผู้ปกครองของ ' + nm + ' ชั้น ' + rm + ' รับทราบและ ☐ อนุญาต ☐ ไม่อนุญาต ให้นักเรียนเข้าร่วมกิจกรรม &nbsp; ลงชื่อ ..................................</div></div>';
@@ -700,6 +876,143 @@
       if (r3.ok) { CUR = r3.data; add.forEach(function (x) { have[x.room + '|' + x.name] = 1; }); rs.dispatchEvent(new Event('change')); paintCamp(); }
     });
   }
+  // ---------- แบบประเมินความพึงพอใจ (2.45.0) ----------
+  var SVT = { a: ['เรียบง่าย', 'การ์ดขาว ตัวเลข 1–5'], b: ['สดใส', 'อีโมจิ ปุ่มใหญ่ เหมาะกับนักเรียน'], c: ['ทางการ', 'ทีละข้อ เหมาะกับครู / ผู้ปกครอง'] };
+  function svUrl() { return new URL('survey.html?e=' + encodeURIComponent(CUR.ev.id), location.href).href; }
+  function surveyTab() {
+    var e = CUR.ev, cfg = e.survey || {}, S = CUR.survey || { n: 0, per: [] }, ap = e.status === 'approved';
+    var cfgH = '<div class="card"><h3 class="pj-h0">' + ic('fa-sliders') + ' ตั้งค่าแบบประเมิน</h3><div class="ev-grid">' +
+      fld('ผู้ตอบ', '<div class="ev-seg">' + ['นักเรียน', 'ครู', 'ผู้ปกครอง', 'บุคคลทั่วไป'].map(function (w) { return '<button type="button" data-svw="' + w + '" class="' + (cfg.who === w ? 'on' : '') + '">' + w + '</button>'; }).join('') + '</div>', 'w2') +
+      fld('หน้าตา', '<div class="ev-svt">' + Object.keys(SVT).map(function (k) { return '<button type="button" data-svt="' + k + '" class="' + (cfg.theme === k ? 'on' : '') + '"><span class="pv pv-' + k + '">' + (k === 'b' ? '😞😐🙂😀🤩' : k === 'c' ? '<i></i><i></i><i></i>' : '1 2 3 4 5') + '</span><b>' + k.toUpperCase() + ' · ' + SVT[k][0] + '</b><small>' + SVT[k][1] + '</small></button>'; }).join('') + '</div>', 'w2') +
+      fld('', '<label class="ev-sw"><input type="checkbox" id="svOpen"' + (cfg.open !== false ? ' checked' : '') + '> <span><b>เปิดรับคำตอบ</b><br><small class="pj-mut">ปิดอัตโนมัติตามวันที่ด้านขวา (ว่าง = 7 วันหลังจบงาน)</small></span></label>') +
+      fld('ปิดรับอัตโนมัติวันที่', '<input type="date" id="svClose" value="' + esc(cfg.closeAt || '') + '">') +
+      fld('', '<label class="ev-sw"><input type="checkbox" id="svNote"' + (cfg.note ? ' checked' : '') + '> <span>มีช่อง "ข้อเสนอแนะ" (พิมพ์ได้ ไม่บังคับ)</span></label>', 'w2') +
+      fld('ข้อคำถาม <small>(1 บรรทัด = 1 ข้อ · มาตรวัด 1–5 · ไม่เกิน 20 ข้อ)</small>', '<textarea id="svQs" rows="7" maxlength="4000">' + esc((cfg.qs || []).join('\n')) + '</textarea>', 'w2') +
+      '</div><div class="ev-acts"><button type="button" class="btn btn-primary btn-sm" data-sv-save>' + ic('fa-floppy-disk') + ' บันทึกการตั้งค่า</button>' + (ap ? '<a class="btn btn-ghost btn-sm" href="' + esc(svUrl()) + '" target="_blank" rel="noopener">' + ic('fa-eye') + ' ดูหน้าแบบประเมิน</a>' : '') + '</div></div>';
+    var share = '<div class="card"><h3 class="pj-h0">' + ic('fa-qrcode') + ' แชร์แบบประเมิน</h3>' + (!ap ? '<div class="pj-hint big">' + ic('fa-lock') + ' ' + (MD().pub ? 'เผยแพร่' : 'อนุมัติ') + 'งานก่อน จึงแชร์แบบประเมินได้</div>' :
+      '<div class="ev-svshare"><div class="ev-svqr" id="svQr"></div><div style="flex:1;min-width:220px"><label class="ev-lb">ลิงก์</label><div class="ev-svlink"><input type="text" readonly value="' + esc(svUrl()) + '"><button type="button" class="btn btn-secondary btn-sm" data-sv-copy>' + ic('fa-copy') + ' คัดลอก</button></div>' +
+        '<div class="ev-acts"><button type="button" class="btn btn-secondary btn-sm" data-sv-png>' + ic('fa-download') + ' QR (PNG)</button><button type="button" class="btn btn-secondary btn-sm" data-sv-poster>' + ic('fa-print') + ' โปสเตอร์ A4</button></div>' +
+        '<p class="pj-mut" style="font-size:.84rem">' + ic('fa-shield-halved') + ' 1 เครื่องตอบได้ 1 ครั้ง · ไม่ต้องล็อกอิน</p></div></div>') + '</div>';
+    var resH = '<div class="card"><h3 class="pj-h0">' + ic('fa-chart-simple') + ' ผลการประเมิน <small>' + S.n + ' คน</small></h3>' + (!S.n ? '<p class="pj-mut">ยังไม่มีผู้ตอบ</p>' :
+      '<div class="ev-svsum"><div><b>' + S.mean.toFixed(2) + '</b><small>ค่าเฉลี่ยรวม</small></div><div><b>' + esc(S.lv) + '</b><small>ระดับความพึงพอใจ</small></div><div><b>' + S.n + '</b><small>ผู้ตอบ</small></div></div>' +
+      '<div class="pj-tw"><table class="pj-t ev-t"><thead><tr><th>ข้อ</th><th>รายการ</th><th>ค่าเฉลี่ย</th><th>S.D.</th><th>แปลผล</th><th></th></tr></thead><tbody>' + S.per.map(function (q, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(q.q) + '</td><td><b>' + q.mean.toFixed(2) + '</b></td><td>' + q.sd.toFixed(2) + '</td><td class="nw">' + esc(q.lv) + '</td><td style="min-width:110px"><span class="ev-svbar"><i style="width:' + q.mean / 5 * 100 + '%"></i></span></td></tr>'; }).join('') + '</tbody></table></div>' +
+      (S.notes && S.notes.length ? '<details class="ev-log" style="margin-top:10px"><summary>' + ic('fa-comment') + ' ข้อเสนอแนะ ' + S.notes.length + ' ข้อ</summary>' + S.notes.map(function (t) { return '<div>• ' + esc(t) + '</div>'; }).join('') + '</details>' : '') +
+      '<div class="ev-acts"><button type="button" class="btn btn-ghost btn-sm pj-danger" data-sv-clear>' + ic('fa-eraser') + ' ล้างคำตอบทั้งหมด</button></div><p class="pj-mut" style="font-size:.84rem">ผลนี้ใส่ในรายงานโครงการให้อัตโนมัติ</p>') + '</div>';
+    return cfgH + share + resH;
+  }
+  async function svQr() {
+    var box = body.querySelector('#svQr'); if (!box || CUR.ev.status !== 'approved') return;
+    try { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); box.innerHTML = ''; new QRCode(box, { text: svUrl(), width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { box.textContent = 'สร้าง QR ไม่ได้'; }
+  }
+  function svQrUrl(px) { var d = document.createElement('div'); new QRCode(d, { text: svUrl(), width: px, height: px, correctLevel: QRCode.CorrectLevel.M }); var cv = d.querySelector('canvas'); return cv.toDataURL('image/png'); }
+  function svRead() {
+    var q = function (s) { return body.querySelector(s); }, cfg = CUR.ev.survey || {};
+    return { who: (body.querySelector('[data-svw].on') || {}).getAttribute ? body.querySelector('[data-svw].on').getAttribute('data-svw') : cfg.who, theme: (body.querySelector('[data-svt].on') || {}).getAttribute ? body.querySelector('[data-svt].on').getAttribute('data-svt') : cfg.theme,
+      open: q('#svOpen').checked, closeAt: q('#svClose').value, note: q('#svNote').checked, qs: q('#svQs').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean) };
+  }
+  function svPoster() {
+    var e = CUR.ev, cc = B.certCtx || {}, cfg = e.survey || {}, w = window.open('', '_blank'); if (!w) { showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาตป็อปอัปก่อน', true); return; }
+    var css = '@page{size:A4;margin:0}body{margin:0;font-family:"Sarabun","Noto Sans Thai",sans-serif;color:#0f172a}.p{width:210mm;height:297mm;box-sizing:border-box;padding:22mm 18mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,' + (e.color || '#2563eb') + '22,#fff 40%)}' +
+      '.e{font-size:64pt;line-height:1}.s{font-size:16pt;color:#475569;margin-top:6mm}h1{font-size:30pt;margin:4mm 0 2mm}h2{font-size:20pt;font-weight:600;margin:0;color:' + (e.color || '#2563eb') + '}.q{margin:12mm 0 6mm;padding:7mm;border-radius:8mm;background:#fff;box-shadow:0 2mm 8mm #0002}.q img{width:110mm;height:110mm;display:block}.t{font-size:18pt;margin-top:4mm}.u{font-size:11pt;color:#64748b;word-break:break-all;margin-top:auto}';
+    w.document.write('<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>QR แบบประเมิน — ' + esc(e.title) + '</title><style>' + css + '</style></head><body><div class="p"><div class="e">' + esc(e.icon || '📝') + '</div><div class="s">' + esc(cc.school || '') + '</div><h1>แบบประเมินความพึงพอใจ</h1><h2>' + esc(e.title) + '</h2>' +
+      '<div class="q"><img src="' + svQrUrl(600) + '" alt="QR"></div><div class="t">สแกน QR เพื่อทำแบบประเมิน (' + esc(cfg.who || 'ผู้เข้าร่วม') + ')<br>ใช้เวลาไม่เกิน 1 นาที · ขอบคุณครับ/ค่ะ</div><div class="u">' + esc(svUrl()) + '</div></div><script>setTimeout(function(){print()},500)<\/script></body></html>');
+    w.document.close();
+  }
+
+  // ---------- รายงานโครงการ (2.45.0) ----------
+  var RPX = { plan: null, photos: null, id: '' };
+  var SEG = {
+    status: [['done', 'ดำเนินการเสร็จแล้ว'], ['doing', 'กำลังดำเนินการ'], ['not', 'ยังไม่ได้ดำเนินการ']], qtyCmp: [['hi', 'สูงกว่าเป้าหมาย'], ['eq', 'เท่ากับเป้าหมาย'], ['lo', 'ต่ำกว่าเป้าหมาย']],
+    qual: [['vgood', 'น่าพอใจมาก'], ['good', 'น่าพอใจ'], ['improve', 'ต้องปรับปรุง']], coop: [['vgood', 'ดีมาก'], ['fair', 'พอสมควร'], ['low', 'น้อย']], place: [['high', 'มาก'], ['mid', 'ปานกลาง'], ['low', 'น้อย']],
+    time: [['ontime', 'ตรงตามแผน'], ['early', 'เร็วกว่าแผน'], ['late', 'ช้ากว่าแผน']], mat: [['over', 'มากเกินไป'], ['ok', 'พอดี'], ['under', 'น้อยเกินไป']], sat: [['', 'ตามแบบประเมิน'], ['5', 'มากที่สุด'], ['4', 'มาก'], ['3', 'ปานกลาง'], ['2', 'น้อย'], ['1', 'น้อยที่สุด']]
+  };
+  function actualN() { var M = MD(); if (M.ppl) { var P = cmp().people; return M.att ? P.filter(function (x) { var s = attStat(x.id); return s.pct === null || s.ok > 0; }).length : P.length; } var u = {}; CUR.regs.forEach(function (g) { if (!g.out) g.members.forEach(function (m) { u[g.room + '|' + m.n] = 1; }); }); return Object.keys(u).length; }
+  function rpDefaults(R) {
+    var cc = B.certCtx || {}, P = RPX.plan || {};
+    R = JSON.parse(JSON.stringify(R || {}));
+    if (!R.reporter) R.reporter = session.name || '';
+    if (!R.signers || !R.signers.length) R.signers = [{ t: 'ความเห็นหัวหน้า' + (R.grp || 'กลุ่มบริหารงาน'), n: '', r: '' }, { t: 'ความเห็นหัวหน้ากลุ่มงานแผนงาน', n: (P.planHead || {}).name || '', r: (P.planHead || {}).title || '' }, { t: 'ความคิดเห็นของผู้อำนวยการโรงเรียน', n: (P.director || {}).name || cc.signName || '', r: (P.director || {}).title || cc.signRole || '' }];
+    if (!R.memoDate) R.memoDate = B.today;
+    if (!R.qtyTarget) R.qtyTarget = 0;
+    return R;
+  }
+  function reportTab() {
+    var e = CUR.ev, R = rpDefaults(e.report), P = RPX.plan, act = actualN();
+    var seg = function (k) { return '<div class="ev-seg ev-seg-w">' + SEG[k].map(function (o) { return '<button type="button" data-rps="' + k + '" data-v="' + o[0] + '" class="' + (String(R[k] || '') === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; };
+    var Q = function (l, h) { return '<div class="ev-rq"><label>' + l + '</label><div>' + h + '</div></div>'; };
+    var inp2 = function (k, v, o) { o = o || {}; return '<input type="' + (o.t || 'text') + '" data-rp="' + k + '" value="' + esc(v == null ? '' : v) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + (o.max ? ' maxlength="' + o.max + '"' : '') + (o.t === 'number' ? ' min="0" step="any"' : '') + '>'; };
+    var projOpts = '<option value="">— ไม่ผูกโครงการ (กิจกรรมทั่วไป) —</option>' + (P ? P.items.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === R.projId ? ' selected' : '') + '>' + esc((p.code ? p.code + ' ' : '') + p.name + ' · ปีงบ ' + p.year) + '</option>'; }).join('') : '');
+    var cur = P && R.projId ? P.items.filter(function (p) { return p.id === R.projId; })[0] : null;
+    var rem = (Number(R.budget) || 0) - (Number(R.spent) || 0);
+    return '<div class="card"><h3 class="pj-h0">' + ic('fa-diagram-project') + ' โครงการ</h3><div class="ev-grid">' +
+      fld('ผูกกับโครงการ (หน้าโครงการและงบประมาณ)', P ? '<select id="rpProj">' + projOpts + '</select>' : '<div class="pj-mut">กำลังโหลดรายการโครงการ...</div>', 'w2') +
+      (cur && cur.acts.length ? fld('กิจกรรมในโครงการ', '<select id="rpAct"><option value="">— เลือก —</option>' + cur.acts.map(function (a, i) { return '<option value="' + i + '"' + (a.n === R.actName ? ' selected' : '') + '>' + esc(a.n) + (a.amt ? ' (' + a.amt.toLocaleString() + ' บาท)' : '') + '</option>'; }).join('') + '</select>', 'w2') : '') +
+      fld('ชื่อโครงการ', inp2('projName', R.projName, { max: 300, ph: 'ว่าง = รายงานกิจกรรมทั่วไป' }), 'w2') + fld('ชื่องาน/กิจกรรม', inp2('actName', R.actName || e.title, { max: 300 }), 'w2') +
+      fld('กลุ่มบริหาร/กลุ่มงาน/กลุ่มสาระ', inp2('grp', R.grp, { max: 160, ph: 'เช่น กลุ่มบริหารวิชาการ' })) + fld('ปีงบประมาณ', inp2('fiscal', R.fiscal, { max: 4, ph: 'เช่น 2569' })) +
+      fld('วันที่รายงาน', inp2('memoDate', R.memoDate, { t: 'date' })) + fld('เรียน', inp2('to', R.to, { max: 160, ph: 'ผู้อำนวยการ' + ((B.certCtx || {}).school || 'โรงเรียน') })) +
+      fld('ผู้รายงาน', inp2('reporter', R.reporter, { max: 160 })) + fld('ตำแหน่ง', inp2('reporterRole', R.reporterRole, { max: 160, ph: 'ครู' })) +
+      '</div><label class="ev-lb">ผู้ให้ความเห็น / ลงนาม (บันทึกข้อความ)</label><div class="ev-rpsg">' + R.signers.map(function (s, i) { return '<div><input type="text" data-rsg="' + i + '|t" value="' + esc(s.t) + '" placeholder="หัวข้อความเห็น"><input type="text" data-rsg="' + i + '|n" value="' + esc(s.n) + '" placeholder="ชื่อ-สกุล"><input type="text" data-rsg="' + i + '|r" value="' + esc(s.r) + '" placeholder="ตำแหน่ง"></div>'; }).join('') + '</div></div>' +
+      '<div class="card"><h3 class="pj-h0">' + ic('fa-list-check') + ' ผลการดำเนินงาน</h3><div class="ev-rpq">' +
+      Q('1. การดำเนินการ', seg('status')) +
+      Q('2. ผลการประเมิน', '<div class="pj-mut">' + (CUR.survey && CUR.survey.n ? 'จากแบบประเมิน ' + CUR.survey.n + ' คน · ค่าเฉลี่ย ' + CUR.survey.mean.toFixed(2) + ' (' + esc(CUR.survey.lv) + ') — ใส่ให้อัตโนมัติ' : MD().survey ? 'ยังไม่มีผู้ตอบแบบประเมิน' : 'ไม่ได้เปิดแบบประเมิน (ตารางจะว่าง)') + '</div>') +
+      Q('3. เป้าหมายเชิงปริมาณ', '<div class="ev-rpn">' + inp2('qtyTarget', R.qtyTarget || '', { t: 'number', ph: 'จำนวน' }) + ' <span>คน · เข้าร่วมจริง <b>' + act + '</b> คน</span></div>' + seg('qtyCmp')) +
+      Q('4. ด้านคุณภาพ', seg('qual')) + Q('5. ความร่วมมือ', seg('coop')) +
+      Q('6. สถานที่เหมาะสม', seg('place') + (R.place === 'low' ? inp2('placeWhy', R.placeWhy, { max: 300, ph: 'เพราะ...' }) : '')) +
+      Q('7. ระยะเวลา', seg('time')) + Q('8. วัสดุอุปกรณ์', seg('mat')) +
+      Q('9. งบประมาณ (บาท)', '<div class="ev-rpn">ได้รับ ' + inp2('budget', R.budget || '', { t: 'number' }) + ' ใช้จริง ' + inp2('spent', R.spent || '', { t: 'number' }) + ' <span>' + (rem < 0 ? 'ไม่เพียงพอ ' : 'คงเหลือ ') + '<b>' + Math.abs(rem).toLocaleString() + '</b></span></div>') +
+      Q('10. ปัญหาและอุปสรรค', '<div class="ev-rpp">' + EvReport.PROBS.map(function (t, i) { return '<label><input type="checkbox" data-rpp="' + i + '"' + ((R.probs || []).indexOf(i) >= 0 || (i === 10 && !(R.probs || []).length) ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div><textarea data-rp="probWhy" rows="2" maxlength="1000" placeholder="รายละเอียด / เพราะ (ถ้ามี)">' + esc(R.probWhy || '') + '</textarea>') +
+      Q('11. ควรดำเนินโครงการอีก', '<div class="ev-seg"><button type="button" data-rpa="1" class="' + (R.again !== false ? 'on' : '') + '">ควรดำเนินต่อ</button><button type="button" data-rpa="0" class="' + (R.again === false ? 'on' : '') + '">ไม่ควร</button></div>' + inp2('againWhy', R.againWhy, { max: 400, ph: 'เพราะ...' })) +
+      Q('12. ความพึงพอใจในผลงาน', seg('sat')) +
+      Q('13. ข้อเสนอแนะ', '<textarea data-rp="suggest" rows="2" maxlength="2000">' + esc(R.suggest || '') + '</textarea>') + '</div></div>' +
+      '<div class="card"><h3 class="pj-h0">' + ic('fa-paperclip') + ' ภาคผนวก</h3>' +
+      '<label class="ev-lb">ภาพกิจกรรม <small>(ไม่เกิน 8 รูป · ย่อให้อัตโนมัติ)</small></label><div class="ev-rpph" id="rpPh">' + (RPX.photos === null ? '<div class="loading">กำลังโหลด...</div>' : RPX.photos.map(function (p, i) { return '<div><img src="' + p + '" alt=""><button type="button" class="icon-btn" data-rph-rm="' + i + '" aria-label="ลบรูป">' + ic('fa-xmark') + '</button></div>'; }).join('') + (RPX.photos.length < 8 ? '<label class="ev-rpadd">' + ic('fa-plus') + '<span>เพิ่มรูป</span><input type="file" accept="image/*" multiple id="rpPhIn" hidden></label>' : '')) + '</div>' +
+      '<label class="ev-lb">เอกสารที่ลงนามแล้ว <small>(เช่น คำสั่งโรงเรียน · PDF/JPG/PNG — PDF จะต่อท้ายรายงานให้)</small></label><div class="ev-rpf">' + (e.report.files || []).map(function (f) { return '<div>' + ic(/pdf/i.test(f.name) ? 'fa-file-pdf' : 'fa-file-image') + ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.kind || f.name) + '</a> <small class="pj-mut">' + esc(f.kind ? f.name : '') + '</small><button type="button" class="icon-btn pj-danger" data-rpf-rm="' + esc(f.id) + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
+      '<div class="ev-rpfa"><input type="text" id="rpFk" maxlength="60" placeholder="ชื่อเอกสาร เช่น คำสั่งโรงเรียนบุ่งคล้านคร"><label class="btn btn-secondary btn-sm">' + ic('fa-upload') + ' อัปโหลด<input type="file" id="rpFIn" accept="application/pdf,image/jpeg,image/png" hidden></label></div></div>' +
+      '<p class="pj-mut" style="font-size:.86rem">' + ic('fa-circle-info') + ' ใส่ให้อัตโนมัติ: ' + [MD().survey ? 'ผลแบบประเมิน + แผนภูมิ' : '', (MD().ppl || MD().items) ? 'รายชื่อผู้เข้าร่วม' : ''].filter(Boolean).join(' · ') + '</p></div>' +
+      '<div class="ev-savebar"><span class="pj-mut" style="flex:1">' + (e.report.updatedAt ? 'บันทึกล่าสุด ' + esc(new Date(e.report.updatedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })) : 'ยังไม่ได้บันทึก') + '</span><button type="button" class="btn btn-secondary" data-rp-save>' + ic('fa-floppy-disk') + ' บันทึก</button><button type="button" class="btn btn-secondary" data-rp-doc="docx">' + ic('fa-file-word') + ' Word</button><button type="button" class="btn btn-primary" data-rp-doc="pdf">' + ic('fa-file-pdf') + ' PDF</button></div>';
+  }
+  async function reportLoad() {
+    if (RPX.id !== CUR.ev.id) { RPX = { plan: null, photos: null, id: CUR.ev.id }; }
+    var need = false;
+    if (!RPX.plan) { try { RPX.plan = await apiCall('evPlanProjects', {}); } catch (e) { RPX.plan = { items: [] }; } need = true; }
+    if (RPX.photos === null) { try { RPX.photos = (await apiCall('evReportPhotos', { id: CUR.ev.id })).photos || []; } catch (e) { RPX.photos = []; } need = true; }
+    if (need && CT.tab === 'report' && body.querySelector('#ctBody')) { var keep = rpRead(); CUR.ev.report = Object.assign({}, CUR.ev.report, keep); body.querySelector('#ctBody').innerHTML = reportTab(); }
+  }
+  function rpRead() {
+    if (!body.querySelector('[data-rp]')) return {};
+    var R = rpDefaults(CUR.ev.report);
+    body.querySelectorAll('[data-rp]').forEach(function (x) { var k = x.getAttribute('data-rp'); R[k] = x.type === 'number' ? (x.value === '' ? 0 : Number(x.value)) : x.value; });
+    body.querySelectorAll('[data-rps].on').forEach(function (x) { R[x.getAttribute('data-rps')] = x.getAttribute('data-v'); });
+    R.probs = Array.prototype.filter.call(body.querySelectorAll('[data-rpp]'), function (x) { return x.checked; }).map(function (x) { return +x.getAttribute('data-rpp'); });
+    if (R.probs.length > 1) R.probs = R.probs.filter(function (i) { return i !== 10; });
+    var a = body.querySelector('[data-rpa].on'); if (a) R.again = a.getAttribute('data-rpa') === '1';
+    body.querySelectorAll('[data-rsg]').forEach(function (x) { var p = x.getAttribute('data-rsg').split('|'); R.signers[+p[0]][p[1]] = x.value; });
+    var ps = body.querySelector('#rpProj'); if (ps) R.projId = ps.value;
+    return R;
+  }
+  async function rpSave(quiet) {
+    var R = rpRead();
+    if (quiet) { try { CUR = await apiCall('evReportSave', { id: CUR.ev.id, report: R }); return true; } catch (e) { showToast(e.message, true); return false; } }
+    var r = await withProgress('กำลังบันทึกรายงาน', function () { return apiCall('evReportSave', { id: CUR.ev.id, report: R }); }, { successLabel: 'บันทึกแล้ว' });
+    if (r.ok) { CUR = r.data; return true; } return false;
+  }
+  function photoShrink(file) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onerror = no; fr.onload = function () { var im = new Image(); im.onload = function () { var s = Math.min(1, 1200 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.78)); }; im.onerror = function () { no(new Error('อ่านรูปไม่ได้')); }; im.src = fr.result; }; fr.readAsDataURL(file); }); }
+  function b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  async function rpMake(fmt) {
+    if (!(await rpSave(true))) return;
+    var e = CUR.ev, M = MD(), R = e.report, people = [], col = '';
+    if (M.ppl) { col = M.att ? 'การเข้าร่วม' : 'หมายเหตุ'; people = cmp().people.map(function (x) { var s = attStat(x.id); return { name: x.name, cls: x.roomName, note: M.att && s.pct !== null ? s.pct + '%' : '' }; }); }
+    else { col = 'รายการ'; CUR.items.forEach(function (it) { CUR.regs.filter(function (g) { return g.itemId === it.id && !g.out; }).forEach(function (g) { g.members.forEach(function (m) { people.push({ name: m.n, cls: g.roomName, note: it.name }); }); }); }); }
+    var P = RPX.plan || {}, proj = P.items ? P.items.filter(function (p) { return p.id === R.projId; })[0] : null;
+    var r = await withProgress(fmt === 'pdf' ? 'กำลังสร้าง PDF' : 'กำลังสร้างไฟล์ Word', async function (ctl) {
+      var attach = [];
+      if (fmt === 'pdf') for (var i = 0; i < (R.files || []).length; i++) { var f = R.files[i]; ctl.setProgress(3 + i * 5, 'ดึงเอกสาร: ' + (f.kind || f.name)); try { var d = await apiCall('evReportFileBytes', { id: e.id, fileRefId: f.id }); attach.push({ name: f.kind || f.name, mime: d.mime, bytes: b64u8(d.base64) }); } catch (x) { showToast('ดึง "' + f.name + '" ไม่ได้: ' + x.message, true); } }
+      var blob = await EvReport.make({ ev: e, report: R, survey: CUR.survey, school: (B.certCtx || {}).school || '', me: session.name, plan: proj, actual: actualN(), people: people, peopleCol: col, photos: RPX.photos || [], attach: attach }, fmt, ctl);
+      downloadBlob(blob, ('รายงานผล ' + (R.actName || e.title)).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + (fmt === 'pdf' ? '.pdf' : '.docx'));
+      return true;
+    }, { successLabel: 'ดาวน์โหลดแล้ว' });
+    void r;
+  }
   body.addEventListener('click', async function (ev) {
     var t = ev.target, b;
     // ผลการแข่งขัน
@@ -713,9 +1026,25 @@
       return;
     }
     if (t.closest('[data-ev-cert]')) { certModal(); return; }
-    if (!CUR || CUR.ev.kind !== 'camp' || ED) return;
+    if (!CUR || ED) return;
     // ค่าย
-    if ((b = t.closest('[data-ct]'))) { CT.tab = b.getAttribute('data-ct'); paintCamp(); return; }
+    if ((b = t.closest('[data-ct]'))) { CT.tab = b.getAttribute('data-ct'); body.querySelectorAll('[data-ct]').forEach(function (x) { x.classList.toggle('active', x === b); }); rePaintTab(); return; }
+    if (t.closest('[data-cp-bulk]')) { bulkModal(); return; }
+    if (t.closest('[data-cp-xls]')) { exportPpl(); return; }
+    // แบบประเมิน
+    if ((b = t.closest('[data-svw]')) || (b = t.closest('[data-svt]'))) { var at = b.hasAttribute('data-svw') ? 'data-svw' : 'data-svt'; body.querySelectorAll('[' + at + ']').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+    if (t.closest('[data-sv-save]')) { var sv = svRead(); if (!sv.qs.length) { showToast('ใส่ข้อคำถามอย่างน้อย 1 ข้อ', true); return; } var rs1 = await withProgress('กำลังบันทึก', function () { return apiCall('evSurveySave', { id: CUR.ev.id, survey: sv }); }, { successLabel: 'บันทึกแล้ว' }); if (rs1.ok) { CUR = rs1.data; rePaintTab(); } return; }
+    if (t.closest('[data-sv-clear]')) { if (!(await askConfirm('ล้างคำตอบแบบประเมินทั้งหมด ' + CUR.survey.n + ' คน? <b>กู้คืนไม่ได้</b>', 'ล้างคำตอบ'))) return; var rs2 = await withProgress('กำลังล้าง', function () { return apiCall('evSurveySave', { id: CUR.ev.id, survey: {}, clear: true }); }, { successLabel: 'ล้างแล้ว' }); if (rs2.ok) { CUR = rs2.data; rePaintTab(); } return; }
+    if (t.closest('[data-sv-copy]')) { try { await navigator.clipboard.writeText(svUrl()); showToast('คัดลอกลิงก์แล้ว'); } catch (x) { prompt('คัดลอกลิงก์นี้', svUrl()); } return; }
+    if (t.closest('[data-sv-png]')) { try { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); var u0 = svQrUrl(800), bl = await (await fetch(u0)).blob(); downloadBlob(bl, ('QR แบบประเมิน ' + CUR.ev.title).replace(/[\\/:*?"<>|]+/g, ' ') + '.png'); } catch (x) { showToast(x.message, true); } return; }
+    if (t.closest('[data-sv-poster]')) { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); svPoster(); return; }
+    // รายงาน
+    if ((b = t.closest('[data-rps]'))) { var k0 = b.getAttribute('data-rps'); body.querySelectorAll('[data-rps="' + k0 + '"]').forEach(function (x) { x.classList.toggle('on', x === b); }); if (k0 === 'place') { CUR.ev.report = rpRead(); rePaintTab(); } return; }
+    if ((b = t.closest('[data-rpa]'))) { body.querySelectorAll('[data-rpa]').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }
+    if (t.closest('[data-rp-save]')) { if (await rpSave()) rePaintTab(); return; }
+    if ((b = t.closest('[data-rp-doc]'))) { rpMake(b.getAttribute('data-rp-doc')); return; }
+    if ((b = t.closest('[data-rph-rm]'))) { CUR.ev.report = rpRead(); RPX.photos.splice(+b.getAttribute('data-rph-rm'), 1); var rp1 = await withProgress('กำลังบันทึกรูป', function () { return apiCall('evReportPhotos', { id: CUR.ev.id, photos: RPX.photos }); }, { successLabel: 'ลบรูปแล้ว' }); if (rp1.ok) RPX.photos = rp1.data.photos; rePaintTab(); return; }
+    if ((b = t.closest('[data-rpf-rm]'))) { if (!(await askConfirm('ลบเอกสารแนบนี้? (ย้ายไฟล์ใน Drive ไปถังขยะ)', 'ลบ'))) return; var keep1 = rpRead(); var rf = await withProgress('กำลังลบ', function () { return apiCall('evReportFileRemove', { id: CUR.ev.id, fileRefId: b.getAttribute('data-rpf-rm') }); }, { successLabel: 'ลบแล้ว' }); if (rf.ok) { CUR = rf.data; CUR.ev.report = Object.assign({}, keep1, { files: CUR.ev.report.files }); rePaintTab(); } return; }
     if (t.closest('[data-cp-care]')) { careModal(); return; }
     if (t.closest('[data-cp-add]')) { rosterModal(); return; }
     if (t.closest('[data-cp-auto]')) {
@@ -768,7 +1097,29 @@
       var on = t.checked, r = await withProgress(on ? 'กำลังประกาศผล' : 'กำลังซ่อนผล', function () { return apiCall('evResPub', { id: CUR.ev.id, on: on }); }, { successLabel: on ? 'ประกาศผลแล้ว' : 'ซ่อนผลแล้ว' });
       if (r.ok) { CUR = r.data; paintEv(); } else t.checked = !on; return;
     }
-    if (t.id === 'ctKey') { CT.k = t.value; body.querySelector('#ctBody').innerHTML = campTab(); return; }
+    if (t.id === 'ctKey') { CT.k = t.value; rePaintTab(); return; }
+    if (t.hasAttribute('data-pcert')) { var st0 = {}; st0[t.getAttribute('data-pcert')] = { cert: t.value === '' ? null : t.value === '1' }; try { CUR = await apiCall('evCampPeople', { id: CUR.ev.id, set: st0 }); rePaintTab(); } catch (e) { showToast(e.message, true); } return; }
+    if (t.id === 'rpProj' || t.id === 'rpAct') {
+      var R0 = rpRead(), P0 = (RPX.plan || {}).items || [], pj = P0.filter(function (p) { return p.id === (body.querySelector('#rpProj') || {}).value; })[0];
+      if (t.id === 'rpProj') { R0.projId = pj ? pj.id : ''; if (pj) { R0.projName = pj.name; R0.grp = pj.grp; R0.fiscal = pj.year; R0.budget = pj.alloc || R0.budget; if (pj.head && R0.signers && R0.signers[0]) { R0.signers[0].t = 'ความเห็นหัวหน้า' + pj.grp; R0.signers[0].n = pj.head.name || ''; R0.signers[0].r = pj.head.title || ''; } } }
+      else if (pj) { var a0 = pj.acts[+t.value]; if (a0) { R0.actName = a0.n; if (a0.amt) R0.budget = a0.amt; } }
+      CUR.ev.report = R0; rePaintTab(); return;
+    }
+    if (t.id === 'rpPhIn' && t.files.length) {
+      var keep2 = rpRead(), add = Array.prototype.slice.call(t.files, 0, 8 - RPX.photos.length);
+      var rp2 = await withProgress('กำลังเพิ่มรูป', async function () { for (var i = 0; i < add.length; i++) RPX.photos.push(await photoShrink(add[i])); return apiCall('evReportPhotos', { id: CUR.ev.id, photos: RPX.photos }); }, { successLabel: 'เพิ่มรูปแล้ว' });
+      if (rp2.ok) RPX.photos = rp2.data.photos; CUR.ev.report = keep2; rePaintTab(); return;
+    }
+    if (t.id === 'rpFIn' && t.files[0]) {
+      var f0 = t.files[0], kind = (body.querySelector('#rpFk') || {}).value || '', keep3 = rpRead();
+      if (!/pdf|jpeg|png/.test(f0.type)) { showToast('รองรับ PDF / JPG / PNG', true); return; }
+      var rf2 = await withProgress('กำลังอัปโหลด', async function (pr) {
+        var fp = await apiCall('evReportFilePrepare', Object.assign({ id: CUR.ev.id, fileName: f0.name, mimeType: f0.type, fileSize: f0.size }, directUploadParams()));
+        var u = await sendPreparedFileProgress(fp, f0, pr, 5, 92, 'กำลังอัปโหลด ' + f0.name, { mimeType: f0.type });
+        return apiCall('evReportFileFinalize', { id: CUR.ev.id, fileRefId: fp.fileRefId, fileId: u.fileId, fileUrl: u.url, directUrl: u.directUrl, kind: kind, via: u.via, fallbackReason: u.fallbackReason || '' });
+      }, { successLabel: 'อัปโหลดแล้ว', upload: true });
+      if (rf2.ok) { CUR = rf2.data; CUR.ev.report = Object.assign({}, keep3, { files: CUR.ev.report.files }); rePaintTab(); } return;
+    }
     if (t.hasAttribute('data-cp-grp')) {
       var set = {}; set[t.getAttribute('data-cp-grp')] = { grp: t.value };
       try { CUR = await apiCall('evCampPeople', { id: CUR.ev.id, set: set }); showToast('บันทึกกลุ่มแล้ว'); } catch (e) { showToast(e.message, true); }
@@ -779,43 +1130,6 @@
   function campEdState() { var c = ED.ev.camp = ED.ev.camp || {}; c.slots = c.slots || []; c.bases = c.bases || []; c.groups = c.groups || []; c.grid = c.grid || {}; c.restore = c.restore || { mode: 'to', n: 0, minPct: 80 }; c.letter = c.letter || {}; return c; }
   function campDays() { var e = ED.ev, out = [], d = e.dateFrom; if (!d) return out; var end = e.dateTo || d; for (var i = 0; i < 14 && d <= end; i++) { out.push(d); var x = d8(d); x.setDate(x.getDate() + 1); d = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); } return out; }
   function rid() { return Math.random().toString(36).slice(2, 8); }
-  function paintCampEditor() {
-    var e = ED.ev, c = campEdState(), days = campDays(), rs = c.restore, L = c.letter;
-    var dayOpt = function (v) { return '<option value="">ทุกวัน</option>' + days.map(function (d, i) { return '<option value="' + d + '"' + (d === v ? ' selected' : '') + '>วันที่ ' + (i + 1) + ' · ' + thShort(d) + '</option>'; }).join(''); };
-    body.innerHTML = '<div class="ev-back"><button type="button" class="btn btn-ghost btn-sm" data-ed-cancel>' + ic('fa-arrow-left') + ' ยกเลิก</button></div>' +
-      '<h2 class="ev-edh">' + ic('fa-campground') + ' ' + (ED.id ? 'แก้ไขค่าย' : 'สร้างค่ายปรับปรุงพฤติกรรม') + '</h2>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-circle-info') + ' ข้อมูลค่าย</h3><div class="ev-grid">' +
-        fld('ชื่อค่าย *', inp('title', e.title, { max: 160, ph: 'เช่น ค่ายปรับปรุงพฤติกรรม ภาคเรียนที่ 2/2569' }), 'w2') +
-        fld('วันที่เริ่ม *', inp('dateFrom', e.dateFrom, { t: 'date' })) + fld('วันที่สิ้นสุด <small>(ไม่เกิน 14 วัน)</small>', inp('dateTo', e.dateTo, { t: 'date' })) +
-        fld('สถานที่', inp('place', e.place, { max: 200 })) + fld('ผู้จัด', inp('host', e.host, { max: 160, ph: 'เช่น กลุ่มบริหารงานกิจการนักเรียน' })) +
-        fld('รายละเอียด', '<textarea data-e="info" rows="2" maxlength="4000">' + esc(e.info) + '</textarea>', 'w2') +
-        fld('ทีมงานค่าย <small>(แก้ไขค่าย + เช็คชื่อได้)</small>', chipsPeople('st', e.staff, 10), 'w2') +
-        fld('คะแนนพฤติกรรมที่ต้องเข้าค่าย <small>(ต่ำกว่า · ว่าง = เกณฑ์ "พอใช้" ของ Care Center)</small>', '<input type="number" data-cf="below" value="' + esc(c.below === undefined ? '' : c.below) + '">') +
-        fld('การเช็คชื่อ', '<div class="ev-seg"><button type="button" class="' + (c.mode !== 'act' ? 'on' : '') + '" data-cmode="day">รายวัน</button><button type="button" class="' + (c.mode === 'act' ? 'on' : '') + '" data-cmode="act">รายกิจกรรม</button></div>') +
-      '</div></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-people-group') + ' กลุ่ม <small>' + c.groups.length + '</small></h3>' +
-        c.groups.map(function (g, i) { return '<div class="ev-sr"><input type="color" data-gc="' + i + '" value="' + esc(g.c || '#0d9488') + '" style="width:44px;height:38px;padding:2px"><input type="text" data-gn="' + i + '" value="' + esc(g.n) + '" maxlength="40" placeholder="ชื่อกลุ่ม เช่น กลุ่มสีแดง"><button type="button" class="icon-btn" data-g-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
-        '<button type="button" class="btn btn-ghost btn-sm" data-g-add>' + ic('fa-plus') + ' เพิ่มกลุ่ม</button></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-flag') + ' ฐานกิจกรรม <small>' + c.bases.length + '</small></h3>' +
-        c.bases.map(function (b, i) { return '<div class="ev-base"><div class="ev-sr"><input type="text" data-bn="' + i + '" value="' + esc(b.n) + '" maxlength="80" placeholder="ชื่อฐาน เช่น ฐานวินัย"><button type="button" class="icon-btn" data-b-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>' + '<div class="ev-lb" style="font-weight:600;font-size:.84rem">ครูประจำฐาน (เช็คชื่อได้)</div>' + chipsPeople('b' + i, b.staff || [], 6) + '</div>'; }).join('') +
-        '<button type="button" class="btn btn-ghost btn-sm" data-b-add>' + ic('fa-plus') + ' เพิ่มฐาน</button></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-clock') + ' กำหนดการ <small>' + c.slots.length + ' ช่วง' + (c.mode === 'act' ? ' · เช็คชื่อทุกช่วง' : '') + '</small></h3>' +
-        (c.slots.length && c.bases.length && c.groups.length ? '<p class="pj-mut" style="font-size:.86rem">เลือกกลุ่มที่อยู่แต่ละฐานในแต่ละช่วงเวลา (หมุนฐาน)</p>' : '') +
-        '<div class="pj-tw"><table class="pj-t ev-t ev-slot-t"><thead><tr><th>วัน</th><th>เวลา</th><th>กิจกรรม</th>' + c.bases.map(function (b) { return '<th>' + esc(b.n || 'ฐาน') + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
-        c.slots.map(function (s, i) { var row = c.grid[s.id] || {}; return '<tr><td><select data-sd="' + i + '">' + dayOpt(s.day) + '</select></td><td><input type="text" data-stt="' + i + '" value="' + esc(s.t) + '" maxlength="20" placeholder="08:30" style="width:90px"></td><td><input type="text" data-sx="' + i + '" value="' + esc(s.x) + '" maxlength="120" placeholder="กิจกรรม" style="min-width:180px"></td>' +
-          c.bases.map(function (b) { return '<td><select data-cell="' + esc(s.id) + '|' + esc(b.id) + '"><option value="">—</option>' + c.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (row[b.id] === g.id ? ' selected' : '') + '>' + esc(g.n) + '</option>'; }).join('') + '</select></td>'; }).join('') +
-          '<td><button type="button" class="icon-btn" data-s-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></td></tr>'; }).join('') + '</tbody></table></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-s-add>' + ic('fa-plus') + ' เพิ่มช่วงเวลา</button>' + (c.bases.length && c.groups.length && c.slots.length ? ' <button type="button" class="btn btn-ghost btn-sm" data-s-rot>' + ic('fa-arrows-rotate') + ' หมุนฐานอัตโนมัติ</button>' : '') + '</div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-arrow-trend-up') + ' การคืนคะแนน</h3><div class="ev-grid">' +
-        fld('วิธีเริ่มต้น', '<select data-cf="rmode"><option value="to"' + (rs.mode !== 'add' ? ' selected' : '') + '>คืนถึงเกณฑ์</option><option value="add"' + (rs.mode === 'add' ? ' selected' : '') + '>เพิ่มคนละ N คะแนน</option></select>') +
-        fld('คะแนน <small>(คืนถึง = 0 ใช้เกณฑ์พอใช้)</small>', '<input type="number" data-cf="rn" min="0" max="500" value="' + (rs.n || 0) + '">') +
-        fld('เกณฑ์ผ่านค่าย <small>(% เข้าร่วม)</small>', '<input type="number" data-cf="rpct" min="0" max="100" value="' + (rs.minPct || 0) + '">') + '</div></div>' +
-      '<div class="card"><h3 class="pj-h0">' + ic('fa-envelope-open-text') + ' หนังสือผู้ปกครอง</h3><div class="ev-grid">' +
-        fld('เรื่อง', '<input type="text" data-cf="ltitle" maxlength="160" value="' + esc(L.title || '') + '">', 'w2') +
-        fld('ข้อความเพิ่มเติม <small>(เช่น สิ่งที่ต้องเตรียม การแต่งกาย)</small>', '<textarea data-cf="lbody" rows="3" maxlength="3000">' + esc(L.body || '') + '</textarea>', 'w2') +
-        fld('ผู้ลงนาม', '<input type="text" data-cf="lsign" maxlength="160" value="' + esc(L.sign || '') + '">') + fld('ตำแหน่ง', '<input type="text" data-cf="lrole" maxlength="160" value="' + esc(L.signRole || '') + '">') + '</div></div>' +
-      '<div class="ev-savebar"><button type="button" class="btn btn-ghost" data-ed-cancel>ยกเลิก</button><button type="button" class="btn btn-primary" data-ed-save>' + ic('fa-floppy-disk') + ' บันทึก</button></div>';
-  }
   function readCamp() {
     var c = campEdState(), v = function (k) { var x = body.querySelector('[data-cf="' + k + '"]'); return x ? x.value : undefined; };
     if (v('below') !== undefined) c.below = v('below');
@@ -830,9 +1144,9 @@
     body.querySelectorAll('[data-cell]').forEach(function (x) { var p = x.getAttribute('data-cell').split('|'); c.grid[p[0]] = c.grid[p[0]] || {}; if (x.value) c.grid[p[0]][p[1]] = x.value; else delete c.grid[p[0]][p[1]]; });
   }
   body.addEventListener('click', function (ev) {
-    if (!ED || ED.ev.kind !== 'camp') return;
-    var t = ev.target, b, c = ED.ev.camp;
-    var re = function () { paintCampEditor(); };
+    if (!ED) return;
+    var t = ev.target, b, c = campEdState();
+    var re = function () { paintEditor(); };
     if ((b = t.closest('[data-cmode]'))) { readEd(); c.mode = b.getAttribute('data-cmode'); re(); return; }
     if (t.closest('[data-g-add]')) { readEd(); var pal = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#db2777', '#0d9488', '#475569']; c.groups.push({ id: rid(), n: 'กลุ่ม ' + (c.groups.length + 1), c: pal[c.groups.length % pal.length] }); re(); return; }
     if ((b = t.closest('[data-g-rm]'))) { readEd(); c.groups.splice(+b.getAttribute('data-g-rm'), 1); re(); return; }
@@ -844,9 +1158,10 @@
     var m = /^data-b(\d+)-rm$/, rm = t.closest('button'); if (rm) { for (var i = 0; i < rm.attributes.length; i++) { var mm = m.exec(rm.attributes[i].name); if (mm) { readEd(); var bs = c.bases[+mm[1]]; bs.staff = (bs.staff || []).filter(function (x) { return x !== rm.attributes[i].value; }); re(); return; } } }
   });
   body.addEventListener('change', function (ev) {
-    if (!ED || ED.ev.kind !== 'camp') return;
-    var t = ev.target; for (var i = 0; i < t.attributes.length; i++) { var mm = /^data-b(\d+)-add$/.exec(t.attributes[i].name); if (mm && t.value) { readEd(); var bs = ED.ev.camp.bases[+mm[1]]; bs.staff = (bs.staff || []).concat([t.value]); paintCampEditor(); return; } }
-    if (t.matches('[data-e="dateFrom"], [data-e="dateTo"]')) { readEd(); paintCampEditor(); }
+    if (!ED) return;
+    var t = ev.target; for (var i = 0; i < t.attributes.length; i++) { var mm = /^data-b(\d+)-add$/.exec(t.attributes[i].name); if (mm && t.value) { readEd(); var bs = ED.ev.camp.bases[+mm[1]]; bs.staff = (bs.staff || []).concat([t.value]); paintEditor(); return; } }
+    if (t.hasAttribute('data-mod')) { readEd(); ED.ev.mods[t.getAttribute('data-mod')] = t.checked; fixM(ED.ev.mods); if (!ED.ev.preset) ED.ev.preset = 'custom'; paintEditor(); return; }
+    if (t.matches('[data-pc="self"]')) { readEd(); paintEditor(); return; }
   });
   boot();
 })();

@@ -279,6 +279,7 @@
           if (off || cancelled) act = '<span class="hint">ยกเลิกแล้ว</span>' + (it.canPurge && !cancelled ? ' <button type="button" class="btn btn-danger btn-sm cert-it-purge" data-it-purge="' + escapeHtml(c.id) + '" data-it="' + escapeHtml(it.id) + '" title="ผู้ดูแลระบบ: ลบเลขท้ายสุดที่ยกเลิกแล้วออกถาวร — เลขถัดไปย้อนกลับ"><i class="fa-solid fa-trash-can"></i> ลบถาวร</button>' : ''); // 1.87.1
           else if (it.file) act = '<button type="button" class="icon-btn" data-it-view="' + escapeHtml(c.id) + '" data-it="' + escapeHtml(it.id) + '" title="พรีวิว" aria-label="พรีวิว ' + escapeHtml(it.name) + '"><i class="fa-solid fa-eye"></i></button>' +
             dlLink(it.file, 'icon-btn', '<i class="fa-solid fa-download"></i>', it.name) +
+            (c.canManage && it.hasPrev ? '<button type="button" class="icon-btn" data-it-revert="' + escapeHtml(c.id) + '" data-it="' + escapeHtml(it.id) + '" title="ย้อนกลับเป็นไฟล์เดิม (ก่อนใส่ QR)" aria-label="ย้อนกลับไฟล์เดิมของ ' + escapeHtml(it.name) + '"><i class="fa-solid fa-rotate-left"></i></button>' : '') +
             (c.canManage ? '<button type="button" class="icon-btn" data-it-up="' + escapeHtml(c.id) + '" data-it="' + escapeHtml(it.id) + '" title="เปลี่ยนไฟล์" aria-label="เปลี่ยนไฟล์ของ ' + escapeHtml(it.name) + '"><i class="fa-solid fa-arrow-right-arrow-left"></i></button>' : '');
           else act = c.canManage ? '<button type="button" class="btn btn-primary btn-sm" data-it-up="' + escapeHtml(c.id) + '" data-it="' + escapeHtml(it.id) + '"><i class="fa-solid fa-upload"></i> อัปไฟล์</button>' : '<span class="hint">ยังไม่มีไฟล์</span>';
           return '<tr class="' + (off || cancelled ? 'off' : (!it.file ? 'miss' : '')) + '">' +
@@ -287,6 +288,41 @@
             '<td class="a">' + act + '</td></tr>';
         }).join('') + '</tbody></table>';
       }).join('');
+    }
+    // 2.45.0: สร้างไฟล์เกียรติบัตรจากเทมเพลต (ภายใน) — เลือกเทมเพลต · JPG/PDF · QR ตรวจสอบ · ข้ามคนที่มีไฟล์แล้ว
+    var TPLSEL = null;
+    async function tplGen(c) {
+      if (!window.CertTpl) { showToast('โหลดตัวสร้างเทมเพลตไม่สำเร็จ', true); return; }
+      var its = activeItems(c).filter(function (x) { return !x.unnamed; }), have = its.filter(function (x) { return x.file; }).length;
+      var ss = {}; try { ss = await getSiteSettings(); } catch (e) { ss = {}; }
+      var sg = {}; try { sg = JSON.parse(localStorage.getItem('bnkah_ctpl_sign') || '{}') || {}; } catch (e) { sg = {}; }
+      if (!TPLSEL) TPLSEL = CertTpl.PRESETS[0];
+      var m = document.createElement('div'); m.className = 'modal-backdrop';
+      m.innerHTML = '<div class="modal-box" style="text-align:left;max-width:720px;max-height:92vh;overflow-y:auto"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3><i class="fa-solid fa-swatchbook"></i> สร้างไฟล์เกียรติบัตร — ' + escapeHtml(c.activity) + ' · ' + its.length + ' ใบ</h3>' +
+        '<div class="ev-tplrow" style="display:flex;gap:10px;align-items:center;border:1px dashed var(--border);border-radius:10px;padding:8px 12px"><span id="tgName" style="flex:1"><b>' + escapeHtml(TPLSEL.name) + '</b></span><button type="button" class="btn btn-ghost btn-sm" data-tp><i class="fa-solid fa-swatchbook"></i> เลือก / สร้างเทมเพลต</button></div>' +
+        '<div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><label>ผู้ลงนาม<input type="text" id="tgSign" maxlength="120" value="' + escapeHtml(sg.n || '') + '"></label><label>ตำแหน่ง<input type="text" id="tgRole" maxlength="160" value="' + escapeHtml(sg.r || '') + '"></label></div>' +
+        '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><label><input type="radio" name="tgF" value="jpg" checked> JPG (ไฟล์เล็ก)</label><label><input type="radio" name="tgF" value="pdf"> PDF (คมกว่า)</label><label><input type="checkbox" id="tgQr" checked> ใส่ QR ตรวจสอบ</label>' + (have ? '<label><input type="checkbox" id="tgSkip" checked> ข้ามคนที่มีไฟล์แล้ว (' + have + ' คน)</label>' : '') + '</div>' +
+        '<div id="tgPrev" style="margin-top:10px"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" data-pv><i class="fa-solid fa-eye"></i> ดูตัวอย่าง</button><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-go><i class="fa-solid fa-wand-magic-sparkles"></i> สร้างและอัปเข้าคลัง</button></div></div>';
+      document.body.appendChild(m); showModalEl(m);
+      var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
+      function grpOfItem(it) { var g = groupsOf(c, false).filter(function (x) { return x.items.indexOf(it) >= 0; })[0] || {}; return g; }
+      function dataOf(it) { var g = grpOfItem(it); return { name: it.name, cls: it.cls || '', award: it.award || g.award || '', place: it.place || g.place || '', comp: it.competition || g.competition || '', act: c.activity, date: c.certDate, role: it.role || '', agency: c.agency || '', level: it.awardLevel || '', school: ss.schoolName || '', signName: m.querySelector('#tgSign').value.trim(), signRole: m.querySelector('#tgRole').value.trim() }; }
+      m.addEventListener('click', async function (ev) {
+        var t = ev.target;
+        if (t.closest('[data-x]') || t === m) return close();
+        if (t.closest('[data-tp]')) { var tp = await CertTpl.pick(); if (tp) { TPLSEL = tp; m.querySelector('#tgName').innerHTML = '<b>' + escapeHtml(tp.name) + '</b>'; m.querySelector('#tgPrev').innerHTML = ''; } return; }
+        if (t.closest('[data-pv]')) { var box = m.querySelector('#tgPrev'); box.innerHTML = '<div class="loading">กำลังวาด...</div>'; try { var A = await CertTpl.assets(TPLSEL), cv = await CertTpl.render(TPLSEL, A, Object.assign(dataOf(its[0]), { no: its[0].certNo || '', qr: m.querySelector('#tgQr').checked ? location.origin + '/verify.html?t=preview' : '' }), { scale: 0.5 }); cv.style.width = '100%'; cv.style.height = 'auto'; box.innerHTML = ''; box.appendChild(cv); } catch (e) { box.innerHTML = '<div class="error-box">' + escapeHtml(e.message) + '</div>'; } return; }
+        if (!t.closest('[data-go]')) return;
+        var skip = m.querySelector('#tgSkip') && m.querySelector('#tgSkip').checked, list = its.filter(function (x) { return !(skip && x.file); });
+        if (!list.length) { showToast('ทุกคนมีไฟล์แล้ว', true); return; }
+        try { localStorage.setItem('bnkah_ctpl_sign', JSON.stringify({ n: m.querySelector('#tgSign').value.trim(), r: m.querySelector('#tgRole').value.trim() })); } catch (e) { /* ข้าม */ }
+        var fmt = m.querySelector('input[name="tgF"]:checked').value, qr = m.querySelector('#tgQr').checked, rows = list.map(function (x) { return { itemId: x.id, certNo: x.certNo, data: dataOf(x) }; }), tpl = TPLSEL;
+        if (!(await askConfirm('สร้างไฟล์เกียรติบัตร <b>' + list.length + ' ใบ</b>' + (have && !skip ? ' (แทนไฟล์เดิม)' : '') + '?', 'สร้างไฟล์'))) return;
+        close();
+        var r = await withProgress('กำลังสร้างเกียรติบัตร', function (pr) { return CertTpl.generate({ certId: c.id, tpl: tpl, fmt: fmt, qr: qr, pr: pr, rows: rows, from: 3, to: 98 }); }, { successLabel: 'สร้างไฟล์แล้ว', upload: true });
+        if (r.ok && r.data.fails.length) showToast('ไม่สำเร็จ ' + r.data.fails.length + ' ใบ: ' + r.data.fails[0], true);
+        load();
+      });
     }
     function rowHtml(c) {
       var open = !!expanded[c.id], its = activeItems(c), cancelled = c.status === 'cancelled';
@@ -342,6 +378,8 @@
             (c.canRestore ? '<button type="button" class="btn btn-success btn-sm" data-restore="' + escapeHtml(c.id) + '"><i class="fa-solid fa-rotate-left"></i> นำกลับมาใช้ทั้งชุด</button>' : '') + // 1.87.1
             (c.canPurge ? '<button type="button" class="btn btn-danger btn-sm" data-purge="' + escapeHtml(c.id) + '"><i class="fa-solid fa-trash-can"></i> ลบถาวร (คืนเลขที่)</button>' : '') + // 1.86.2
             (coachBtnOk(c) ? '<button type="button" class="btn btn-secondary btn-sm" data-coach="' + escapeHtml(c.id) + '"><i class="fa-solid fa-link"></i> จับคู่ผลงานนักเรียน</button>' : '') + // 2.44.2
+            (c.canManage && !cancelled && c.scope === 'internal' && its.length ? '<button type="button" class="btn btn-secondary btn-sm" data-tplgen="' + escapeHtml(c.id) + '"><i class="fa-solid fa-swatchbook"></i> สร้างไฟล์จากเทมเพลต</button>' : '') + // 2.45.0
+            (c.canManage && !cancelled && files.length ? '<button type="button" class="btn btn-secondary btn-sm" data-qrstamp="' + escapeHtml(c.id) + '"><i class="fa-solid fa-qrcode"></i> ใส่ QR ลงไฟล์ที่อัปแล้ว</button>' : '') +
             (canShare ? '<button type="button" class="btn btn-secondary btn-sm" data-share="' + escapeHtml(c.id) + '"><i class="fa-solid fa-share-nodes"></i> แชร์ลิงก์กิจกรรม</button>' : '') +
             (c.canManage ? '<button type="button" class="btn btn-ghost btn-sm" data-edit="' + escapeHtml(c.id) + '"><i class="fa-solid fa-pen"></i> แก้ไข / เพิ่มคน</button><button type="button" class="btn btn-danger btn-sm" data-del="' + escapeHtml(c.id) + '"><i class="fa-solid fa-trash"></i> ' + (c.scope === 'internal' ? 'ยกเลิกเกียรติบัตรชุดนี้' : 'ลบเกียรติบัตร') + '</button>' : '') +
           '</div>' : '') +
@@ -1387,7 +1425,7 @@
       $('certRoot').addEventListener('click', async function (ev) {
         if (ev.target.closest('a[download]')) return;
         var mb = ev.target.closest('[data-more]'); if (mb) { shownN = mb.hasAttribute('data-more-all') ? 1e9 : shownN + LIST_PAGE; render(); return; }
-        var t = ev.target.closest('[data-edit],[data-del],[data-purge],[data-restore],[data-it-purge],[data-preview],[data-expand-up],[data-expand],[data-it-view],[data-it-up],[data-share],[data-coach]');
+        var t = ev.target.closest('[data-edit],[data-del],[data-purge],[data-restore],[data-it-purge],[data-preview],[data-expand-up],[data-expand],[data-it-view],[data-it-up],[data-share],[data-coach],[data-tplgen],[data-qrstamp],[data-it-revert]');
         if (!t) return;
         var byId = function (attr) { var v = t.getAttribute(attr); return certs.filter(function (x) { return x.id === v; })[0]; };
         if (t.hasAttribute('data-expand-up')) { expanded[t.getAttribute('data-expand-up')] = true; render(); return; }
@@ -1401,6 +1439,9 @@
         }
         if (t.hasAttribute('data-share')) { var cs = byId('data-share'); if (cs) openShare(cs); return; }
         if (t.hasAttribute('data-coach')) { var cc = byId('data-coach'); if (cc) openCoach(cc); return; } // 2.44.2
+        if (t.hasAttribute('data-tplgen')) { var cg = byId('data-tplgen'); if (cg) tplGen(cg); return; } // 2.45.0
+        if (t.hasAttribute('data-qrstamp')) { var cq = byId('data-qrstamp'); if (cq && window.CertTpl) { var done = await CertTpl.stampModal({ certId: cq.id, items: activeItems(cq).filter(function (x) { return x.file; }).map(function (x) { return { id: x.id, name: x.name, certNo: x.certNo, file: x.file, hasPrev: x.hasPrev }; }) }); if (done) load(); } return; }
+        if (t.hasAttribute('data-it-revert')) { var cr = byId('data-it-revert'); if (!cr) return; if (!(await askConfirm('ย้อนกลับเป็นไฟล์เดิม (ก่อนใส่ QR)? ไฟล์ที่มี QR จะย้ายไปถังขยะ Drive', 'ย้อนกลับ'))) return; var rv = await withProgress('กำลังย้อนกลับ', function () { return apiCall('certItemFileRevert', { certId: cr.id, itemId: t.getAttribute('data-it') }); }, { successLabel: 'ย้อนกลับแล้ว' }); if (rv.ok) load(); return; }
         if (t.hasAttribute('data-edit')) { var ce = byId('data-edit'); if (ce) openModal(ce.scope, ce); return; }
         if (t.hasAttribute('data-restore')) { // 1.87.1: นำกลับมาใช้ทั้งชุด
           var cr = byId('data-restore'); if (!cr) return;

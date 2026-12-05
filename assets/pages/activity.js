@@ -1,4 +1,4 @@
-/* 2.43.0: หน้าสาธารณะ "กิจกรรมโรงเรียน" (activity.html · ไม่ต้องล็อกอิน)
+/* 2.43.0: หน้าสาธารณะ "กิจกรรมโรงเรียน" (activity.html · ไม่ต้องล็อกอิน) — 2.45.0: หน้าแรก = ปฏิทินกิจกรรม (ปีการศึกษา/ภาคเรียน) · สมัครเป็นผู้เข้าร่วม · ดูกลุ่ม/ฐานของฉัน
  * ?e=<id> = หน้างาน · #i=<itemId> = รายละเอียดกิจกรรมย่อย + สมัคร (เลือกห้อง → เลือกชื่อ → ยืนยัน) */
 (function () {
   mountFooter({ compact: true });
@@ -34,16 +34,30 @@
     return '';
   }
 
-  // ---------- รายการงาน ----------
+  // ---------- ปฏิทินกิจกรรม (2.45.0) — เลือกปีการศึกษา / ภาคเรียน ----------
+  var CAL = { year: '', term: '' };
+  var TMF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   async function showList() {
-    document.title = 'กิจกรรมโรงเรียน';
-    try { var r = await apiCall('publicEvList', {}); } catch (e) { root.innerHTML = '<div class="error-box" style="margin-top:20px">' + esc(e.message) + '</div>'; return; }
+    document.title = 'ปฏิทินกิจกรรมโรงเรียน';
+    var q = new URLSearchParams(location.search); if (!CAL.year) { CAL.year = q.get('y') || ''; CAL.term = q.get('t') || ''; }
+    root.innerHTML = '<div class="loading" style="margin-top:30px">กำลังโหลด...</div>';
+    try { var r = await apiCall('publicEvCal', { year: CAL.year, term: CAL.term }); } catch (e) { root.innerHTML = '<div class="error-box" style="margin-top:20px">' + esc(e.message) + '</div>'; return; }
+    CAL.year = r.year; CAL.term = r.term;
     var L = r.events || [], up = L.filter(function (e) { return e.dateTo >= r.today; }), past = L.filter(function (e) { return e.dateTo < r.today; }).reverse();
-    function row(e, p) { return '<a class="ac-ev' + (p ? ' past' : '') + '" href="activity.html?e=' + encodeURIComponent(e.id) + '" style="--ec:' + esc(e.color) + '"><span class="bn">' + (e.icon ? esc(e.icon) : ic('fa-calendar-day')) + '</span><span class="t"><b>' + esc(e.title) + '</b><small>' + ic('fa-calendar') + ' ' + esc(thRange(e.dateFrom, e.dateTo)) + (e.place ? ' · ' + esc(e.place) : '') + '</small>' + (e.items ? '<small>' + e.items + ' กิจกรรมย่อย / การแข่งขัน</small>' : '') + '</span></a>'; }
-    root.innerHTML = '<div class="ac-pagehead"><h1>' + ic('fa-calendar-day') + ' กิจกรรมโรงเรียน</h1><p>กิจกรรมที่กำลังจะมาถึง · กดเพื่อดูรายละเอียดและสมัคร</p></div>' +
-      (up.length ? up.map(function (e) { return row(e); }).join('') : '<div class="ac-empty">' + ic('fa-calendar-xmark') + 'ยังไม่มีกิจกรรมที่กำลังจะมาถึง</div>') +
-      (past.length ? '<div class="ac-h"><h2>เพิ่งจบไป</h2></div>' + past.map(function (e) { return row(e, 1); }).join('') : '');
+    function row(e, p) {
+      var tags = e.prep ? '<span class="ev-sp sp-s">' + ic('fa-hourglass-half') + ' กำลังเตรียม</span>' : [e.items ? '<span class="ev-sp sp-q">' + e.items + ' รายการ</span>' : '', e.camp ? '<span class="ev-sp sp-o">' + ic('fa-users') + ' ผู้เข้าร่วม</span>' : '',
+        p && e.winners ? '<span class="ev-sp sp-f">' + ic('fa-trophy') + ' ประกาศผลแล้ว</span>' : '', p && e.album ? '<span class="ev-sp sp-q">' + ic('fa-images') + ' รูป</span>' : '', p && e.cert ? '<span class="ev-sp sp-o">' + ic('fa-award') + ' เกียรติบัตร</span>' : '', e.survey ? '<span class="ev-sp sp-s">' + ic('fa-face-smile') + ' แบบประเมิน</span>' : ''].join('');
+      var inner = '<span class="bn">' + (e.icon ? esc(e.icon) : ic('fa-calendar-day')) + '</span><span class="t"><b>' + esc(e.title) + '</b><small>' + esc(thRange(e.dateFrom, e.dateTo)) + (e.place ? ' · ' + esc(e.place) : '') + '</small><span class="ac-tags">' + tags + '</span></span>';
+      return e.prep ? '<div class="ac-ev prep" style="--ec:' + esc(e.color || '#94a3b8') + '">' + inner + '</div>' : '<a class="ac-ev' + (p ? ' past' : '') + '" href="activity.html?e=' + encodeURIComponent(e.id) + '" style="--ec:' + esc(e.color) + '">' + inner + '<span class="go">' + ic('fa-chevron-right') + '</span></a>';
+    }
+    function byMonth(list, p) { var out = '', last = ''; list.forEach(function (e) { var m = e.dateFrom.slice(0, 7); if (m !== last) { last = m; var d = d8(e.dateFrom); out += '<div class="ac-mh">' + TMF[d.getMonth()] + ' ' + (d.getFullYear() + 543) + '</div>'; } out += row(e, p); }); return out; }
+    root.innerHTML = '<div class="ac-pagehead"><h1>' + ic('fa-calendar-days') + ' ปฏิทินกิจกรรมโรงเรียน</h1><p>' + esc(SCHOOL || '') + ' · กดกิจกรรมเพื่อดูรายละเอียด สมัคร ดูผล รูป และเกียรติบัตร</p></div>' +
+      '<div class="ac-calf"><select id="acY" aria-label="ปีการศึกษา">' + r.years.map(function (y) { return '<option' + (y === r.year ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>' +
+      [['1', 'ภาคเรียนที่ 1'], ['2', 'ภาคเรียนที่ 2'], ['all', 'ทั้งปี']].map(function (t) { return '<button type="button" class="ac-chip' + (r.term === t[0] ? ' on' : '') + '" data-term="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="ac-h"><h2>กำลังจะมาถึง</h2><small>' + up.length + ' กิจกรรม</small></div>' + (up.length ? byMonth(up) : '<div class="ac-empty">' + ic('fa-calendar-xmark') + 'ยังไม่มีกิจกรรมที่กำลังจะมาถึงในช่วงนี้</div>') +
+      (past.length ? '<div class="ac-h"><h2>ผ่านไปแล้ว</h2><small>ดูผล · รูป · เกียรติบัตร</small></div>' + byMonth(past, 1) : '');
   }
+  root.addEventListener('change', function (ev) { if (ev.target.id === 'acY') { CAL.year = ev.target.value; showList(); } });
 
   // ---------- หน้างาน ----------
   async function load() {
@@ -53,9 +67,56 @@
     document.documentElement.style.setProperty('--ec', D.ev.color || '#2563eb');
     return true;
   }
+  // ---------- 2.45.0: ผู้เข้าร่วม · ของฉัน (กลุ่ม/ฐาน) · แบบประเมิน · เกียรติบัตร ----------
+  var J = { room: '', names: null, rooms: null, sel: '', out: null, done: '' };
+  var PST = { open: ['sp-o', 'เปิดรับสมัคร'], soon: ['sp-s', 'ยังไม่เปิดรับสมัคร'], full: ['sp-f', 'รับครบแล้ว'], closed: ['sp-c', 'ปิดรับสมัครแล้ว'], staff: ['sp-q', 'ครูเป็นผู้กำหนดรายชื่อ'] };
+  function extraHtml() {
+    var h = '', P = D.ppl, M = D.mods || {};
+    if (M.survey || D.certQ) h += '<div class="ac-quick">' + (M.survey ? '<a class="ac-qb sv" href="survey.html?e=' + encodeURIComponent(D.ev.id) + '">' + ic('fa-face-smile') + '<span><b>แบบประเมินความพึงพอใจ</b><small>ใช้เวลาไม่เกิน 1 นาที</small></span></a>' : '') +
+      (D.certQ ? '<a class="ac-qb ct" href="certificate.html?a=' + encodeURIComponent(D.certQ) + '">' + ic('fa-award') + '<span><b>ค้นหาเกียรติบัตร</b><small>ของกิจกรรมนี้</small></span></a>' : '') + '</div>';
+    if (!P) return h;
+    var st = PST[P.state] || PST.staff;
+    h += '<div class="ac-h"><h2>ผู้เข้าร่วม</h2><small>' + P.n + (P.pc.quotaTotal ? ' / ' + P.pc.quotaTotal : '') + ' คน</small></div><div class="ac-card ac-reg" id="acJoin">' + joinBox(st) + '</div>';
+    if (P.list && P.list.length) h += '<details class="ac-card ac-plist"><summary>รายชื่อผู้เข้าร่วม ' + P.list.length + ' คน</summary><ul class="ac-list">' + P.list.map(function (x) { return '<li><span class="r">' + esc(x.room) + '</span><span class="n">' + esc(x.name) + '</span></li>'; }).join('') + '</ul></details>';
+    if (D.plan && D.plan.slots && D.plan.slots.length && !(D.ev.schedule || []).length) h += '<div class="ac-h"><h2>กำหนดการ</h2></div><div class="ac-card ac-sched">' + D.plan.slots.map(function (x) { return '<div><b>' + esc((x.day ? thShort(x.day) + ' ' : '') + (x.t || '')) + '</b><span>' + esc(x.x) + '</span></div>'; }).join('') + '</div>';
+    return h;
+  }
+  function joinBox(st) {
+    var P = D.ppl, can = P.pc.self && P.state === 'open';
+    var h = '<div class="ac-jst"><span class="ev-sp ' + st[0] + '">' + st[1] + '</span>' + (P.pc.self && P.pc.levels && P.pc.levels.length ? ' <small>รับ ' + P.pc.levels.map(function (l) { return 'ม.' + l; }).join(', ') + '</small>' : '') + (P.pc.self && P.pc.regTo ? ' <small>ปิดรับ ' + esc(thDT(P.pc.regTo)) + '</small>' : '') + '</div>';
+    if (J.done) h += '<div class="ac-done">' + ic('fa-circle-check') + '<b>สมัครเข้าร่วมเรียบร้อย</b><div>' + esc(J.done) + '</div></div>';
+    h += '<label class="l" for="acJR">' + (can ? 'สมัครเข้าร่วม / ' : '') + 'ตรวจสอบกลุ่มและฐานของฉัน — เลือกห้อง</label><select id="acJR"><option value="">' + (J.rooms ? '— เลือกห้อง —' : 'กำลังโหลด...') + '</option>' + (J.rooms || []).map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === J.room ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>';
+    if (J.room) h += J.names === null ? '<div class="pj-mut">กำลังโหลดรายชื่อ...</div>' : '<label class="l" for="acJN">เลือกชื่อ</label><select id="acJN"><option value="">— เลือกชื่อ —</option>' + J.names.map(function (n) { return '<option' + (n === J.sel ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+    h += '<div class="ac-jbtn">' + (can ? '<button type="button" class="ac-go" data-join' + (J.sel ? '' : ' disabled') + '>' + ic('fa-user-plus') + ' สมัครเข้าร่วม</button>' : '') + '<button type="button" class="ac-go alt" data-mine' + (J.sel ? '' : ' disabled') + '>' + ic('fa-magnifying-glass') + ' ดูของฉัน</button></div>';
+    if (J.out) {
+      var o = J.out;
+      h += '<div class="ac-mine">' + (!o.joined ? '<div class="ac-closed">' + ic('fa-circle-info') + esc(J.sel) + ' ยังไม่อยู่ในรายชื่อผู้เข้าร่วม</div>' :
+        '<div class="ac-done" style="padding:8px 0">' + ic('fa-circle-check') + '<b>' + esc(J.sel) + ' เป็นผู้เข้าร่วม</b>' + (o.group ? '<div>กลุ่ม <span class="ev-gchip" style="--c:' + esc(o.group.c) + '">' + esc(o.group.n) + '</span></div>' : '') + '</div>' +
+        (o.plan.length ? '<table class="ac-mt"><tr><th>เวลา</th><th>กิจกรรม</th><th>ฐาน</th></tr>' + o.plan.map(function (x) { return '<tr><td>' + esc((x.day ? thShort(x.day) + ' ' : '') + (x.t || '')) + '</td><td>' + esc(x.x) + '</td><td><b>' + esc(x.base || '—') + '</b></td></tr>'; }).join('') + '</table>' : '')) +
+        (o.regs.length ? '<div class="l">กิจกรรมย่อยที่สมัคร</div><ul class="ac-list">' + o.regs.map(function (g) { return '<li><span class="n">' + esc(g.item) + (g.team ? ' · ทีม ' + esc(g.team) : '') + '</span>' + (g.result ? resTag(g.result) : '') + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+    }
+    return h;
+  }
+  function repaintJoin() { var b = document.getElementById('acJoin'); if (b) b.innerHTML = joinBox(PST[D.ppl.state] || PST.staff); }
+  async function joinRooms() { if (J.rooms || !D || !D.ppl) return; try { J.rooms = (await apiCall('publicEvRooms', { evId: D.ev.id })).rooms; } catch (e) { J.rooms = []; } repaintJoin(); }
+  root.addEventListener('change', async function (ev) {
+    var t = ev.target;
+    if (t.id === 'acJR') { J.room = t.value; J.sel = ''; J.out = null; J.names = t.value ? null : []; repaintJoin(); if (!t.value) return; try { var r = await apiCall('publicEvRooms', { evId: D.ev.id, room: t.value }); J.names = r.names; } catch (e) { J.names = []; showToast(e.message, true); } repaintJoin(); return; }
+    if (t.id === 'acJN') { J.sel = t.value; J.out = null; repaintJoin(); }
+  });
+  root.addEventListener('click', async function (ev) {
+    var t = ev.target, tb = t.closest('[data-term]');
+    if (tb) { CAL.term = tb.getAttribute('data-term'); showList(); return; }
+    if (t.closest('[data-mine]') && J.sel) { try { J.out = await apiCall('publicEvMine', { id: D.ev.id, room: J.room, name: J.sel }); } catch (e) { showToast(e.message, true); } repaintJoin(); return; }
+    if (t.closest('[data-join]') && J.sel) {
+      if (!(await askConfirm('<div style="text-align:center">สมัครเข้าร่วม <b>' + esc(D.ev.title) + '</b><br><br>' + esc(J.sel) + '<br><span style="color:var(--text-muted)">' + esc(roomName(J.room)) + '</span></div>', 'สมัครเข้าร่วม'))) return;
+      var r = await withProgress('กำลังสมัคร', function () { return apiCall('publicEvJoin', { id: D.ev.id, room: J.room, name: J.sel }); }, { successLabel: 'สมัครเรียบร้อย' });
+      if (r.ok) { D = r.data; J.done = J.sel + ' · ' + roomName(J.room); J.out = null; showEvent(); joinRooms(); }
+    }
+  });
   function route() {
     var m = /^#i=([\w-]+)/.exec(location.hash || ''), it = m && D ? D.items.filter(function (x) { return x.id === m[1]; })[0] : null;
-    if (it) showItem(it); else showEvent();
+    if (it) showItem(it); else { showEvent(); if (D.ppl) { if (J.rooms) repaintJoin(); else joinRooms(); } }
   }
   function showEvent() {
     var e = D.ev, its = D.items;
@@ -71,6 +132,7 @@
     root.innerHTML = '<header class="ac-hero"><small>' + esc([SCHOOL, 'กิจกรรมโรงเรียน'].filter(Boolean).join(' · ')) + '</small>' + (e.icon ? '<span class="e">' + esc(e.icon) + '</span>' : '') + '<h1>' + esc(e.title) + '</h1>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</header>' +
       '<div class="ac-card ac-info"><div>' + ic('fa-calendar-days') + '<span>' + esc(thRange(e.dateFrom, e.dateTo)) + (e.timeText ? ' · ' + esc(e.timeText) : '') + '</span></div>' + (e.place ? '<div>' + ic('fa-location-dot') + '<span>' + esc(e.place) + '</span></div>' : '') + (e.host ? '<div>' + ic('fa-user-group') + '<span>' + esc(e.host) + '</span></div>' : '') +
       (e.info ? '<div>' + ic('fa-circle-info') + '<span class="ev-pre" style="margin:0">' + esc(e.info) + '</span></div>' : '') + '</div>' +
+      extraHtml() +
       (its.length ? '<div class="ac-h"><h2>กิจกรรมย่อย / การแข่งขัน</h2><small>' + its.length + ' รายการ</small></div>' +
         (chips.length > 1 ? '<div class="ac-chips">' + chips.map(function (c) { return '<button type="button" class="ac-chip' + (FLT === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' : '') +
         shown.map(function (it) {
