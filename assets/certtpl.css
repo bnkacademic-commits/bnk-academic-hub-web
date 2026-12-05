@@ -72,3 +72,17 @@
 .ct-ed .ev-seg button + button { border-left: 1px solid var(--border); } .ct-ed .ev-seg button.on { background: var(--primary); color: #fff; } .ct-ed .ev-seg button:disabled { opacity: .45; cursor: not-allowed; }
 .ct-ed .ev-lb, .ct-stm .ev-lb { font-weight: 700; font-size: .88rem; display: block; margin-top: 4px; }
 .ct-ed .ev-sw, .ct-stm .ev-sw { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; } .ct-ed .ev-sw input, .ct-stm .ev-sw input { margin-top: 4px; }
+/* 2.45.1: สตูดิโอเกียรติบัตร — เต็มจอ · ทำสำเนา · ข้อมูลทดลอง / ทดลองสร้าง */
+.ct-studio { padding: 10px; }
+.ct-studio .modal-box.ct-pick { max-width: 1240px; width: 98vw; height: calc(100vh - 20px); max-height: none; display: flex; flex-direction: column; }
+.ct-studio .ct-grid { max-height: none; flex: 1; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); align-content: start; }
+.ct-stl { margin: -4px 0 8px; font-size: .88rem; }
+.ct-edb.cp { right: 48px; }
+.ct-try { background: var(--surface-2); border-radius: 10px; padding: 10px !important; }
+.ct-try input[type="text"] { width: 100%; }
+.ct-try .ct-r2 .btn { width: 100%; justify-content: center; }
+.cert-tplpick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cert-tplname { font-weight: 700; color: var(--text); } .cert-tplname.none { font-weight: 500; color: var(--text-muted); }
+.cert-studio-btn { border-color: #a855f7 !important; color: #7e22ce !important; }
+:root[data-theme="dark"] .cert-studio-btn { color: #d8b4fe !important; }
+@media (max-width: 640px) { .ct-studio .ct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

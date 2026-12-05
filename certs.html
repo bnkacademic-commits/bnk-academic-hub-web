@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.45.0.051226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.45.1.051226"></script>
 <title>คลังเกียรติบัตร — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -28,10 +28,10 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.45.0.051226" />
-<link rel="stylesheet" href="assets/certtpl.css?v=2.45.0.051226" />
+<link rel="stylesheet" href="assets/style.css?v=2.45.1.051226" />
+<link rel="stylesheet" href="assets/certtpl.css?v=2.45.1.051226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.45.0.051226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.45.1.051226"></script>
 </head>
 <body>
   <!-- คลังเกียรติบัตร (1.59, ปรับเป็นรายใบใน 1.60): 2 แท็บ ภายใน/ภายนอก · ปุ่มเพิ่มแยกภายใน (รันเลขที่ + จองเลขก่อนอัปไฟล์ได้) / ภายนอก (ต้องมีไฟล์ครบ)
@@ -46,6 +46,7 @@
       </div>
       <!-- 1.70: ปุ่มแชร์สูงเท่าปุ่มเพิ่ม 2 ปุ่ม (ไอคอนบน) · ปุ่มเพิ่มเล็ก "+ ภายใน" / "+ ภายนอก" ซ้อนบน-ล่าง (สีส้ม/เขียวตายตัว) · ปุ่มรีเฟรชย้ายไปแถวแท็บ -->
       <div class="cert-head-btns">
+        <button type="button" class="btn cert-share-btn cert-studio-btn" id="certStudioBtn" title="ออกแบบ / ทดลองสร้าง / เก็บเทมเพลตเกียรติบัตร"><i class="fa-solid fa-wand-magic-sparkles"></i><span>สตูดิโอเกียรติบัตร</span></button><!-- 2.45.1 -->
         <button type="button" class="btn cert-share-btn" id="certShareAllBtn"><i class="fa-solid fa-share-nodes"></i><span>แชร์หน้าค้นหา</span></button>
         <div class="cert-add-stack">
           <button type="button" class="btn cert-hbtn int" id="certAddIntBtn" hidden aria-label="เพิ่มเกียรติบัตรภายใน" title="เพิ่มเกียรติบัตรภายใน · รันเลขที่ให้อัตโนมัติ · จองเลขได้ก่อน"><i class="fa-solid fa-plus"></i> ภายใน</button>
@@ -159,6 +160,7 @@
             <div class="field"><label for="certFSubj">กลุ่มสาระการเรียนรู้ (ถ้ามี)</label><select id="certFSubj"></select></div>
           </div>
           <div class="field"><div id="certRespPick"></div></div><!-- 2.28.0: ตัวเลือกครูแบบหน้าแจ้งลา -->
+          <div class="field"><label>เทมเพลตเกียรติบัตร <small>(ไม่บังคับ · ใช้ตอน "สร้างไฟล์จากเทมเพลต")</small></label><div id="certTplPick" class="cert-tplpick"></div></div><!-- 2.45.1 -->
         </div>
         <div class="cert-note" id="certModalNote"></div>
         <datalist id="certCompDL"></datalist>
@@ -229,9 +231,9 @@
   <input id="certItemFile" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
 
   <div id="app-footer"></div>
-  <script src="assets/api.js?v=2.45.0.051226"></script>
+  <script src="assets/api.js?v=2.45.1.051226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/certtpl.js?v=2.45.0.051226"></script>
-  <script src="assets/pages/certs.js?v=2.45.0.051226"></script>
+  <script src="assets/certtpl.js?v=2.45.1.051226"></script>
+  <script src="assets/pages/certs.js?v=2.45.1.051226"></script>
 </body>
 </html>

@@ -296,6 +296,7 @@
       var its = activeItems(c).filter(function (x) { return !x.unnamed; }), have = its.filter(function (x) { return x.file; }).length;
       var ss = {}; try { ss = await getSiteSettings(); } catch (e) { ss = {}; }
       var sg = {}; try { sg = JSON.parse(localStorage.getItem('bnkah_ctpl_sign') || '{}') || {}; } catch (e) { sg = {}; }
+      if (c.tplId && (!TPLSEL || TPLSEL.id !== c.tplId)) { try { var L0 = await CertTpl.list(); TPLSEL = (L0.items || []).concat(CertTpl.PRESETS).filter(function (x) { return x.id === c.tplId; })[0] || TPLSEL; } catch (e) { /* ใช้ตัวเดิม */ } } // 2.45.1: เทมเพลตของชุด
       if (!TPLSEL) TPLSEL = CertTpl.PRESETS[0];
       var m = document.createElement('div'); m.className = 'modal-backdrop';
       m.innerHTML = '<div class="modal-box" style="text-align:left;max-width:720px;max-height:92vh;overflow-y:auto"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3><i class="fa-solid fa-swatchbook"></i> สร้างไฟล์เกียรติบัตร — ' + escapeHtml(c.activity) + ' · ' + its.length + ' ใบ</h3>' +
@@ -310,7 +311,7 @@
       m.addEventListener('click', async function (ev) {
         var t = ev.target;
         if (t.closest('[data-x]') || t === m) return close();
-        if (t.closest('[data-tp]')) { var tp = await CertTpl.pick(); if (tp) { TPLSEL = tp; m.querySelector('#tgName').innerHTML = '<b>' + escapeHtml(tp.name) + '</b>'; m.querySelector('#tgPrev').innerHTML = ''; } return; }
+        if (t.closest('[data-tp]')) { var tp = await CertTpl.pick(); if (tp) { TPLSEL = tp; if (tp.id !== c.tplId) apiCall('certSetTpl', { certId: c.id, tplId: tp.id }).then(function () { c.tplId = tp.id; }).catch(function () { /* ข้าม */ }); m.querySelector('#tgName').innerHTML = '<b>' + escapeHtml(tp.name) + '</b>'; m.querySelector('#tgPrev').innerHTML = ''; } return; }
         if (t.closest('[data-pv]')) { var box = m.querySelector('#tgPrev'); box.innerHTML = '<div class="loading">กำลังวาด...</div>'; try { var A = await CertTpl.assets(TPLSEL), cv = await CertTpl.render(TPLSEL, A, Object.assign(dataOf(its[0]), { no: its[0].certNo || '', qr: m.querySelector('#tgQr').checked ? location.origin + '/verify.html?t=preview' : '' }), { scale: 0.5 }); cv.style.width = '100%'; cv.style.height = 'auto'; box.innerHTML = ''; box.appendChild(cv); } catch (e) { box.innerHTML = '<div class="error-box">' + escapeHtml(e.message) + '</div>'; } return; }
         if (!t.closest('[data-go]')) return;
         var skip = m.querySelector('#tgSkip') && m.querySelector('#tgSkip').checked, list = its.filter(function (x) { return !(skip && x.file); });
@@ -860,7 +861,16 @@
       var act = activities.filter(function (a) { return a.name === $('certFActivity').value.replace(/\s+/g, ' ').trim(); })[0];
       $('certCompDL').innerHTML = act ? (act.competitions || []).map(function (c) { return '<option value="' + escapeHtml(c.name) + '"></option>'; }).join('') : '';
     }
+    // 2.45.1: เทมเพลตของชุด (ภายใน · ไม่บังคับ)
+    var mTpl = { id: '', name: '' };
+    function renderTplPick() {
+      var el = $('certTplPick'); if (!el) return;
+      el.innerHTML = mTpl.id ? '<span class="cert-tplname"><i class="fa-solid fa-swatchbook"></i> ' + escapeHtml(mTpl.name || 'เทมเพลตที่เลือก') + '</span><button type="button" class="btn btn-ghost btn-sm" data-tpk>เปลี่ยน</button><button type="button" class="btn btn-ghost btn-sm" data-tpc>ไม่ใช้</button>'
+        : '<span class="cert-tplname none">ยังไม่เลือก — เลือกตอนสร้างไฟล์ก็ได้</span><button type="button" class="btn btn-secondary btn-sm" data-tpk><i class="fa-solid fa-swatchbook"></i> เลือกเทมเพลต</button>';
+    }
+    async function tplNameOf(id) { if (!id || !window.CertTpl) return ''; if (/^p:/.test(id)) { var pz = CertTpl.PRESETS.filter(function (x) { return x.id === id; })[0]; return pz ? pz.name : ''; } try { var L = await CertTpl.list(); var t = (L.items || []).concat(CertTpl.PRESETS).filter(function (x) { return x.id === id; })[0]; return t ? t.name : '(เทมเพลตที่ถูกลบ / ไม่ได้แชร์)'; } catch (e) { return ''; } }
     function openModal(sc, c) {
+      mTpl = { id: c && c.tplId || '', name: '' }; renderTplPick(); if (mTpl.id) tplNameOf(mTpl.id).then(function (n) { mTpl.name = n; renderTplPick(); });
       editing = c || null; mScope = c ? c.scope : sc; tried = false; pasteOpen = -1; pasteMatch = null;
       showErr(''); hideSimilar(); simDecision = c ? c.activity : null;
       var internal = mScope === 'internal';
@@ -1032,6 +1042,7 @@
         }
         expanded[certId] = true;
         if (failed.length) throw Object.assign(new Error('บันทึกแล้ว แต่อัปไฟล์ไม่สำเร็จ ' + failed.length + '/' + jobs.length + ' ไฟล์ — ' + failed.join('; ')), { retryLabel: 'ส่งใหม่ ' + failed.length + ' ไฟล์' });
+        if (sc === 'internal' && mTpl.id !== ((editing && editing.tplId) || '')) { try { await apiCall('certSetTpl', { certId: certId, tplId: mTpl.id }); } catch (e) { /* เลือกใหม่ตอนสร้างไฟล์ได้ */ } }
         if (res.metaSkipped) showToast('บันทึกแล้ว แต่ยังไม่ได้เก็บกลุ่มบริหารงาน/ผู้รับผิดชอบ — ผู้ดูแลต้องรัน SQL ชุดที่ 41 ก่อน', true);
         if (res.driveSynced === false) showToast('บันทึกข้อมูลแล้ว แต่ยังเปลี่ยนชื่อไฟล์ใน Google Drive ไม่ครบ', true);
         return res;
@@ -1191,6 +1202,8 @@
       $('certAddIntBtn').addEventListener('click', function () { openModal('internal', null); });
       $('certAddExtBtn').addEventListener('click', function () { openModal('external', null); });
       $('certShareAllBtn').addEventListener('click', function () { openShare(null); });
+      $('certStudioBtn').addEventListener('click', function () { if (window.CertTpl) CertTpl.pick({ studio: true, title: 'สตูดิโอเกียรติบัตร' }); else showToast('โหลดตัวสร้างเทมเพลตไม่สำเร็จ', true); }); // 2.45.1
+      $('certTplPick').addEventListener('click', async function (ev) { if (ev.target.closest('[data-tpk]')) { var tp = await CertTpl.pick({ title: 'เทมเพลตของชุดนี้' }); if (tp) { mTpl = { id: tp.id, name: tp.name }; renderTplPick(); } } else if (ev.target.closest('[data-tpc]')) { mTpl = { id: '', name: '' }; renderTplPick(); } });
       $('certMergeBtn').addEventListener('click', openMerge);
       $('certPendingAlert').addEventListener('click', function (e) {
         if (!e.target.closest('#certPendingShow')) return;

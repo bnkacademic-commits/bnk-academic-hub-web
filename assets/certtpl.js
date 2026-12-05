@@ -179,23 +179,25 @@
   // ---------- เลือกเทมเพลต ----------
   function thumbHtml(t) {
     return '<button type="button" class="ct-card" data-tp="' + esc(t.id) + '">' + (t.thumb ? '<img src="' + esc(t.thumb) + '" alt="">' : '<span class="ct-ph" data-pv="' + esc(t.id) + '"></span>') +
-      '<b>' + esc(t.name) + '</b><small>' + (t.scope === 'global' ? 'กลาง' : t.scope === 'preset' ? 'สำเร็จรูป' : 'ของฉัน') + '</small></button>';
+      '<b>' + esc(t.name) + '</b><small>' + (t.scope === 'global' ? (t.mine ? 'แชร์เป็นกลางแล้ว' : 'กลาง' + (t.owner ? ' · ' + esc(t.owner) : '')) : t.scope === 'preset' ? 'สำเร็จรูป' : 'ของฉัน') + '</small></button>';
   }
   // pick({title}) → tpl (หรือ null)
   function pick(o) {
     o = o || {};
     return new Promise(async function (res) {
       var m = document.createElement('div'); m.className = 'modal-backdrop';
-      m.innerHTML = '<div class="modal-box ct-pick" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-swatchbook') + ' ' + esc(o.title || 'เลือกเทมเพลตเกียรติบัตร') + '</h3>' +
+      if (o.studio) m.classList.add('ct-studio');
+      m.innerHTML = '<div class="modal-box ct-pick" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic(o.studio ? 'fa-wand-magic-sparkles' : 'fa-swatchbook') + ' ' + esc(o.title || 'เลือกเทมเพลตเกียรติบัตร') + '</h3>' + (o.studio ? '<p class="pj-mut ct-stl">ออกแบบ · ทดลองสร้าง · เก็บไว้ใช้ตอนออกเกียรติบัตร — กดการ์ดเพื่อเปิด · ' + ic('fa-copy') + ' ทำสำเนาไปแก้เป็นของตัวเอง</p>' : '') +
         '<div class="ct-ptabs"><button type="button" class="on" data-pt="all">ทั้งหมด</button><button type="button" data-pt="global">เทมเพลตกลาง</button><button type="button" data-pt="mine">ของฉัน</button><button type="button" data-pt="preset">สำเร็จรูป</button><span style="flex:1"></span><button type="button" class="btn btn-secondary btn-sm" data-new>' + ic('fa-plus') + ' สร้างเทมเพลตใหม่</button></div>' +
         '<div class="ct-grid" id="ctGrid"><div class="loading">กำลังโหลด...</div></div></div>';
       document.body.appendChild(m); showModalEl(m);
-      var tab = 'all', L = null, done = false;
+      var tab = o.studio ? 'mine' : 'all', L = null, done = false;
+      if (o.studio) m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === tab); });
       function close(v) { if (done) return; done = true; hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v || null); }
       async function paint() {
-        var items = (L.items || []).concat(PRESETS).filter(function (t) { return tab === 'all' || t.scope === tab; });
+        var items = (L.items || []).concat(PRESETS).filter(function (t) { return tab === 'all' || (tab === 'mine' ? t.mine && t.scope !== 'preset' : t.scope === tab); }); // 2.45.1: ของฉัน = ที่ฉันสร้าง (รวมที่แชร์เป็นกลาง)
         var gr = m.querySelector('#ctGrid');
-        gr.innerHTML = items.length ? items.map(function (t) { return '<div class="ct-cw">' + thumbHtml(t) + (t.canEdit ? '<button type="button" class="ct-edb" data-ed="' + esc(t.id) + '" title="แก้ไข">' + ic('fa-pen') + '</button>' : '') + '</div>'; }).join('') : '<p class="pj-mut">ยังไม่มีเทมเพลต</p>';
+        gr.innerHTML = items.length ? items.map(function (t) { return '<div class="ct-cw">' + thumbHtml(t) + (t.canEdit ? '<button type="button" class="ct-edb" data-ed="' + esc(t.id) + '" title="แก้ไข">' + ic('fa-pen') + '</button>' : '') + (o.studio ? '<button type="button" class="ct-edb cp" data-cp="' + esc(t.id) + '" title="ทำสำเนาเป็นของฉัน">' + ic('fa-copy') + '</button>' : '') + '</div>'; }).join('') : '<p class="pj-mut">' + (o.studio && tab === 'mine' ? 'ยังไม่มีเทมเพลตของคุณ — กด "สร้างใหม่" หรือทำสำเนาจากเทมเพลตกลาง / สำเร็จรูป' : 'ยังไม่มีเทมเพลต') + '</p>';
         for (var i = 0; i < PRESETS.length; i++) { var ph = gr.querySelector('[data-pv="' + PRESETS[i].id + '"]'); if (ph) { var cv = await render(PRESETS[i], { logo: await logo() }, SAMPLE, { scale: 0.12 }); ph.replaceWith(cv); } }
       }
       try { L = await list(true); } catch (e) { m.querySelector('#ctGrid').innerHTML = '<div class="error-box">' + esc(e.message) + '</div>'; return; }
@@ -204,10 +206,12 @@
         var t = ev.target, b;
         if (t.closest('[data-x]') || t === m) return close(null);
         if ((b = t.closest('[data-pt]'))) { tab = b.getAttribute('data-pt'); m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x === b); }); paint(); return; }
+        if ((b = t.closest('[data-cp]'))) { var ct = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-cp'); })[0]; if (!ct) return; m.style.visibility = 'hidden'; var sv0 = await editor(ct, { copy: true }); m.style.visibility = ''; if (sv0) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
+        if (o.studio && (b = t.closest('[data-tp]')) && !t.closest('[data-ed]')) { var st0 = L.items.concat(PRESETS).filter(function (x) { return x.id === b.getAttribute('data-tp'); })[0]; if (!st0) return; m.style.visibility = 'hidden'; var sv1 = await editor(st0, st0.canEdit ? {} : { view: true }); m.style.visibility = ''; if (sv1) { L = await list(true); tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); paint(); } return; }
         if (t.closest('[data-new]') || (b = t.closest('[data-ed]'))) {
           var et = b && b.hasAttribute('data-ed') ? L.items.filter(function (x) { return x.id === b.getAttribute('data-ed'); })[0] : null;
           m.style.visibility = 'hidden'; var sv = await editor(et); m.style.visibility = '';
-          if (sv) { L = await list(true); paint(); } return;
+          if (sv) { L = await list(true); if (o.studio) { tab = 'mine'; m.querySelectorAll('[data-pt]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-pt') === 'mine'); }); } paint(); } return;
         }
         if ((b = t.closest('[data-tp]'))) { var id = b.getAttribute('data-tp'); var tp = L.items.concat(PRESETS).filter(function (x) { return x.id === id; })[0]; close(tp); }
       });
@@ -223,23 +227,30 @@
     });
   }
   // editor(tpl|null) → Promise<saved id | null>
-  function editor(src) {
+  // 2.45.1: opt.copy = ทำสำเนาเป็นของฉัน (พื้นหลัง / ลายเซ็นตามต้นฉบับ) · opt.view = เปิดดู / ทดลองสร้างอย่างเดียว (แก้ไม่ได้)
+  function editor(src, opt) {
+    opt = opt || {};
     return new Promise(async function (res) {
-      var L = await list(), mgr = !!L.sigAdmin;
+      var L = await list(), mgr = !!L.sigAdmin, from = '';
       var T = src ? JSON.parse(JSON.stringify(src)) : { id: '', name: '', scope: 'mine', orient: 'l', base: 'classic', color: '#1d4ed8', fields: stdFields('#1d4ed8'), hasBg: false };
-      if (src && src.scope === 'preset') { T.id = ''; T.scope = 'mine'; T.name = 'สำเนา ' + src.name; }
-      var A = { bg: null, sigs: {}, logo: await logo() }, bgNew = null, sel = 0, done = false;
-      if (T.id) { try { var a = await assets(T); A.bg = a.bg; A.sigs = a.sigs; } catch (e) { showToast(e.message, true); } }
+      var A = { bg: null, sigs: {}, logo: await logo() }, bgNew = null, sel = 0, done = false, RO = !!opt.view && src && src.scope !== 'preset';
+      if (T.id && T.scope !== 'preset') { try { var a = await assets(T); A.bg = a.bg; A.sigs = a.sigs; } catch (e) { showToast(e.message, true); } }
+      if (src && (src.scope === 'preset' || opt.copy)) {
+        if (opt.copy && src.scope !== 'preset') { from = src.id; if (src.hasBg) { try { bgNew = (await apiCall('ctplAssets', { id: src.id })).bg || null; } catch (e) { bgNew = null; } } }
+        T.id = ''; T.scope = 'mine'; T.name = 'สำเนา ' + src.name; T.canEdit = true; RO = false;
+      }
+      var SD = Object.assign({}, SAMPLE), WM = true; // ข้อมูลทดลอง (ไม่บันทึก)
       var m = document.createElement('div'); m.className = 'modal-backdrop ct-edm';
       m.innerHTML = '<div class="modal-box ct-ed" style="text-align:left"><div class="ct-edh"><h3>' + ic('fa-swatchbook') + ' ' + (T.id ? 'แก้ไขเทมเพลต' : 'สร้างเทมเพลตเกียรติบัตร') + '</h3><span style="flex:1"></span><button type="button" class="btn btn-ghost btn-sm" data-x>ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-save>' + ic('fa-floppy-disk') + ' บันทึกเทมเพลต</button></div>' +
         '<div class="ct-add">เพิ่มช่อง: ' + ['name', 'cls', 'award', 'comp', 'act', 'date', 'no', 'role', 'text', 'qr'].map(function (k) { return '<button type="button" data-add="' + k + '">' + (k === 'text' ? ic('fa-font') + ' ข้อความเอง' : k === 'qr' ? ic('fa-qrcode') + ' QR ตรวจสอบ' : esc(KINDS[k][0].replace(/^[^{]*/, '') || KINDS[k][1])) + '</button>'; }).join('') + (mgr ? '<button type="button" data-add="sig" class="sig">' + ic('fa-signature') + ' ลายเซ็น</button>' : '') + '</div>' +
         '<div class="ct-body"><div class="ct-stagew"><div class="ct-stage" id="ctStage"><canvas id="ctCv"></canvas><div id="ctOv"></div></div><p class="pj-mut ct-tip">ลากช่องไปวาง · ลากมุมขวาล่างเพื่อย่อ/ขยาย · ปุ่มลูกศรบนคีย์บอร์ดขยับทีละนิด</p></div><div class="ct-side" id="ctSide"></div></div></div>';
       document.body.appendChild(m); showModalEl(m);
+      if (RO) { var sb1 = m.querySelector('[data-save]'); if (sb1) sb1.hidden = true; }
       var cvEl = m.querySelector('#ctCv'), ov = m.querySelector('#ctOv'), side = m.querySelector('#ctSide'), stage = m.querySelector('#ctStage');
       function close(v) { if (done) return; done = true; hideModalEl(m); setTimeout(function () { m.remove(); }, 300); res(v); }
       var rt = 0;
-      async function redraw() { var my = ++rt; var cv = await render(T, A, SAMPLE, { scale: 0.5 }); if (my !== rt) return; cvEl.width = cv.width; cvEl.height = cv.height; cvEl.getContext('2d').drawImage(cv, 0, 0); }
-      function locked(f) { return f.k === 'sig' && !mgr; }
+      async function redraw() { var my = ++rt; var cv = await render(T, A, SD, { scale: 0.5 }); if (my !== rt) return; cvEl.width = cv.width; cvEl.height = cv.height; cvEl.getContext('2d').drawImage(cv, 0, 0); }
+      function locked(f) { return RO || (f.k === 'sig' && !mgr); }
       function paintOv() {
         stage.style.aspectRatio = T.orient === 'p' ? '1654 / 2339' : '2339 / 1654';
         ov.innerHTML = T.fields.map(function (f, i) { return '<div class="ct-box' + (i === sel ? ' on' : '') + (locked(f) ? ' lock' : '') + '" data-fi="' + i + '" style="left:' + f.x * 100 + '%;top:' + f.y * 100 + '%;width:' + f.w * 100 + '%;height:' + f.h * 100 + '%"><span>' + esc(f.k === 'qr' ? 'QR' : f.k === 'sig' ? 'ลายเซ็น' : (f.tx || KINDS[f.k][0])) + '</span>' + (locked(f) ? '' : '<i class="ct-rs" data-rs="' + i + '"></i>') + '</div>'; }).join('');
@@ -247,8 +258,13 @@
       function fOpt(v, L2) { return L2.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
       function paintSide() {
         var f = T.fields[sel];
-        side.innerHTML = '<div class="ct-sec"><label class="ev-lb">ชื่อเทมเพลต *</label><input type="text" id="ctName" maxlength="120" value="' + esc(T.name) + '" placeholder="เช่น ศิลปหัตถกรรม 72 (เขียว)">' +
-          '<label class="ev-lb">ใครใช้ได้</label><div class="ev-seg"><button type="button" data-sc="mine" class="' + (T.scope !== 'global' ? 'on' : '') + '">เฉพาะฉัน</button><button type="button" data-sc="global" class="' + (T.scope === 'global' ? 'on' : '') + '"' + (mgr ? '' : ' disabled title="เฉพาะเจ้าหน้าที่"') + '>เทมเพลตกลาง</button></div>' +
+        var tryBox = '<div class="ct-sec ct-try"><b>' + ic('fa-flask') + ' ข้อมูลทดลอง</b> <small class="pj-mut">(ไม่บันทึก · ลองชื่อยาว ๆ ดูว่าล้นช่องไหม)</small>' +
+          [['name', 'ชื่อ'], ['cls', 'ชั้น / ห้อง'], ['award', 'รางวัล / ผล'], ['act', 'ชื่อกิจกรรม'], ['date', 'วันที่ (ค.ศ. ปปปป-ดด-วว)']].map(function (o2) { return '<label class="ev-lb">' + o2[1] + '</label><input type="text" data-sd="' + o2[0] + '" value="' + esc(SD[o2[0]] || '') + '">'; }).join('') +
+          '<label class="ev-sw" style="margin-top:6px"><input type="checkbox" id="ctWm"' + (WM ? ' checked' : '') + '> <span>ใส่ลายน้ำ "ตัวอย่าง"</span></label>' +
+          '<div class="ct-r2" style="margin-top:6px"><button type="button" class="btn btn-secondary btn-sm" data-try="jpg">' + ic('fa-image') + ' ทดลองสร้าง JPG</button><button type="button" class="btn btn-secondary btn-sm" data-try="pdf">' + ic('fa-file-pdf') + ' PDF</button></div></div>';
+        if (RO) { side.innerHTML = '<div class="ct-sec"><b>' + esc(T.name) + '</b><p class="pj-mut" style="margin:4px 0 0">' + (T.scope === 'global' ? 'เทมเพลตกลาง' + (T.owner ? ' · โดย ' + esc(T.owner) : '') : '') + ' — เปิดดู / ทดลองสร้างได้ · ต้องการแก้ให้กด "ทำสำเนา"</p><button type="button" class="btn btn-primary btn-sm" data-mkcopy style="margin-top:8px">' + ic('fa-copy') + ' ทำสำเนาเป็นของฉัน</button></div>' + tryBox; return; }
+        side.innerHTML = tryBox + '<div class="ct-sec"><label class="ev-lb">ชื่อเทมเพลต *</label><input type="text" id="ctName" maxlength="120" value="' + esc(T.name) + '" placeholder="เช่น ศิลปหัตถกรรม 72 (เขียว)">' +
+          '<label class="ev-lb">ใครใช้ได้</label><div class="ev-seg"><button type="button" data-sc="mine" class="' + (T.scope !== 'global' ? 'on' : '') + '">เฉพาะฉัน</button><button type="button" data-sc="global" class="' + (T.scope === 'global' ? 'on' : '') + '" title="แชร์ให้ครูทุกคนใช้ · คนอื่นทำสำเนาไปแก้ได้ · แก้ / ลบได้เฉพาะคุณกับผู้ดูแล">เทมเพลตกลาง</button></div>' +
           '<label class="ev-lb">แนวกระดาษ</label><div class="ev-seg"><button type="button" data-or="l" class="' + (T.orient !== 'p' ? 'on' : '') + '">แนวนอน</button><button type="button" data-or="p" class="' + (T.orient === 'p' ? 'on' : '') + '">แนวตั้ง</button></div>' +
           '<label class="ev-lb">พื้นหลัง</label><div class="ct-bgrow">' + (A.bg ? '<span class="ct-bgok">' + ic('fa-image') + ' ภาพที่อัป</span><button type="button" class="btn btn-ghost btn-sm" data-bgrm>เอาออก</button>' :
             '<select id="ctBase">' + [['classic', 'ทองหรู'], ['plain', 'กรอบเรียบ'], ['side', 'แถบข้าง'], ['none', 'ว่าง (สีขาว)']].map(function (b) { return '<option value="' + b[0] + '"' + (T.base === b[0] ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select><input type="color" id="ctCol" value="' + esc(T.color || '#1d4ed8') + '">') +
@@ -272,6 +288,7 @@
       side.addEventListener('input', function (ev) {
         var f = T.fields[sel], t = ev.target;
         if (t.id === 'ctName') { T.name = t.value; return; }
+        if (t.hasAttribute('data-sd')) { SD[t.getAttribute('data-sd')] = t.value; if (t.getAttribute('data-sd') === 'date') SD.dateTh = ''; soon(); return; }
         if (!f) return;
         if (t.id === 'ctTx') { f.tx = t.value; paintOv(); var fl = side.querySelectorAll('[data-sel]')[sel]; if (fl) fl.textContent = t.value; }
         if (t.id === 'ctSize') f.size = Math.max(8, Math.min(300, +t.value || 30)) / 1000;
@@ -280,6 +297,7 @@
       });
       side.addEventListener('change', async function (ev) {
         var f = T.fields[sel], t = ev.target;
+        if (t.id === 'ctWm') { WM = t.checked; return; }
         if (t.id === 'ctBase') { T.base = t.value; return redraw(); }
         if (t.id === 'ctCol') { T.color = t.value; return redraw(); }
         if (t.id === 'ctBg' && t.files[0]) { try { var r2 = await imgToDataUrl(t.files[0], 2339, t.files[0].type === 'image/png' ? 'image/png' : 'image/jpeg'); if (r2.url.length > 5.5e6) r2 = await imgToDataUrl(t.files[0], 2339, 'image/jpeg'); bgNew = r2.url; A.bg = await loadImg(r2.url); T.orient = r2.w < r2.h ? 'p' : 'l'; all(); } catch (e) { showToast(e.message, true); } return; }
@@ -290,7 +308,18 @@
       });
       m.addEventListener('click', async function (ev) {
         var t = ev.target, b;
-        if (t.closest('[data-x]')) { if (await askConfirm('ปิดโดยไม่บันทึก?', 'ปิด')) close(null); return; }
+        if (t.closest('[data-x]')) { if (RO || await askConfirm('ปิดโดยไม่บันทึก?', 'ปิด')) close(null); return; }
+        if ((b = t.closest('[data-try]'))) { // ทดลองสร้าง — วาดในเครื่อง ไม่บันทึก ไม่ออกเลขที่
+          b.disabled = true;
+          try {
+            var cvT = await render(T, A, Object.assign({ no: 'ตัวอย่าง', qr: 'https://example.invalid/verify' }, SD), {}), gT = cvT.getContext('2d');
+            if (WM) { gT.save(); gT.translate(cvT.width / 2, cvT.height / 2); gT.rotate(-Math.PI / 7); gT.font = '700 ' + Math.round(cvT.height * 0.16) + 'px "Sarabun", sans-serif'; gT.fillStyle = 'rgba(220,38,38,.16)'; gT.textAlign = 'center'; gT.textBaseline = 'middle'; gT.fillText('ตัวอย่าง', 0, 0); gT.restore(); }
+            var fn = 'ทดลอง-' + String(T.name || 'เทมเพลต').replace(/[\\/:*?"<>|\s]+/g, '-');
+            if (b.getAttribute('data-try') === 'pdf') downloadBlob(await toPdf(cvT, T.orient !== 'p'), fn + '.pdf'); else downloadBlob(await toBlob(cvT, 'image/jpeg', 0.92), fn + '.jpg');
+          } catch (e2) { showToast('สร้างไม่สำเร็จ: ' + e2.message, true); } finally { b.disabled = false; }
+          return;
+        }
+        if (t.closest('[data-mkcopy]')) { from = T.scope !== 'preset' ? T.id : ''; if (from && T.hasBg) { try { bgNew = (await apiCall('ctplAssets', { id: from })).bg || null; } catch (e3) { bgNew = null; } } T.id = ''; T.scope = 'mine'; T.name = 'สำเนา ' + T.name; RO = false; m.querySelector('.ct-edh h3').innerHTML = ic('fa-swatchbook') + ' สร้างเทมเพลตเกียรติบัตร'; var sb0 = m.querySelector('[data-save]'); if (sb0) sb0.hidden = false; all(); return; }
         if ((b = t.closest('[data-add]'))) {
           var k = b.getAttribute('data-add'), f;
           if (k === 'qr') f = F('qr', 0.86, 0.78, 0.075, 0.106, 0.02, { qrBg: true });
@@ -310,7 +339,7 @@
         if (t.closest('[data-save]')) {
           if (!T.name.trim()) { showToast('กรุณาตั้งชื่อเทมเพลต', true); side.querySelector('#ctName').focus(); return; }
           var th = await render(T, A, SAMPLE, { scale: 0.15 }), thumb = th.toDataURL('image/jpeg', 0.7);
-          var p = { id: T.id, name: T.name.trim(), scope: T.scope, orient: T.orient, base: T.base, color: T.color, fields: T.fields, thumb: thumb };
+          var p = { id: T.id, name: T.name.trim(), scope: T.scope, orient: T.orient, base: T.base, color: T.color, fields: T.fields, thumb: thumb, from: from };
           if (bgNew !== null) p.bg = bgNew;
           var r = await withProgress('กำลังบันทึกเทมเพลต', function () { return apiCall('ctplSave', p); }, { successLabel: 'บันทึกแล้ว' });
           if (r.ok) { LIST = r.data.list; close(r.data.id); }
