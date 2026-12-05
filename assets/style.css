@@ -6204,3 +6204,28 @@ body.login-page .login-wrap { justify-content: center; }
 .co-sc { font-size: .75rem; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: #fef3c7; color: #92400e; } [data-theme="dark"] .co-sc { background: rgba(217, 119, 6, .2); color: #fcd34d; }
 .co-ok { color: #15803d; font-size: .82rem; font-weight: 700; } [data-theme="dark"] .co-ok { color: #86efac; }
 .co-or > div { padding: 3px 0; } .co-empty { padding: 14px 4px; }
+/* 2.45.5: ทำเนียบ — คณะผู้บริหารสมมาตร (ผอ. แถวบน · รองฯ แถวล่างกว้าง/สูงเท่ากัน · กลุ่มที่ดูแลเป็นแถบเท่ากัน) */
+.drx-exec .drx-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 18px; }
+.drx-exec .drx-r1 { margin-bottom: 18px; }
+.drx-exec .drx-row .dir-card { width: 270px; order: 0; display: flex; flex-direction: column; align-items: center; }
+.drx-exec .drx-r1 .dir-card.drx-top { width: 300px; }
+.drx-exec .dir-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dx-dl { width: 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.dx-dh { display: block; text-align: center; color: var(--text-muted); font-size: .76rem; font-weight: 700; margin-bottom: 2px; }
+.dx-du { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: .84rem; font-weight: 600; }
+.dx-du i { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+.dx-du span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dirTree .tn.ex1 { width: 250px; padding: 14px 10px 12px; }
+#dirTree .tn.ex1 .tav { width: 84px; height: 84px; }
+#dirTree .tn.ex2 { width: 240px; display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; }
+#dirTree .tn.ex2 .tname { max-width: 100%; }
+#dirTree .tn .dx-dl { gap: 4px; margin-top: 8px; padding-top: 8px; }
+#dirTree .tn .dx-dh { font-size: .68rem; }
+#dirTree .tn .dx-du { padding: 4px 10px; border-radius: 8px; font-size: .72rem; font-weight: 700; gap: 6px; }
+#dirTree .tn .dx-du i { width: 8px; height: 8px; }
+.tn-rk { margin-top: 6px; font-size: .72rem; padding: 2px 12px; }
+@media (max-width: 640px) {
+  .drx-exec .drx-row { gap: 12px; }
+  .drx-exec .drx-r1 { margin-bottom: 12px; }
+  .drx-exec .drx-row .dir-card, .drx-exec .drx-r1 .dir-card.drx-top { width: 100%; }
+}

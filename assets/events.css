@@ -241,3 +241,69 @@ table.ev-t td:nth-child(3) { min-width: 150px; } table.ev-t td { white-space: no
 .ac-plist summary { cursor: pointer; font-weight: 700; }
 [data-theme="dark"] .ac-qb.sv > i { background: rgba(217, 119, 6, .2); color: #fcd34d; } [data-theme="dark"] .ac-qb.ct > i { background: rgba(29, 78, 216, .22); color: #93c5fd; }
 @media (max-width: 720px) { .ev-savebar > .pj-mut { flex-basis: 100%; font-size: .8rem; } .ev-savebar .btn { flex: 1 1 auto; } }
+/* ===== 2.45.5: หน้าตาการ์ดกิจกรรม (ลาย · การ์ดใหญ่ · ภาพปก) · ป้ายสถานะ · งานที่จบแล้ว ===== */
+.ac-ev .bn, .ev-lkpv .bn { --evb: linear-gradient(135deg, var(--ec), color-mix(in srgb, var(--ec) 50%, #0f172a)); position: relative; overflow: hidden; }
+.ac-hero, .ev-lkpv .hero { --evb: linear-gradient(120deg, var(--ec), color-mix(in srgb, var(--ec) 50%, #14532d)); }
+.pt-snow { background: radial-gradient(circle, rgba(255,255,255,.45) 2px, transparent 2.6px) 0 0 / 26px 26px, radial-gradient(circle, rgba(255,255,255,.25) 1.5px, transparent 2px) 13px 13px / 26px 26px, var(--evb) !important; }
+.pt-stripe { background: repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 14px, transparent 14px 28px), var(--evb) !important; }
+.pt-wave { background: radial-gradient(circle at 50% 120%, rgba(255,255,255,.18) 30%, transparent 31%) 0 0 / 60px 30px, radial-gradient(circle at 50% 120%, rgba(255,255,255,.12) 30%, transparent 31%) 30px 15px / 60px 30px, var(--evb) !important; }
+.pt-confetti { background: radial-gradient(circle, #fde047 2px, transparent 2.5px) 0 0 / 34px 30px, radial-gradient(circle, #f472b6 2px, transparent 2.5px) 17px 15px / 34px 30px, radial-gradient(circle, #a5f3fc 1.6px, transparent 2px) 8px 22px / 30px 34px, var(--evb) !important; }
+.pt-dots { background: radial-gradient(circle, rgba(255,255,255,.2) 6px, transparent 6.5px) 0 0 / 34px 34px, var(--evb) !important; }
+.has-cv.cv-on { background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }
+.ac-ev .bn.cv-on .ei, .ac-ev .bn.cv-on > .fa-solid { opacity: 0; }
+.ac-rib { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, .55); color: #fff; font-size: .68rem; font-weight: 800; text-align: center; padding: 3px 2px; line-height: 1.3; }
+.ac-ev.big { flex-direction: column; align-items: stretch; gap: 0; }
+.ac-ev.big .bn { width: auto; height: 160px; font-size: 3.2rem; justify-content: flex-end; padding: 0 22px; }
+.ac-ev.big .bn .ac-rib { left: 12px; right: auto; top: 10px; bottom: auto; border-radius: 999px; padding: 2px 10px; font-size: .74rem; }
+.ac-ev.big .t { padding: 12px 16px 14px; }
+.ac-ev.big.past .bn { height: 110px; }
+.ac-hero.has-cv.cv-on { min-height: 210px; display: flex; flex-direction: column; justify-content: flex-end; }
+.ac-hero.has-cv.cv-on::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05) 25%, rgba(0,0,0,.6)); }
+.ac-hero.has-cv.cv-on > * { position: relative; }
+.ev-sp.sp-d { background: #e2e8f0; color: #475569; } :root[data-theme="dark"] .ev-sp.sp-d { background: rgba(148,163,184,.18); color: #cbd5e1; }
+.ac-donebox { display: flex; gap: 12px; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 12px 16px; margin: 0 0 14px; }
+.ac-donebox > i { font-size: 1.5rem; color: var(--text-muted); } .ac-donebox b { display: block; } .ac-donebox small { color: var(--text-muted); }
+@media (max-width: 520px) { .ac-ev.big .bn { height: 130px; } .ac-hero.has-cv.cv-on { min-height: 180px; } }
+/* หน้าครู: ตั้งหน้าตาการ์ด */
+.ev-lk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ev-lkpv { display: flex; flex-direction: column; gap: 10px; }
+.ev-lkpv .lb { font-size: .78rem; font-weight: 700; color: var(--text-muted); }
+.ev-lkpv .ac-ev { margin: 0; pointer-events: none; }
+.ev-lkpv .hero { border-radius: 16px; color: #fff; padding: 14px 16px 16px; position: relative; overflow: hidden; background: var(--evb); min-height: 96px; }
+.ev-lkpv .hero h4 { margin: 10px 0 0; color: #fff; font-size: 1.2rem; } .ev-lkpv .hero small { opacity: .9; font-weight: 700; font-size: .75rem; } .ev-lkpv .hero .e { position: absolute; right: 12px; top: 8px; font-size: 2.2rem; }
+.ev-lkpv .hero.cv-on { min-height: 140px; display: flex; flex-direction: column; justify-content: flex-end; } .ev-lkpv .hero.cv-on::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 25%, rgba(0,0,0,.6)); } .ev-lkpv .hero.cv-on > * { position: relative; }
+.ev-pats { display: flex; gap: 8px; flex-wrap: wrap; }
+.ev-pats button { width: 64px; height: 44px; border-radius: 10px; border: 2px solid var(--border); color: #fff; font: inherit; font-size: .7rem; font-weight: 800; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,.5); --evb: linear-gradient(135deg, var(--ec), color-mix(in srgb, var(--ec) 50%, #0f172a)); background: var(--evb); }
+.ev-pats button.on { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.ev-cvbox { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 2px dashed var(--border); border-radius: 12px; padding: 10px 12px; }
+.ev-cvbox img { width: 128px; height: 48px; object-fit: cover; border-radius: 8px; display: block; }
+.ev-cvbox small { color: var(--text-muted); flex: 1 1 200px; }
+@media (max-width: 760px) { .ev-lk { grid-template-columns: 1fr; } }
+/* ครอปภาพปก */
+.ev-crop .modal-box { max-width: 760px; width: 96vw; text-align: left; }
+.ev-crop .tip { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: .84rem; margin: 0 0 12px; display: flex; gap: 8px; }
+.ev-crop .tip i { color: var(--primary); margin-top: 3px; }
+.ev-cw { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; background: #111; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; }
+.ev-cw canvas { display: block; max-width: 100%; max-height: 42vh; width: auto; height: auto; }
+.ev-cb { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55); cursor: move; }
+.ev-cb i { position: absolute; width: 18px; height: 18px; background: #fff; border-radius: 4px; right: -9px; bottom: -9px; cursor: nwse-resize; }
+.ev-cb span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, .55); color: #fff; font-size: .76rem; padding: 2px 10px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+.ev-cpv { display: flex; gap: 12px; margin-top: 12px; align-items: flex-end; flex-wrap: wrap; }
+.ev-cpv div { font-size: .75rem; color: var(--text-muted); text-align: center; }
+.ev-cpv canvas { display: block; border-radius: 8px; margin-bottom: 4px; }
+/* ปุ่มหน้าสาธารณะ (หน้าครู) */
+#evTopAct { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.ev-pubbtn { display: flex; align-items: center; gap: 10px; text-decoration: none !important; padding: 7px 14px 7px 7px; border-radius: 14px; border: 1.5px solid #86efac; background: linear-gradient(135deg, #f0fdf4, #ecfeff); color: #166534; font-weight: 700; }
+.ev-pubbtn:hover { border-color: #22c55e; }
+.ev-pubbtn .i { width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(135deg, #16a34a, #0891b2); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex: none; }
+.ev-pubbtn .t { display: flex; flex-direction: column; line-height: 1.25; } .ev-pubbtn small { font-weight: 500; font-size: .74rem; opacity: .85; }
+:root[data-theme="dark"] .ev-pubbtn { background: linear-gradient(135deg, rgba(22,163,74,.18), rgba(8,145,178,.16)); color: #bbf7d0; border-color: rgba(74,222,128,.45); }
+.ev-qrbtn { display: inline-flex; align-items: center; gap: 6px; }
+.ev-qrbox { text-align: center; } .ev-qrbox canvas, .ev-qrbox img { margin: 8px auto; display: block; }
+.ev-qrbox .url { font-size: .8rem; word-break: break-all; color: var(--text-muted); margin: 6px 0 12px; }
+@media (max-width: 640px) { #evTopAct { width: 100%; } .ev-pubbtn { flex: 1 1 100%; } }
+.ev-crop .modal-box { max-height: 96vh; max-height: 96dvh; overflow: auto; padding-top: 14px; padding-bottom: 14px; }
+.ev-crop h3 { margin-top: 0; } .ev-crop .tip { margin-bottom: 8px; }
+.ev-crop .ev-cw canvas { max-height: 34vh; }
+.ev-cpv [data-p1] { width: 240px; height: 90px; } .ev-cpv [data-p2] { width: 72px; height: 72px; }
+.ev-crop .modal-actions { position: sticky; bottom: -14px; background: var(--surface); padding: 10px 0 0; margin-top: 8px; }

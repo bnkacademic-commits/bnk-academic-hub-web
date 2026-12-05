@@ -51,6 +51,15 @@
       }
       return sub;
     }
+    // 2.45.5: คณะผู้บริหาร — กลุ่มที่รองฯ ดูแล เป็นแถบชื่อสั้นเท่ากัน + จุดสีของกลุ่ม (หัว "ดูแลกลุ่มบริหารงาน" ครั้งเดียว)
+    function dutyHtml(p) {
+      if (p.kind !== 'executive' || !/รองผู้อำนวยการ/.test(p.position || '')) return '';
+      var dg = (typeof _settingsCache !== 'undefined' && _settingsCache && _settingsCache.deputyGroups) || {}, L = [];
+      Object.keys(dg).forEach(function (d) { if (dg[d] === p.id) L.push(d); });
+      if (!L.length) return '';
+      return '<div class="dx-dl"><small class="dx-dh">ดูแลกลุ่มบริหารงาน</small>' + L.map(function (d) { var c = typeof deptThemeColor === 'function' ? deptThemeColor(d) : ''; return '<div class="dx-du"><i style="background:' + (c || 'var(--primary)') + '"></i><span>' + escapeHtml(String(groupLabel(d)).replace(/^กลุ่มบริหารงาน/, '') || d) + '</span></div>'; }).join('') + '</div>';
+    }
+    function isDirector(p) { return p.kind === 'executive' && rankIndex(EXEC_RANK, p.position) === 0; }
     function linkAttrs(p) {
       return ' href="view.html?id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener" title="เปิดหน้าแสดงผลงานของ ' + escapeHtml(p.name) + '"';
     }
@@ -59,7 +68,7 @@
       var inner = '<div class="dir-avatar">' + avatarInnerHtml(p.avatarUrl) + '</div>' +
         '<div class="dir-name">' + escapeHtml(p.name) + '</div>' +
         '<div class="dir-pos">' + escapeHtml(p.position || (isExec ? 'ผู้บริหาร' : '')) + '</div>' +
-        sub.map(function (t) { return '<div class="dir-sub' + (t.muted ? ' muted' : '') + '"' + (t.dept ? deptColorAttr(t.dept) : '') + '>' + escapeHtml(t.text) + '</div>'; }).join('') +
+        (isExec ? dutyHtml(p) : sub.map(function (t) { return '<div class="dir-sub' + (t.muted ? ' muted' : '') + '"' + (t.dept ? deptColorAttr(t.dept) : '') + '>' + escapeHtml(t.text) + '</div>'; }).join('')) +
         (isTop ? '<span class="drx-rk">ผู้อำนวยการ</span>' : '');
       var cls = 'dir-card' + (isExec ? ' dir-exec' : '') + (isTop ? ' drx-top' : '');
       // คลิกที่ใดก็ได้ในกรอบการ์ด -> เปิดหน้าแสดงผลงานของคนนั้นในแท็บใหม่ (ผู้บริหารไม่มีหน้าผลงาน จึงไม่เป็นลิงก์)
@@ -80,8 +89,8 @@
       var cls = 'tn' + (extra ? ' ' + extra : '') + (hasHead(p, groupBy === 'dept' ? 'dept' : 'subject') ? ' head' : '') + (p.hasPage ? ' tn-link' : '');
       var inner = '<div class="tav">' + avatarInnerHtml(p.avatarUrl) + '</div>' +
         '<div class="tname">' + escapeHtml(p.name) + '</div>' +
-        '<div class="tpos">' + escapeHtml(p.position || (isExec ? 'ผู้บริหาร' : '')) + '</div>' +
-        subTags(p, true).map(function (t) { return '<div class="tsub' + (t.muted ? ' muted' : '') + '"' + (t.dept ? deptColorAttr(t.dept) : '') + '>' + escapeHtml(t.text) + '</div>'; }).join('');
+        (extra === 'ex1' && isDirector(p) ? '<span class="drx-rk tn-rk">ผู้อำนวยการ</span>' : '<div class="tpos">' + escapeHtml(p.position || (isExec ? 'ผู้บริหาร' : '')) + '</div>') +
+        (isExec ? dutyHtml(p) : '') + (isExec ? [] : subTags(p, true)).map(function (t) { return '<div class="tsub' + (t.muted ? ' muted' : '') + '"' + (t.dept ? deptColorAttr(t.dept) : '') + '>' + escapeHtml(t.text) + '</div>'; }).join('');
       if (p.hasPage) return '<a class="' + cls + '" data-kind="' + p.kind + '"' + linkAttrs(p) + '>' + inner + '</a>';
       return '<div class="' + cls + '" data-kind="' + p.kind + '">' + inner + '</div>';
     }
@@ -145,8 +154,8 @@
     function execHtml(execs) {
       if (!execs.length) return '';
       var top = rankIndex(EXEC_RANK, execs[0].position) === 0 ? execs[0] : null, rest = top ? execs.slice(1) : execs.slice(), half = Math.ceil(rest.length / 2);
-      var row = top ? rest.slice(0, half).concat([top]).concat(rest.slice(half)) : rest;
-      return '<section class="dir-section drx-exec" data-group="executive"><h2 class="sr-only">คณะผู้บริหาร</h2><div class="drx-row">' + row.map(function (p) { return cardHtml(p, true, p === top); }).join('') + '</div></section>';
+      // 2.45.5: ผอ. แถวบนตรงกลาง · รองฯ แถวล่างการ์ดกว้าง/สูงเท่ากัน
+      return '<section class="dir-section drx-exec" data-group="executive"><h2 class="sr-only">คณะผู้บริหาร</h2>' + (top ? '<div class="drx-row drx-r1">' + cardHtml(top, true, true) + '</div>' : '') + (rest.length ? '<div class="drx-row drx-r2">' + rest.map(function (p) { return cardHtml(p, true, false); }).join('') + '</div>' : '') + '</section>';
     }
     // ---- เลือกมุมมอง: ค่าเริ่มต้นตามความกว้างจอ (>=768px = ผังองค์กร, มือถือ = การ์ด) ผู้ใช้กดสลับเองได้และจำไว้ในเครื่องนั้น ----
     var VIEW_KEY = 'bnkah_dir_view';
@@ -188,7 +197,7 @@
     // ชื่อยาวเกินกรอบ -> ลดขนาดตัวอักษรทีละ 0.5px จนพอดีบรรทัดเดียว (ขั้นต่ำ 10px; ต่ำกว่านั้นอ่านยาก จึงปล่อยให้ตัดท้ายด้วย …)
     var NAME_MIN_PX = 10;
     function fitTreeNames() {
-      Array.prototype.forEach.call(document.querySelectorAll('#dirTree .tname'), function (el) {
+      Array.prototype.forEach.call(document.querySelectorAll('#dirTree .tname, .drx-exec .dir-name'), function (el) {
         el.style.fontSize = '';
         var size = parseFloat(getComputedStyle(el).fontSize) || 13;
         while (el.scrollWidth > el.clientWidth + 0.5 && size > NAME_MIN_PX) {
@@ -196,6 +205,10 @@
           el.style.fontSize = size + 'px';
         }
       });
+      // 2.45.5: การ์ดรองฯ ในผังองค์กรสูงเท่ากัน
+      var ex2 = document.querySelectorAll('#dirTree .tn.ex2'), mh = 0;
+      Array.prototype.forEach.call(ex2, function (n) { n.style.minHeight = ''; mh = Math.max(mh, n.offsetHeight); });
+      if (ex2.length > 1) Array.prototype.forEach.call(ex2, function (n) { n.style.minHeight = mh + 'px'; });
     }
     // ฟอนต์ Sarabun โหลดเสร็จทีหลังแล้วความกว้างตัวอักษรเปลี่ยน -> วัดใหม่อีกรอบ
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTreeNames(); updateTreeHint(); });

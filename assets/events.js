@@ -31,7 +31,10 @@
   async function boot() {
     try { B = await apiCall('evBoot', {}); } catch (e) { tabsEl.innerHTML = ''; body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
     offEl.innerHTML = B.cfg.enabled ? '' : '<div class="pj-off">' + ic('fa-flask') + ' <span><b>ระบบกิจกรรมโรงเรียนยังไม่เปิดใช้</b> · ตอนนี้สร้างงานได้เฉพาะแอดมินและผู้ดูแลกิจกรรมโรงเรียน (ทดลอง) · ครูทั่วไปยังไม่เห็นเมนูนี้' + (R().sup ? ' · เปิดได้ที่แท็บ "ตั้งค่า"' : '') + '</span></div>';
-    topAct.innerHTML = R().create ? '<button type="button" class="btn btn-primary" data-ev-new>' + ic('fa-plus') + ' สร้างงาน</button>' : '';
+    // 2.45.5: ปุ่มหน้าสาธารณะเด่นที่หัวหน้า + QR / คัดลอกลิงก์
+    topAct.innerHTML = '<a class="ev-pubbtn" href="activity.html" target="_blank" rel="noopener"><span class="i">' + ic('fa-globe') + '</span><span class="t">เปิดหน้าสาธารณะ<small>ปฏิทินกิจกรรม · นักเรียนสมัครได้</small></span></a>' +
+      '<button type="button" class="btn btn-secondary ev-qrbtn" data-ev-pubqr>' + ic('fa-qrcode') + ' QR / คัดลอกลิงก์</button>' +
+      (R().create ? '<button type="button" class="btn btn-primary" data-ev-new>' + ic('fa-plus') + ' สร้างงาน</button>' : '');
     var T = tabs(); if (!st.tab || !T.some(function (t) { return t[0] === st.tab; })) st.tab = T[0] ? T[0][0] : '';
     route();
   }
@@ -279,13 +282,14 @@
   }
   function blankEv() {
     var cc = B.certCtx || {};
-    return { id: '', step: 'type', items: [], ev: { preset: '', mods: modsFrom('event'), showCal: false, title: '', sub: '', icon: '🎉', color: B.colors[6], dateFrom: B.today, dateTo: B.today, timeText: '', place: '', host: '', info: '', schedule: [], albumId: '', staff: [],
+    return { id: '', step: 'type', items: [], ev: { preset: '', mods: modsFrom('event'), showCal: false, look: { pat: '', big: 0, cv: 0 }, title: '', sub: '', icon: '🎉', color: B.colors[6], dateFrom: B.today, dateTo: B.today, timeText: '', place: '', host: '', info: '', schedule: [], albumId: '', staff: [],
       camp: { mode: 'day', below: '', slots: [], bases: [], groups: [], grid: {}, restore: { mode: 'to', n: 0, minPct: 80 }, letter: { title: '', body: '', sign: cc.signName || '', signRole: cc.signRole || '' } } } };
   }
   function startEdit(src, step) {
     if (src) ED = { id: src.ev.id, ev: clone(src.ev), items: clone(src.items), step: step || 'basic' };
     else ED = blankEv();
     ED.ev.mods = fixM(ED.ev.mods || modsFrom(ED.ev.preset || 'event')); campEdState();
+    ED.ev.look = ED.ev.look || { pat: '', big: 0, cv: 0 }; ED.cover = null; ED.cvUrl = ''; if (ED.id && ED.ev.look.cv) loadEdCover();
     ED.dirty = false; paintEditor(); window.scrollTo(0, 0);
   }
   function steps() {
@@ -324,6 +328,7 @@
         fld('ผู้จัด / หน่วยงาน', inp('host', e.host, { max: 160, ph: 'เช่น กลุ่มสาระภาษาต่างประเทศ' }), 'w2') +
         fld('ไอคอนงาน', '<div class="ev-emos">' + EM.map(function (x) { return '<button type="button" class="' + (x === e.icon ? 'on' : '') + '" data-emo="' + x + '">' + x + '</button>'; }).join('') + inp('icon', e.icon, { max: 8 }) + '</div>', 'w2') +
         fld('สีธีม', '<div class="ev-cols">' + B.colors.map(function (col) { return '<button type="button" class="' + (col === e.color ? 'on' : '') + '" data-col="' + col + '" style="--c:' + col + '" aria-label="สี ' + col + '"></button>'; }).join('') + '</div>', 'w2') +
+        (M.pub ? fld('หน้าตาการ์ดบนหน้าสาธารณะ', lookHtml(e), 'w2') : '') +
         fld('รายละเอียด', '<textarea data-e="info" rows="3" maxlength="4000" placeholder="วัตถุประสงค์ การแต่งกาย สิ่งที่ต้องเตรียม ฯลฯ">' + esc(e.info) + '</textarea>', 'w2') +
         fld('ทีมงาน <small>(แก้ไขงาน · ดูรายชื่อ · เช็คชื่อได้ · ไม่เกิน 10 คน)</small>', chipsPeople('st', e.staff, 10), 'w2') +
         (M.pub ? fld('', '<label class="ev-sw"><input type="checkbox" data-ecb="showCal"' + (e.showCal ? ' checked' : '') + '> <span><b>แสดงในปฏิทินกิจกรรมล่วงหน้า</b><br><small class="pj-mut">ระหว่างยังไม่เผยแพร่ ปฏิทินสาธารณะจะแสดงเฉพาะชื่องาน + วันที่ ว่า "กำลังเตรียม"</small></span></label>', 'w2') : '') +
@@ -442,7 +447,13 @@
     ED.ev.kind = ED.ev.mods.behav ? 'camp' : 'event';
     var r = await withProgress('กำลังบันทึก', function () { return apiCall('evSave', { id: ED.id, ev: ED.ev, items: ED.items }); }, { successLabel: stay ? 'บันทึกร่างแล้ว' : 'บันทึกแล้ว' });
     if (!r.ok) return;
-    CUR = r.data; B = await apiCall('evBoot', {}).catch(function () { return B; });
+    CUR = r.data;
+    if (ED.cover) { // 2.45.5: ภาพปก (ส่งแยกหลังบันทึกงาน)
+      var cvp = ED.cover === 'rm' ? { id: CUR.ev.id, remove: true } : { id: CUR.ev.id, l: ED.cover.l, s: ED.cover.s };
+      var rc = await withProgress(ED.cover === 'rm' ? 'กำลังเอาภาพปกออก' : 'กำลังอัปภาพปก', function () { return apiCall('evCoverSet', cvp); }, { successLabel: 'เรียบร้อย' });
+      if (rc.ok) { CUR.ev.look = rc.data.look; ED.cvUrl = ED.cover === 'rm' ? '' : ED.cover.l; ED.cover = null; ED.ev.look = clone(CUR.ev.look); }
+    }
+    B = await apiCall('evBoot', {}).catch(function () { return B; });
     if (stay) { ED.id = CUR.ev.id; ED.items = clone(CUR.items); ED.ev.camp = clone(CUR.ev.camp); ED.ev.mods = fixM(clone(CUR.ev.mods)); campEdState(); paintEditor(); return; }
     ED = null; CT.tab = ''; PEND = CUR.ev.id;
     paintEv(); window.scrollTo(0, 0);
@@ -512,16 +523,96 @@
     });
   }
 
+  // ---------- 2.45.5: หน้าตาการ์ดบนหน้าสาธารณะ (ลาย · การ์ดใหญ่ · ภาพปก + ครอป) ----------
+  var PATS = [['', 'ไม่มี'], ['snow', 'หิมะ'], ['stripe', 'แถบ'], ['wave', 'คลื่น'], ['confetti', 'พลุ'], ['dots', 'จุด']];
+  function lookHtml(e) {
+    var L = e.look || {}, cv = ED.cover === 'rm' ? '' : (ED.cover && ED.cover.l) || ED.cvUrl, hasCv = !!cv;
+    var bnCls = hasCv ? ' has-cv cv-on' : L.pat ? ' pt-' + L.pat : '', bgi = hasCv ? 'background-image:url(&quot;' + esc(cv) + '&quot;);' : '';
+    var card = '<div class="ac-ev' + (L.big ? ' big' : '') + '" style="--ec:' + esc(e.color) + '"><span class="bn' + bnCls + '" style="' + bgi + '">' + (hasCv ? '' : '<span class="ei">' + esc(e.icon || '🎉') + '</span>') + '</span><span class="t"><b>' + esc(e.title || 'ชื่องาน') + '</b><small>' + esc(thRange(e.dateFrom, e.dateTo)) + (e.place ? ' · ' + esc(e.place) : '') + '</small></span></div>';
+    var hero = '<div class="hero' + bnCls + '" style="' + bgi + '--ec:' + esc(e.color) + '"><small>กิจกรรมโรงเรียน</small>' + (hasCv ? '' : '<span class="e">' + esc(e.icon || '') + '</span>') + '<h4>' + esc(e.title || 'ชื่องาน') + '</h4></div>';
+    return '<div class="ev-lk"><div>' +
+      '<label class="ev-lb">ลายพื้นหลัง</label><div class="ev-pats" style="--ec:' + esc(e.color) + '">' + PATS.map(function (x) { return '<button type="button" class="' + (x[0] ? 'pt-' + x[0] : '') + ((L.pat || '') === x[0] ? ' on' : '') + '" data-pat="' + x[0] + '"' + (hasCv ? ' disabled title="มีภาพปกอยู่ — ภาพปกใช้แทนลาย"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<label class="ev-lb" style="margin-top:10px">ขนาดการ์ดในหน้ารวม</label><div class="ev-seg"><button type="button" data-big="0" class="' + (L.big ? '' : 'on') + '">ปกติ</button><button type="button" data-big="1" class="' + (L.big ? 'on' : '') + '">ใหญ่ (ไฮไลต์)</button></div>' +
+      '<label class="ev-lb" style="margin-top:10px">ภาพปก <small>(ไม่บังคับ · ใส่แล้วใช้แทนลาย)</small></label><div class="ev-cvbox">' + (hasCv ? '<img src="' + esc(cv) + '" alt="">' : '') +
+        '<label class="btn btn-secondary btn-sm">' + ic('fa-image') + ' ' + (hasCv ? 'เปลี่ยนภาพ' : 'เลือกภาพ') + '<input type="file" accept="image/jpeg,image/png,image/webp" data-cvf hidden></label>' + (hasCv ? '<button type="button" class="btn btn-ghost btn-sm pj-danger" data-cvrm>' + ic('fa-trash-can') + ' เอาออก</button>' : '') +
+        '<small>แนะนำ 1600 × 600 พิกเซล (แนวนอน 8:3) · เลือกแล้วตัดภาพได้' + (ED.cover && ED.cover !== 'rm' ? ' · <b>ยังไม่บันทึก</b>' : '') + '</small></div>' +
+      '</div><div class="ev-lkpv"><span class="lb">ตัวอย่างการ์ดในหน้ารวม</span>' + card + '<span class="lb">ตัวอย่างหัวหน้ากิจกรรม</span>' + hero + '</div></div>';
+  }
+  async function loadEdCover() { var id = ED.id; try { var r = await apiCall('evCoverGet', { id: id, s: 'l' }); if (ED && ED.id === id && r.url) { ED.cvUrl = r.url; if (ED.step === 'basic') { readEd(); paintEditor(); } } } catch (e) { /* ไม่มีภาพปก */ } }
+  function fileToImg(f) { return new Promise(function (ok, no) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { URL.revokeObjectURL(u); no(new Error('อ่านไฟล์ภาพไม่ได้')); }; im.src = u; }); }
+  function cropOut(im, c, w, h, maxLen) {
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.imageSmoothingQuality = 'high';
+    g.drawImage(im, c.x, c.y, c.w, c.h, 0, 0, w, h);
+    var q = 0.86, u = cv.toDataURL('image/jpeg', q); while (u.length > maxLen && q > 0.4) { q -= 0.08; u = cv.toDataURL('image/jpeg', q); }
+    return u;
+  }
+  // ครอปภาพปก (สัดส่วน 8:3 ตายตัว) — ลากกรอบเพื่อเลื่อน · ลากมุมขวาล่าง/แถบซูมเพื่อย่อขยาย → { l: 1600×600, s: 480×180 }
+  function cropCover(file) {
+    return new Promise(async function (res) {
+      var im; try { im = await fileToImg(file); } catch (e) { showToast(e.message, true); return res(null); }
+      var IW = im.naturalWidth, IH = im.naturalHeight, AR = 8 / 3;
+      var c = { w: Math.min(IW, IH * AR) }; c.h = c.w / AR; c.x = (IW - c.w) / 2; c.y = (IH - c.h) / 2; var c0 = Object.assign({}, c);
+      var m = document.createElement('div'); m.className = 'modal-backdrop ev-crop';
+      m.innerHTML = '<div class="modal-box"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-crop-simple') + ' ตัดภาพปก</h3>' +
+        '<div class="tip">' + ic('fa-circle-info') + '<span><b>ขนาดแนะนำ 1600 × 600 พิกเซล</b> (แนวนอน 8:3) · อย่างน้อย 1200 × 450 · JPG / PNG · ระบบย่อไฟล์ให้เอง · วางเรื่องสำคัญไว้กลางภาพ (การ์ดปกติจะเห็นแค่ช่วงกลาง)</span></div>' +
+        (IW < 1200 || IH < 450 ? '<div class="pj-hint" style="margin:0 0 10px">' + ic('fa-triangle-exclamation') + ' ภาพนี้ ' + IW + ' × ' + IH + ' พิกเซล เล็กกว่าที่แนะนำ อาจไม่คมชัดบนจอใหญ่</div>' : '') +
+        '<div class="ev-cw"><canvas></canvas><div class="ev-cb"><span>ลากเพื่อเลื่อน · ลากมุมเพื่อย่อ/ขยาย</span><i></i></div></div>' +
+        '<div class="mk-tools" style="display:flex;gap:10px;align-items:center;margin-top:12px">' + ic('fa-magnifying-glass-minus') + '<input type="range" min="0" max="100" value="100" data-zm style="flex:1">' + ic('fa-magnifying-glass-plus') + '<button type="button" class="btn btn-ghost btn-sm" data-rst>' + ic('fa-rotate-left') + ' เริ่มใหม่</button></div>' +
+        '<div class="ev-cpv"><div><canvas width="320" height="120" data-p1></canvas>หัวหน้ากิจกรรม / การ์ดใหญ่</div><div><canvas width="96" height="96" data-p2></canvas>การ์ดปกติ</div></div>' +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-x>ยกเลิก</button><button type="button" class="btn btn-success" data-use>' + ic('fa-check') + ' ใช้ภาพนี้</button></div></div>';
+      document.body.appendChild(m); showModalEl(m);
+      var cv = m.querySelector('.ev-cw canvas'), box = m.querySelector('.ev-cb'), zm = m.querySelector('[data-zm]'), done = false;
+      var DW = Math.min(1400, IW), DH = Math.round(DW * IH / IW); cv.width = DW; cv.height = DH; cv.getContext('2d').drawImage(im, 0, 0, DW, DH);
+      var maxW = Math.min(IW, IH * AR), minW = Math.max(120, maxW * 0.2);
+      function clamp() { c.w = Math.max(minW, Math.min(maxW, c.w)); c.h = c.w / AR; c.x = Math.max(0, Math.min(IW - c.w, c.x)); c.y = Math.max(0, Math.min(IH - c.h, c.y)); }
+      function paint() {
+        clamp(); box.style.left = c.x / IW * 100 + '%'; box.style.top = c.y / IH * 100 + '%'; box.style.width = c.w / IW * 100 + '%'; box.style.height = c.h / IH * 100 + '%';
+        zm.value = Math.round((maxW - c.w) / Math.max(1, maxW - minW) * 100);
+        var p1 = m.querySelector('[data-p1]').getContext('2d'); p1.drawImage(im, c.x, c.y, c.w, c.h, 0, 0, 320, 120);
+        var p2 = m.querySelector('[data-p2]').getContext('2d'), sw = c.h; p2.drawImage(im, c.x + (c.w - sw) / 2, c.y, sw, c.h, 0, 0, 96, 96);
+      }
+      paint();
+      var drag = null;
+      box.addEventListener('pointerdown', function (e) { var r = cv.getBoundingClientRect(); drag = { rs: e.target.tagName === 'I', sx: e.clientX, sy: e.clientY, c: Object.assign({}, c), k: IW / r.width }; box.setPointerCapture(e.pointerId); e.preventDefault(); });
+      box.addEventListener('pointermove', function (e) { if (!drag) return; var dx = (e.clientX - drag.sx) * drag.k, dy = (e.clientY - drag.sy) * drag.k; if (drag.rs) { c.w = drag.c.w + Math.max(dx, dy * AR); c.x = drag.c.x; c.y = drag.c.y; } else { c.x = drag.c.x + dx; c.y = drag.c.y + dy; } paint(); });
+      box.addEventListener('pointerup', function () { drag = null; });
+      zm.addEventListener('input', function () { var cx = c.x + c.w / 2, cy = c.y + c.h / 2; c.w = maxW - (maxW - minW) * zm.value / 100; c.h = c.w / AR; c.x = cx - c.w / 2; c.y = cy - c.h / 2; paint(); });
+      function close(v) { if (done) return; done = true; hideModalEl(m); setTimeout(function () { m.remove(); URL.revokeObjectURL(im.src); }, 300); res(v); }
+      m.addEventListener('click', function (e) {
+        if (e.target.closest('[data-x]') || e.target === m) return close(null);
+        if (e.target.closest('[data-rst]')) { c = Object.assign({}, c0); paint(); return; }
+        if (e.target.closest('[data-use]')) { var W = Math.min(1600, Math.round(c.w)), H = Math.round(W / AR); close({ l: cropOut(im, c, W, H, 420000), s: cropOut(im, c, 480, 180, 80000) }); }
+      });
+    });
+  }
+
   // ---------- เหตุการณ์ ----------
   tabsEl.addEventListener('click', function (ev) { var b = ev.target.closest('[data-ev-tab]'); if (!b) return; st.tab = b.getAttribute('data-ev-tab'); route(); });
   topAct.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-ev-new]')) { if (location.hash) history.replaceState(null, '', location.pathname); startEdit(null); }
+    if (ev.target.closest('[data-ev-pubqr]')) pubQr();
   });
+  // 2.45.5: QR + ลิงก์หน้าสาธารณะ
+  async function pubQr() {
+    var url = new URL('activity.html', location.href).href;
+    var m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box ev-qrbox" style="max-width:380px"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-globe') + ' หน้าสาธารณะ กิจกรรมโรงเรียน</h3><p class="pj-mut" style="margin:0">ไม่ต้องล็อกอิน · ดูปฏิทิน สมัคร ดูผล รูป เกียรติบัตร</p><div id="evPubQr"></div><div class="url">' + esc(url) + '</div>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-secondary" data-qr-png>' + ic('fa-download') + ' บันทึก QR</button><button type="button" class="btn btn-success" data-qr-copy>' + ic('fa-copy') + ' คัดลอกลิงก์</button></div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    function close() { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); }
+    try { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); new QRCode(m.querySelector('#evPubQr'), { text: url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { m.querySelector('#evPubQr').textContent = 'สร้าง QR ไม่ได้'; }
+    m.addEventListener('click', async function (e) {
+      if (e.target.closest('[data-x]') || e.target === m) return close();
+      if (e.target.closest('[data-qr-copy]')) { try { await navigator.clipboard.writeText(url); showToast('คัดลอกลิงก์แล้ว'); } catch (x) { showToast('คัดลอกไม่ได้ — กดค้างที่ลิงก์เพื่อคัดลอก', true); } return; }
+      if (e.target.closest('[data-qr-png]')) { try { var d = document.createElement('div'); new QRCode(d, { text: url, width: 800, height: 800, correctLevel: QRCode.CorrectLevel.M }); var bl = await (await fetch(d.querySelector('canvas').toDataURL('image/png'))).blob(); downloadBlob(bl, 'QR กิจกรรมโรงเรียน.png'); } catch (x) { showToast(x.message, true); } }
+    });
+  }
   var PEND = null;
   window.addEventListener('hashchange', function () { if (ED || PEND) return; route(); });
   body.addEventListener('change', function (ev) {
     var s = ev.target.closest('[data-st-add]'); if (s && s.value && ED) { readEd(); ED.ev.staff.push(s.value); paintEditor(); return; }
     if (ev.target.matches('[data-e="icon"]') && ED) { readEd(); paintEditor(); }
+    if (ev.target.matches('[data-cvf]') && ED && ev.target.files[0]) { var f = ev.target.files[0]; ev.target.value = ''; readEd(); cropCover(f).then(function (v) { if (v && ED) { ED.cover = v; paintEditor(); } }); }
   });
   body.addEventListener('click', async function (ev) {
     var t = ev.target, b;
@@ -570,6 +661,9 @@
     if ((b = t.closest('[data-ccm]'))) { readEd(); ED.ev.mods.cc.mode = b.getAttribute('data-ccm'); paintEditor(); return; }
     if ((b = t.closest('[data-emo]'))) { readEd(); ED.ev.icon = b.getAttribute('data-emo'); paintEditor(); return; }
     if ((b = t.closest('[data-col]'))) { readEd(); ED.ev.color = b.getAttribute('data-col'); paintEditor(); return; }
+    if ((b = t.closest('[data-pat]')) && ED) { readEd(); ED.ev.look.pat = b.getAttribute('data-pat'); paintEditor(); return; }
+    if ((b = t.closest('[data-big]')) && ED) { readEd(); ED.ev.look.big = +b.getAttribute('data-big'); paintEditor(); return; }
+    if (t.closest('[data-cvrm]') && ED) { readEd(); ED.cover = ED.cvUrl ? 'rm' : null; if (!ED.cvUrl) ED.cover = null; paintEditor(); return; }
     if ((b = t.closest('[data-st-rm]'))) { readEd(); ED.ev.staff = ED.ev.staff.filter(function (x) { return x !== b.getAttribute('data-st-rm'); }); paintEditor(); return; }
     if (t.closest('[data-sc-add]')) { readEd(); ED.ev.schedule.push({ t: '', x: '' }); paintEditor(); var q = body.querySelectorAll('[data-sc-t]'); if (q.length) q[q.length - 1].focus(); return; }
     if ((b = t.closest('[data-sc-rm]'))) { readEd(); ED.ev.schedule.splice(+b.getAttribute('data-sc-rm'), 1); paintEditor(); return; }
