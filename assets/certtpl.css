@@ -82,8 +82,6 @@
 .ct-try .ct-r2 .btn { width: 100%; justify-content: center; }
 .cert-tplpick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cert-tplname { font-weight: 700; color: var(--text); } .cert-tplname.none { font-weight: 500; color: var(--text-muted); }
-.cert-studio-btn { border-color: #a855f7 !important; color: #7e22ce !important; }
-:root[data-theme="dark"] .cert-studio-btn { color: #d8b4fe !important; }
 @media (max-width: 640px) { .ct-studio .ct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 2.45.2: สตูดิโอ / ตัวออกแบบ แบบเต็มหน้า · กากบาทลบช่อง · แจ้งเตือนจอเล็ก */
 .ct-studio, .ct-edm { padding: 0 !important; align-items: stretch !important; justify-content: stretch !important; background: var(--bg) !important; }
@@ -106,3 +104,12 @@
 .ct-fbar .ct-back.modal-close-x { position: static; inset: auto; width: auto; height: auto; transform: none; margin: 0; font-size: inherit; line-height: inherit; color: var(--primary); background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
 .ct-fbar .ct-back.modal-close-x { border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: .95rem; display: inline-flex; z-index: auto; }
 .ct-fbar .ct-back.modal-close-x:hover { background: var(--surface-2); color: var(--primary); }
+/* 2.45.3: ปุ่มสตูดิโอเกียรติบัตร (แบบ B) */
+.cert-head-btns .cert-studio-btn { flex-direction: row; gap: 10px; text-align: left; padding: 6px 14px 6px 8px; border: 1.5px solid #c4b5fd; background: linear-gradient(135deg, #f5f3ff, #fdf2f8); color: #5b21b6; }
+.cert-head-btns .cert-studio-btn:hover { border-color: #8b5cf6; background: linear-gradient(135deg, #ede9fe, #fce7f3); color: #4c1d95; }
+:root[data-theme="dark"] .cert-head-btns .cert-studio-btn { background: linear-gradient(135deg, rgba(124, 58, 237, .22), rgba(219, 39, 119, .18)); color: #e9d5ff; border-color: rgba(167, 139, 250, .5); }
+:root[data-theme="dark"] .cert-head-btns .cert-studio-btn:hover { border-color: #a78bfa; color: #fff; }
+.cst-ic { width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(135deg, #7c3aed, #db2777); color: #fff; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.cert-head-btns .cert-studio-btn .cst-ic i { font-size: 1.2rem; }
+.cst-t { display: flex; flex-direction: column; line-height: 1.25; } .cst-t b { font-size: .95rem; } .cst-t small { font-weight: 500; font-size: .74rem; opacity: .8; }
+@media (max-width: 720px) { .cert-head-btns { flex-wrap: wrap; } .cert-head-btns .cert-studio-btn { flex: 1 1 100%; order: -1; justify-content: center; padding: 8px 14px; } }
