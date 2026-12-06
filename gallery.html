@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.45.5.051226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.45.7.061226"></script>
 <title>คลังรูปภาพ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -28,8 +28,9 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.45.5.051226" />
-<script src="assets/pages/common-2ec322a4.js?v=2.45.5.051226"></script>
+<link rel="stylesheet" href="assets/style.css?v=2.45.7.061226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.45.7.061226"></script>
+<link rel="stylesheet" href="assets/qrstudio.css?v=2.45.7.061226" />
 </head>
 <body>
   <!-- คลังรูปภาพ (ตั้งแต่ 1.76): ครูทุกคนเพิ่ม "อัลบั้ม" = ลิงก์โฟลเดอร์ Google Drive / Google Photos ของกิจกรรม
@@ -160,7 +161,7 @@
       <h3><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> แชร์อัลบั้ม</h3>
       <div class="sh-tabs" id="shTabs" role="tablist"><button type="button" data-sh="text" role="tab">ข้อความ</button><button type="button" data-sh="link" role="tab">ลิงก์ + QR</button><button type="button" data-sh="embed" role="tab"><i class="fa-solid fa-code" aria-hidden="true"></i> ฝังในเว็บ</button></div>
       <div id="shBody"></div>
-      <div class="modal-actions"><button type="button" class="btn btn-close" id="shClose">ปิด</button></div>
+      <div class="modal-actions"><button type="button" class="btn btn-secondary" id="shStudio"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> QR / โปสเตอร์</button><button type="button" class="btn btn-close" id="shClose">ปิด</button></div>
     </div>
   </div>
   <!-- 1.82: จัดการรูป — รายการไฟล์ (ไม่มีรูปย่อ) เลือกแล้วลบ -->
@@ -189,15 +190,17 @@
       <div class="gal-qr" id="galShareQr"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-close" id="galShareClose">ปิด</button>
+        <button type="button" class="btn btn-secondary" id="galShareStudio"><i class="fa-solid fa-palette" aria-hidden="true"></i> ปรับแต่ง QR / โปสเตอร์</button>
         <a class="btn btn-secondary" id="galShareOpen" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> เปิดหน้า</a>
         <button type="button" class="btn btn-primary" id="galShareCopy"><i class="fa-solid fa-copy" aria-hidden="true"></i> คัดลอกลิงก์</button>
       </div>
     </div>
   </div>
 
-  <script src="assets/api.js?v=2.45.5.051226"></script>
-  <script src="assets/gallery.js?v=2.45.5.051226"></script>
+  <script src="assets/api.js?v=2.45.7.061226"></script>
+  <script src="assets/gallery.js?v=2.45.7.061226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/pages/gallery.js?v=2.45.5.051226"></script>
+  <script src="assets/qrstudio.js?v=2.45.7.061226"></script>
+  <script src="assets/pages/gallery.js?v=2.45.7.061226"></script>
 </body>
 </html>

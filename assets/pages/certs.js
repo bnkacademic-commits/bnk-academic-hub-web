@@ -1071,7 +1071,7 @@
     // ================= แชร์ลิงก์ =================
     var shareUrl = '';
     function openShare(c) {
-      var base = publicBase();
+      var base = publicBase(); shareCert = c || null;
       if (c) shareUrl = base + '?a=' + encodeURIComponent(c.activity) + '&y=' + encodeURIComponent(c.academicYear);
       else shareUrl = base;
       var n = c ? certs.filter(function (x) { return x.kind === 'student' && x.status === 'complete' && x.activity === c.activity && x.academicYear === c.academicYear; }).reduce(function (s, x) { return s + activeItems(x).length; }, 0) : 0;
@@ -1085,6 +1085,14 @@
       try { qrLogo(box, shareUrl, 168); } catch (e) { box.textContent = 'สร้าง QR ไม่ได้'; }
       showModalEl($('certShareModal'));
     }
+    // 2.45.7: ปรับแต่ง QR / โปสเตอร์ — หน้าค้นหาเกียรติบัตร หรือดาวน์โหลดของกิจกรรมนี้ (QrStudio)
+    var shareCert = null;
+    $('certShareStudio').addEventListener('click', function () {
+      var c = shareCert, base = publicBase(), T = [{ key: 'search', label: 'หน้าค้นหาเกียรติบัตร', sub: 'นักเรียน / ครู ค้นชื่อแล้วดาวน์โหลด', icon: 'fa-magnifying-glass', color: '#d97706', url: base, tag: 'ค้นหา / ดาวน์โหลดเกียรติบัตร', meta: 'พิมพ์ชื่อ-สกุล แล้วกดดาวน์โหลด', hint: 'สแกน QR ด้วยกล้องมือถือ ไม่ต้องล็อกอิน', cap: 'สแกนค้นหาเกียรติบัตร' }];
+      if (c) T.push({ key: 'act', label: 'เกียรติบัตรกิจกรรมนี้', sub: c.activity + ' · ปีการศึกษา ' + c.academicYear, icon: 'fa-award', color: '#7c3aed', url: shareUrl, title: c.activity, tag: 'ดาวน์โหลดเกียรติบัตร', meta: c.activity + ' · ปีการศึกษา ' + c.academicYear, hint: 'สแกน QR → หาชื่อตัวเอง → ดาวน์โหลด', cap: 'สแกนรับเกียรติบัตร' });
+      hideModalEl($('certShareModal'));
+      QrStudio.open({ title: c ? c.activity : 'คลังเกียรติบัตร', webIcon: 'icons/app-certs-192.png', targets: T, start: c ? 'act' : 'search', head: { title: c ? c.activity : 'เกียรติบัตรออนไลน์', sub: c ? 'ปีการศึกษา ' + c.academicYear : 'ค้นหาและดาวน์โหลดเกียรติบัตร', emoji: '🏅', color: c ? '#7c3aed' : '#d97706', pat: 'confetti', school: 'คลังเกียรติบัตร' } });
+    });
     function copyText(t, okMsg) {
       try { navigator.clipboard.writeText(t).then(function () { showToast(okMsg); }, function () { showToast('คัดลอกไม่สำเร็จ ลองคัดลอกด้วยตนเอง', true); }); }
       catch (e) { showToast('คัดลอกไม่สำเร็จ ลองคัดลอกด้วยตนเอง', true); }

@@ -131,6 +131,7 @@
     if (c.submit) act.push(c.manage ? '<button type="button" class="btn btn-primary btn-sm" data-ev-pub>' + ic(M.pub ? 'fa-globe' : 'fa-check') + (M.pub ? ' เผยแพร่ทันที' : ' อนุมัติ / เริ่มใช้') + '</button>' : '<button type="button" class="btn btn-primary btn-sm" data-ev-submit>' + ic('fa-paper-plane') + ' ส่งขออนุมัติ</button>');
     if (c.manage && e.status === 'pending') act.push('<button type="button" class="btn btn-primary btn-sm" data-ev-dec="approve">' + ic('fa-check') + ' อนุมัติ</button><button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-dec="reject">' + ic('fa-rotate-left') + ' ส่งกลับแก้</button>');
     if (e.status === 'approved' && M.pub) act.push('<a class="btn btn-secondary btn-sm" href="' + esc(pubUrl(e)) + '" target="_blank" rel="noopener">' + ic('fa-arrow-up-right-from-square') + ' หน้าสาธารณะ</a><button type="button" class="btn btn-ghost btn-sm" data-ev-copy>' + ic('fa-link') + ' คัดลอกลิงก์</button>');
+    if (e.status === 'approved' && (M.pub || M.survey)) act.push('<button type="button" class="btn btn-secondary btn-sm ev-sharebtn" data-ev-share>' + ic('fa-qrcode') + ' แชร์ / QR / โปสเตอร์</button>');
     if (c.manage && e.status === 'approved') act.push('<button type="button" class="btn btn-ghost btn-sm" data-ev-dec="unpublish">' + ic('fa-eye-slash') + ' ยกเลิก' + (M.pub ? 'เผยแพร่' : 'อนุมัติ') + '</button>');
     if (c.manage || (c.edit && e.status !== 'approved' && e.ownerId === session.id)) act.push('<button type="button" class="btn btn-ghost btn-sm pj-danger" data-ev-del>' + ic('fa-trash-can') + ' ลบ</button>');
     var regCount = CUR.regs.filter(function (g) { return !g.out; }).length, D = cmp(), C = e.camp || {};
@@ -289,7 +290,7 @@
     if (src) ED = { id: src.ev.id, ev: clone(src.ev), items: clone(src.items), step: step || 'basic' };
     else ED = blankEv();
     ED.ev.mods = fixM(ED.ev.mods || modsFrom(ED.ev.preset || 'event')); campEdState();
-    ED.ev.look = ED.ev.look || { pat: '', big: 0, cv: 0 }; ED.cover = null; ED.cvUrl = ''; if (ED.id && ED.ev.look.cv) loadEdCover();
+    ED.ev.look = ED.ev.look || { pat: '', big: 0, cv: 0 }; ED.cover = null; ED.cvUrl = ED.ev.look.cvf ? coverUrlOf(ED.ev.look, 1600) : ''; if (ED.id && ED.ev.look.cv && !ED.ev.look.cvf) loadEdCover();
     ED.dirty = false; paintEditor(); window.scrollTo(0, 0);
   }
   function steps() {
@@ -449,9 +450,15 @@
     if (!r.ok) return;
     CUR = r.data;
     if (ED.cover) { // 2.45.5: ภาพปก (ส่งแยกหลังบันทึกงาน)
-      var cvp = ED.cover === 'rm' ? { id: CUR.ev.id, remove: true } : { id: CUR.ev.id, l: ED.cover.l, s: ED.cover.s };
-      var rc = await withProgress(ED.cover === 'rm' ? 'กำลังเอาภาพปกออก' : 'กำลังอัปภาพปก', function () { return apiCall('evCoverSet', cvp); }, { successLabel: 'เรียบร้อย' });
-      if (rc.ok) { CUR.ev.look = rc.data.look; ED.cvUrl = ED.cover === 'rm' ? '' : ED.cover.l; ED.cover = null; ED.ev.look = clone(CUR.ev.look); }
+      var rmCv = ED.cover === 'rm', newCv = rmCv ? null : ED.cover.l, eid = CUR.ev.id;
+      var rc = await withProgress(rmCv ? 'กำลังเอาภาพปกออก' : 'กำลังอัปภาพปกลง Google Drive', async function (pr) {
+        if (rmCv) return apiCall('evCoverSet', { id: eid, remove: true });
+        var bl = await (await fetch(newCv)).blob(), f = new File([bl], 'cover.jpg', { type: 'image/jpeg' });
+        var fp = await apiCall('evCoverPrepare', Object.assign({ id: eid, fileName: f.name, mimeType: f.type, fileSize: f.size }, directUploadParams()));
+        var u = await sendPreparedFileProgress(fp, f, pr, 5, 92, 'กำลังอัปภาพปก', { mimeType: f.type });
+        return apiCall('evCoverFinalize', { id: eid, fileRefId: fp.fileRefId, fileId: u.fileId, fileUrl: u.url, directUrl: u.directUrl, via: u.via, fallbackReason: u.fallbackReason || '' });
+      }, { successLabel: 'เรียบร้อย', upload: !rmCv });
+      if (rc.ok) { CUR.ev.look = rc.data.look; ED.cvUrl = rmCv ? '' : newCv; ED.cover = null; ED.ev.look = clone(CUR.ev.look); }
     }
     B = await apiCall('evBoot', {}).catch(function () { return B; });
     if (stay) { ED.id = CUR.ev.id; ED.items = clone(CUR.items); ED.ev.camp = clone(CUR.ev.camp); ED.ev.mods = fixM(clone(CUR.ev.mods)); campEdState(); paintEditor(); return; }
@@ -535,7 +542,7 @@
       '<label class="ev-lb" style="margin-top:10px">ขนาดการ์ดในหน้ารวม</label><div class="ev-seg"><button type="button" data-big="0" class="' + (L.big ? '' : 'on') + '">ปกติ</button><button type="button" data-big="1" class="' + (L.big ? 'on' : '') + '">ใหญ่ (ไฮไลต์)</button></div>' +
       '<label class="ev-lb" style="margin-top:10px">ภาพปก <small>(ไม่บังคับ · ใส่แล้วใช้แทนลาย)</small></label><div class="ev-cvbox">' + (hasCv ? '<img src="' + esc(cv) + '" alt="">' : '') +
         '<label class="btn btn-secondary btn-sm">' + ic('fa-image') + ' ' + (hasCv ? 'เปลี่ยนภาพ' : 'เลือกภาพ') + '<input type="file" accept="image/jpeg,image/png,image/webp" data-cvf hidden></label>' + (hasCv ? '<button type="button" class="btn btn-ghost btn-sm pj-danger" data-cvrm>' + ic('fa-trash-can') + ' เอาออก</button>' : '') +
-        '<small>แนะนำ 1600 × 600 พิกเซล (แนวนอน 8:3) · เลือกแล้วตัดภาพได้' + (ED.cover && ED.cover !== 'rm' ? ' · <b>ยังไม่บันทึก</b>' : '') + '</small></div>' +
+        '<small>แนะนำ 1600 × 600 พิกเซล (แนวนอน 8:3) · เลือกแล้วตัดภาพได้ · เก็บใน Google Drive' + (ED.cover && ED.cover !== 'rm' ? ' · <b>ยังไม่บันทึก</b>' : '') + '</small></div>' +
       '</div><div class="ev-lkpv"><span class="lb">ตัวอย่างการ์ดในหน้ารวม</span>' + card + '<span class="lb">ตัวอย่างหัวหน้ากิจกรรม</span>' + hero + '</div></div>';
   }
   async function loadEdCover() { var id = ED.id; try { var r = await apiCall('evCoverGet', { id: id, s: 'l' }); if (ED && ED.id === id && r.url) { ED.cvUrl = r.url; if (ED.step === 'basic') { readEd(); paintEditor(); } } } catch (e) { /* ไม่มีภาพปก */ } }
@@ -581,7 +588,7 @@
       m.addEventListener('click', function (e) {
         if (e.target.closest('[data-x]') || e.target === m) return close(null);
         if (e.target.closest('[data-rst]')) { c = Object.assign({}, c0); paint(); return; }
-        if (e.target.closest('[data-use]')) { var W = Math.min(1600, Math.round(c.w)), H = Math.round(W / AR); close({ l: cropOut(im, c, W, H, 420000), s: cropOut(im, c, 480, 180, 80000) }); }
+        if (e.target.closest('[data-use]')) { var W = Math.min(1600, Math.round(c.w)), H = Math.round(W / AR); close({ l: cropOut(im, c, W, H, 1100000) }); /* 2.45.6: ภาพเดียว ลง Google Drive */ }
       });
     });
   }
@@ -590,9 +597,28 @@
   tabsEl.addEventListener('click', function (ev) { var b = ev.target.closest('[data-ev-tab]'); if (!b) return; st.tab = b.getAttribute('data-ev-tab'); route(); });
   topAct.addEventListener('click', function (ev) {
     if (ev.target.closest('[data-ev-new]')) { if (location.hash) history.replaceState(null, '', location.pathname); startEdit(null); }
-    if (ev.target.closest('[data-ev-pubqr]')) pubQr();
+    if (ev.target.closest('[data-ev-pubqr]')) openShare(null, 'cal');
   });
-  // 2.45.5: QR + ลิงก์หน้าสาธารณะ
+  // 2.45.6: แชร์ / QR / โปสเตอร์ — ปฏิทินรวม · หน้างาน · สมัครกิจกรรมย่อย · แบบประเมิน (QrStudio)
+  function coverUrlOf(L, sz) { return L && L.cvf ? 'https://lh3.googleusercontent.com/d/' + L.cvf + '=w' + (sz || 1600) : ''; }
+  async function openShare(cur, start) {
+    if (!window.QrStudio) { await loadScriptOnce('assets/qrstudio.js'); }
+    var cc = B.certCtx || {}, school = cc.school || '', calUrl = new URL('activity.html', location.href).href;
+    var T = [{ key: 'cal', label: 'ปฏิทินกิจกรรมทั้งหมด', sub: 'หน้ารวมทุกงานของโรงเรียน', icon: 'fa-calendar-days', color: '#0891b2', url: calUrl, title: 'ปฏิทินกิจกรรมโรงเรียน', tag: 'ปฏิทินกิจกรรมโรงเรียน', meta: 'ดูกิจกรรม · สมัคร · ดูผล · รูป · เกียรติบัตร', cap: 'สแกนดูกิจกรรมทั้งหมด' }];
+    if (!cur) return QrStudio.open({ title: 'กิจกรรมโรงเรียน', targets: T, start: 'cal', head: { title: 'ปฏิทินกิจกรรมโรงเรียน', sub: school, emoji: '🏫', color: '#0891b2', school: school || 'กิจกรรมโรงเรียน' } });
+    var e = cur.ev, M = MD(), L = e.look || {}, ok = e.status === 'approved';
+    if (ok && M.pub) {
+      T.push({ key: 'ev', label: 'หน้างานนี้', sub: 'รายละเอียด · กิจกรรมย่อย · ผล · รูป', icon: 'fa-flag', color: e.color, url: pubUrl(e), tag: 'สแกนดูรายละเอียด · สมัคร · ดูผล', meta: [thRange(e.dateFrom, e.dateTo), e.place].filter(Boolean).join(' · '), cap: 'สแกนดูรายละเอียด' });
+      var its = (cur.items || []).filter(function (it) { return it.kind !== 'none'; });
+      if (M.items && its.length) T.push({ key: 'item', label: 'สมัครกิจกรรมย่อย', sub: 'สแกนแล้วเข้าหน้าสมัครรายการนั้นตรง ๆ', icon: 'fa-user-plus', color: '#ea580c', hint: 'สแกน QR → เลือกห้อง → เลือกชื่อ → ยืนยัน', cap: 'สแกนเพื่อสมัคร',
+        items: its.map(function (it) { var x = STATE[it.state] || STATE.none; return { label: it.name, state: x[1], url: pubUrl(e, it), due: it.regTo ? 'ปิดรับ ' + thDT(it.regTo) : '', meta: [lvTxt(it.levels), KIND[it.kind], it.date ? thD(it.date) : ''].filter(Boolean).join(' · ') }; }) });
+    }
+    if (M.survey) T.push({ key: 'sv', label: 'แบบประเมินความพึงพอใจ', sub: (cur.survey && cur.survey.n ? 'ตอบแล้ว ' + cur.survey.n + ' คน' : 'ยังไม่มีคนตอบ'), icon: 'fa-face-smile', color: '#db2777', url: svUrl(), title: 'แบบประเมินความพึงพอใจ', tag: 'แบบประเมินความพึงพอใจ', meta: 'ผู้ตอบ: ' + ((e.survey || {}).who || 'ผู้เข้าร่วม') + ' · ใช้เวลาไม่เกิน 1 นาที', hint: 'สแกน QR เพื่อทำแบบประเมิน · ขอบคุณครับ/ค่ะ', cap: 'สแกนทำแบบประเมิน',
+      count: function () { return apiCall('evSurveyCount', { id: e.id }).then(function (r) { return r.n; }); } });
+    QrStudio.open({ title: e.title, targets: T, start: start, head: { title: e.title, sub: [thRange(e.dateFrom, e.dateTo), e.place].filter(Boolean).join(' · '), emoji: e.icon || '', color: e.color, pat: L.pat || '', cover: coverUrlOf(L), school: [school, 'กิจกรรมโรงเรียน'].filter(Boolean).join(' · ') },
+      style: L.qr || null, onRemember: cur.can && cur.can.edit ? async function (st) { var r = await apiCall('evQrStyle', { id: e.id, qr: st }); CUR.ev.look = r.look; } : null });
+  }
+  // 2.45.5: QR + ลิงก์หน้าสาธารณะ (แทนด้วย openShare แล้ว — คงไว้เผื่อเรียกจากที่อื่น)
   async function pubQr() {
     var url = new URL('activity.html', location.href).href;
     var m = document.createElement('div'); m.className = 'modal-backdrop';
@@ -619,6 +645,7 @@
     if ((b = t.closest('[data-ev-tog]'))) { var id = b.getAttribute('data-ev-tog'); OPEN[id] = !OPEN[id]; paintEv(); return; }
     if (t.closest('[data-ev-edit]')) { startEdit(CUR); return; }
     if (t.closest('[data-ev-xls]')) { exportXls(); return; }
+    if (t.closest('[data-ev-share]')) { openShare(CUR, MD().pub ? 'ev' : 'sv'); return; }
     if (t.closest('[data-ev-copy]')) { try { await navigator.clipboard.writeText(pubUrl(CUR.ev)); showToast('คัดลอกลิงก์แล้ว'); } catch (e) { prompt('คัดลอกลิงก์นี้', pubUrl(CUR.ev)); } return; }
     if (t.closest('[data-ev-submit]') || t.closest('[data-ev-pub]')) {
       var pub = !!t.closest('[data-ev-pub]');
@@ -985,7 +1012,7 @@
       '</div><div class="ev-acts"><button type="button" class="btn btn-primary btn-sm" data-sv-save>' + ic('fa-floppy-disk') + ' บันทึกการตั้งค่า</button>' + (ap ? '<a class="btn btn-ghost btn-sm" href="' + esc(svUrl()) + '" target="_blank" rel="noopener">' + ic('fa-eye') + ' ดูหน้าแบบประเมิน</a>' : '') + '</div></div>';
     var share = '<div class="card"><h3 class="pj-h0">' + ic('fa-qrcode') + ' แชร์แบบประเมิน</h3>' + (!ap ? '<div class="pj-hint big">' + ic('fa-lock') + ' ' + (MD().pub ? 'เผยแพร่' : 'อนุมัติ') + 'งานก่อน จึงแชร์แบบประเมินได้</div>' :
       '<div class="ev-svshare"><div class="ev-svqr" id="svQr"></div><div style="flex:1;min-width:220px"><label class="ev-lb">ลิงก์</label><div class="ev-svlink"><input type="text" readonly value="' + esc(svUrl()) + '"><button type="button" class="btn btn-secondary btn-sm" data-sv-copy>' + ic('fa-copy') + ' คัดลอก</button></div>' +
-        '<div class="ev-acts"><button type="button" class="btn btn-secondary btn-sm" data-sv-png>' + ic('fa-download') + ' QR (PNG)</button><button type="button" class="btn btn-secondary btn-sm" data-sv-poster>' + ic('fa-print') + ' โปสเตอร์ A4</button></div>' +
+        '<div class="ev-acts"><button type="button" class="btn btn-secondary btn-sm" data-sv-png>' + ic('fa-download') + ' QR (PNG)</button><button type="button" class="btn btn-secondary btn-sm" data-sv-poster>' + ic('fa-palette') + ' โปสเตอร์ / ขึ้นจอ / ปรับแต่ง QR</button></div>' +
         '<p class="pj-mut" style="font-size:.84rem">' + ic('fa-shield-halved') + ' 1 เครื่องตอบได้ 1 ครั้ง · ไม่ต้องล็อกอิน</p></div></div>') + '</div>';
     var resH = '<div class="card"><h3 class="pj-h0">' + ic('fa-chart-simple') + ' ผลการประเมิน <small>' + S.n + ' คน</small></h3>' + (!S.n ? '<p class="pj-mut">ยังไม่มีผู้ตอบ</p>' :
       '<div class="ev-svsum"><div><b>' + S.mean.toFixed(2) + '</b><small>ค่าเฉลี่ยรวม</small></div><div><b>' + esc(S.lv) + '</b><small>ระดับความพึงพอใจ</small></div><div><b>' + S.n + '</b><small>ผู้ตอบ</small></div></div>' +
@@ -1131,7 +1158,7 @@
     if (t.closest('[data-sv-clear]')) { if (!(await askConfirm('ล้างคำตอบแบบประเมินทั้งหมด ' + CUR.survey.n + ' คน? <b>กู้คืนไม่ได้</b>', 'ล้างคำตอบ'))) return; var rs2 = await withProgress('กำลังล้าง', function () { return apiCall('evSurveySave', { id: CUR.ev.id, survey: {}, clear: true }); }, { successLabel: 'ล้างแล้ว' }); if (rs2.ok) { CUR = rs2.data; rePaintTab(); } return; }
     if (t.closest('[data-sv-copy]')) { try { await navigator.clipboard.writeText(svUrl()); showToast('คัดลอกลิงก์แล้ว'); } catch (x) { prompt('คัดลอกลิงก์นี้', svUrl()); } return; }
     if (t.closest('[data-sv-png]')) { try { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); var u0 = svQrUrl(800), bl = await (await fetch(u0)).blob(); downloadBlob(bl, ('QR แบบประเมิน ' + CUR.ev.title).replace(/[\\/:*?"<>|]+/g, ' ') + '.png'); } catch (x) { showToast(x.message, true); } return; }
-    if (t.closest('[data-sv-poster]')) { if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js'); svPoster(); return; }
+    if (t.closest('[data-sv-poster]')) { openShare(CUR, 'sv'); return; } // 2.45.6: โปสเตอร์ / ขึ้นจอ / ปรับแต่ง QR ผ่าน QrStudio
     // รายงาน
     if ((b = t.closest('[data-rps]'))) { var k0 = b.getAttribute('data-rps'); body.querySelectorAll('[data-rps="' + k0 + '"]').forEach(function (x) { x.classList.toggle('on', x === b); }); if (k0 === 'place') { CUR.ev.report = rpRead(); rePaintTab(); } return; }
     if ((b = t.closest('[data-rpa]'))) { body.querySelectorAll('[data-rpa]').forEach(function (x) { x.classList.toggle('on', x === b); }); return; }

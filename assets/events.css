@@ -307,3 +307,6 @@ table.ev-t td:nth-child(3) { min-width: 150px; } table.ev-t td { white-space: no
 .ev-crop .ev-cw canvas { max-height: 34vh; }
 .ev-cpv [data-p1] { width: 240px; height: 90px; } .ev-cpv [data-p2] { width: 72px; height: 72px; }
 .ev-crop .modal-actions { position: sticky; bottom: -14px; background: var(--surface); padding: 10px 0 0; margin-top: 8px; }
+/* 2.45.6 */
+#evTopAct[hidden] { display: none !important; }
+.ev-sharebtn { border: 1.5px solid color-mix(in srgb, var(--primary) 40%, transparent) !important; }

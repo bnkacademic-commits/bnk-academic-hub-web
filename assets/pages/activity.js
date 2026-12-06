@@ -10,8 +10,9 @@
   var D = null, FLT = 'all', REG = null, DONE = null, SCHOOL = '', PAST = false;
   // 2.45.5: หน้าตาการ์ด — ลาย (pt-*) · การ์ดใหญ่ · ภาพปก (โหลดทีหลังทีละภาพ)
   var CVC = {};
-  function lookCls(L) { L = L || {}; return L.cv ? ' has-cv' : L.pat ? ' pt-' + L.pat : ''; } // ภาพปกใช้แทนลาย
-  function cvAttr(id, L, sz) { return L && L.cv ? ' data-cv="' + esc(id) + '" data-cvs="' + sz + '" data-cvv="' + L.cv + '"' : ''; }
+  function lookCls(L) { L = L || {}; return L.cvf ? ' has-cv cv-on' : L.cv ? ' has-cv' : L.pat ? ' pt-' + L.pat : ''; } // ภาพปกใช้แทนลาย
+  // 2.45.6: ภาพปกใน Google Drive = ใส่ URL ภาพย่อของ Drive ตรง ๆ (ไม่ต้องเรียกเซิร์ฟเวอร์) · แบบเก่า (KV) โหลดทีหลัง
+  function cvAttr(id, L, sz) { if (L && L.cvf) return ' style="background-image:url(&quot;https://lh3.googleusercontent.com/d/' + esc(L.cvf) + '=w' + (sz === 's' ? 640 : 1600) + '&quot;)"'; return L && L.cv ? ' data-cv="' + esc(id) + '" data-cvs="' + sz + '" data-cvv="' + L.cv + '"' : ''; }
   function loadCovers() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-cv]'), async function (el) {
       var k = el.getAttribute('data-cv') + '|' + el.getAttribute('data-cvs') + '|' + el.getAttribute('data-cvv');

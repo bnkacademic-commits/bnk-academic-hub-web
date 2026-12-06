@@ -139,6 +139,14 @@
       showModalEl(qrModal);
     });
     document.getElementById('qrCloseBtn').addEventListener('click', function () { hideModalEl(qrModal); });
+    // 2.45.7: ปรับแต่ง QR / โปสเตอร์ / ภาพโพสต์ ของหน้าผลงาน (QrStudio · จำแบบไว้ในเครื่อง)
+    document.getElementById('qrStudioBtn').addEventListener('click', function () {
+      var url = document.getElementById('qrLinkText').textContent, rl = roleLabel(session); if (rl === 'Super Admin') rl = '';
+      hideModalEl(qrModal);
+      QrStudio.open({ title: 'หน้าผลงานของฉัน', webIcon: 'icons/icon-192.png', start: 'pf',
+        targets: [{ key: 'pf', label: 'หน้าผลงานของฉัน', sub: 'ผลงานที่เผยแพร่ · ไม่ต้องล็อกอิน', icon: 'fa-user', color: '#7c3aed', url: url, tag: 'แฟ้มผลงาน', meta: 'ผลงานที่เผยแพร่ แยกปีการศึกษา / ภาคเรียน', hint: 'สแกน QR ด้วยกล้องมือถือ ไม่ต้องล็อกอิน', cap: 'สแกนดูผลงาน' }],
+        head: { title: session.name, sub: [rl, session.department ? groupLabel(session.department) : ''].filter(Boolean).join(' · '), emoji: '📂', color: '#7c3aed', pat: 'dots', school: 'หน้าแสดงผลงาน' } });
+    });
     document.getElementById('qrModalCloseX').addEventListener('click', function () { hideModalEl(qrModal); });
     document.getElementById('qrCopyBtn').addEventListener('click', function () {
       var text = document.getElementById('qrLinkText').textContent;

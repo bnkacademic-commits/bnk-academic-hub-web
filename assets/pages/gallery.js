@@ -143,6 +143,18 @@
       try { qrLogo(box, u, 160); } catch (e) { box.textContent = ''; }
       showModalEl($('galShareModal'));
     });
+    // 2.45.7: ปรับแต่ง QR / โปสเตอร์ — คลังรวม หรืออัลบั้มเดียว (QrStudio)
+    function galStudio(a) {
+      var list = albums.slice().sort(function (x, y) { return String(y.eventDate || '').localeCompare(String(x.eventDate || '')); });
+      var T = [{ key: 'all', label: 'คลังรูปภาพทั้งหมด', sub: 'หน้าสาธารณะ · อัลบั้มที่เปิดแสดง', icon: 'fa-images', color: '#0891b2', url: publicUrl(), tag: 'คลังรูปภาพกิจกรรม', meta: 'อัลบั้มที่เปิดแสดงในหน้าสาธารณะ', cap: 'สแกนดูรูปกิจกรรม' }];
+      if (list.length) T.push({ key: 'alb', label: 'อัลบั้มเดียว', sub: 'สแกนแล้วเปิดอัลบั้มนั้นตรง ๆ', icon: 'fa-image', color: '#db2777', cap: 'สแกนดูรูปงานนี้', hint: 'สแกน QR ดูรูปกิจกรรม ไม่ต้องล็อกอิน',
+        items: list.map(function (x) { return { label: x.title, url: cardLink(x), meta: [x.eventDate ? formatDateThai(x.eventDate) : '', x.isPublic ? 'แสดงในหน้าสาธารณะ' : 'เฉพาะคนมีลิงก์'].filter(Boolean).join(' · ') }; }) });
+      var o = { title: 'คลังรูปภาพ', webIcon: 'icons/app-gallery-192.png', targets: T, start: a ? 'alb' : 'all', head: { title: 'คลังรูปภาพกิจกรรม', sub: '', emoji: '📸', color: '#0891b2', pat: 'wave', school: 'คลังรูปภาพ' } };
+      if (a) { var i = list.indexOf(a); if (i > 0) { list.splice(i, 1); list.unshift(a); T[1].items.unshift(T[1].items.splice(i, 1)[0]); } }
+      QrStudio.open(o);
+    }
+    $('galShareStudio').addEventListener('click', function () { hideModalEl($('galShareModal')); galStudio(null); });
+    $('shStudio').addEventListener('click', function () { var a = sh.a; hideModalEl($('shModal')); galStudio(a); });
     ['galShareX', 'galShareClose'].forEach(function (id) { $(id).addEventListener('click', function () { hideModalEl($('galShareModal')); }); });
     $('galShareCopy').addEventListener('click', function () {
       navigator.clipboard.writeText(publicUrl()).then(function () { showToast('คัดลอกลิงก์แล้ว'); }, function () { showToast('คัดลอกไม่สำเร็จ', true); });
