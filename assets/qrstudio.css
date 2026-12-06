@@ -38,3 +38,20 @@
 .qrs-live { display: inline-flex; gap: 1.4vh; align-items: center; margin-top: 3vh; background: rgba(255, 255, 255, .16); border-radius: 999px; padding: 1.2vh 3vh; font-size: 3.6vh; } .qrs-live b { font-size: 5vh; }
 .qrs-u { margin-top: 4vh; font-size: 1.8vh; opacity: .75; word-break: break-all; }
 @media (max-aspect-ratio: 1/1) { .qrs-screen { flex-direction: column; text-align: center; } .qrs-sr { max-width: none; } .qrs-sq canvas { width: 70vw; } }
+/* 2.45.8: ไม่ขยับ — กล่องหน้าต่างสูงคงที่ · ภาพตัวอย่างช่องสูงคงที่ (ภาพย่อ/ขยายให้พอดี) · คอม: แผงขวาเลื่อนเอง ภาพซ้ายนิ่ง · มือถือ: ภาพติดด้านบน */
+.qrs .qrs-box { display: flex; flex-direction: column; height: min(860px, 94vh); height: min(860px, 94dvh); max-height: none; overflow: hidden; }
+.qrs .qrs-box > h3, .qrs .qrs-box > .modal-actions { flex: none; }
+.qrs .qrs-box > .modal-actions { margin-top: 12px; }
+.qrs .qrs-g { flex: 1; min-height: 0; align-items: stretch; }
+.qrs .qrs-pvw { min-height: 0; display: flex; }
+.qrs .qrs-pv { position: static; flex: 1; min-height: 0; height: auto; padding: 16px; box-sizing: border-box; }
+.qrs .qrs-pv canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.qrs .qrs-c { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+@media (max-width: 860px) {
+  .qrs .qrs-box { height: 94vh; height: 94dvh; overflow-y: auto; display: block; }
+  .qrs .qrs-g { display: block; }
+  .qrs .qrs-pvw { position: sticky; top: -1px; z-index: 3; background: var(--surface); padding: 2px 0 8px; margin: 0 -2px 8px; }
+  .qrs .qrs-pv { height: 34vh; height: 34dvh; min-height: 0; padding: 8px; }
+  .qrs .qrs-pv canvas { max-height: 100%; }
+  .qrs .qrs-c { overflow: visible; padding-right: 0; }
+}

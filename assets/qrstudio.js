@@ -137,21 +137,29 @@
         logoImg: st.logo === 'web' ? RES.web : st.logo === 'school' ? RES.school : st.logo === 'custom' ? RES.custom : null };
     }
     function opt(on, attr, html) { return '<button type="button" class="qrs-op' + (on ? ' on' : '') + '" ' + attr + '>' + html + '</button>'; }
+    // 2.45.8: สร้างหน้าต่างครั้งเดียว — ตอนปรับแต่งเปลี่ยนเฉพาะภาพตัวอย่าง / ปุ่มที่เลือก (ไม่เด้งกลับขึ้นบน · ช่องพิมพ์ไม่หลุด)
+    function tgHtml() {
+      return (T.length > 1 ? '<div class="qrs-tg">' + T.map(function (t) { return '<button type="button" class="qrs-t' + (t === cur ? ' on' : '') + '" data-tg="' + esc(t.key) + '"><i class="ic fa-solid ' + esc(t.icon || 'fa-link') + '" style="background:' + esc(t.color || '#2563eb') + '"></i><span><b>' + esc(t.label) + '</b><small>' + esc(t.sub || '') + '</small></span></button>'; }).join('') + '</div>' : '') +
+        (cur.items && cur.items.length ? '<div class="qrs-it"><label>รายการ</label><select data-it>' + cur.items.map(function (x, i) { return '<option value="' + i + '"' + (i === sub ? ' selected' : '') + '>' + esc(x.label + (x.state ? ' (' + x.state + ')' : '')) + '</option>'; }).join('') + '</select></div>' : '');
+    }
+    function urlHtml() { return '<span>' + esc(R().url) + '</span><button type="button" class="btn btn-success btn-sm" data-copy>' + ic('fa-copy') + ' คัดลอกลิงก์</button>'; }
+    function outHtml() { return '<button type="button" data-png>' + ic('fa-download') + ' บันทึก QR (PNG)<small>แปะสไลด์ / เอกสาร</small></button><button type="button" data-poster>' + ic('fa-print') + ' โปสเตอร์ A4<small>แปะบอร์ด · หน้าห้อง</small></button><button type="button" data-post>' + ic('fa-image') + ' ภาพโพสต์ 1080<small>LINE · Facebook</small></button><button type="button" data-screen>' + ic('fa-display') + ' ขึ้นจอ 16:9<small>' + (cur.count ? 'นับคนตอบสด' : 'จอหน้าเวที') + '</small></button>'; }
+    function rowsHtml() {
+      return '<label>กรอบ</label><div class="qrs-row">' + FRAMES.map(function (f) { return opt(st.frame === f[0], 'data-fr="' + f[0] + '"', '<i class="' + f[1] + '"></i> ' + f[2]); }).join('') + '</div>' +
+        '<label>ไอคอนตรงกลาง</label><div class="qrs-row">' + LOGOS.map(function (l) { var pic = l[0] === 'web' ? '<img src="' + webIcon + '" alt="">' : l[0] === 'school' ? '<img src="' + SCHOOL_ICON + '" alt="">' : l[0] === 'emoji' ? (H.emoji ? '<span class="em">' + esc(H.emoji) + '</span>' : '') : l[0] === 'custom' ? (st.lg ? '<img src="' + st.lg + '" alt="">' : ic('fa-upload')) : ''; if (l[0] === 'emoji' && !H.emoji) return ''; return opt(st.logo === l[0], 'data-lg="' + l[0] + '"', pic + ' ' + l[1]); }).join('') + '</div>' +
+        '<label>สี QR</label><div class="qrs-row qrs-sw">' + [dark(color)].concat(COLS).filter(function (c, i, a) { return a.indexOf(c) === i; }).map(function (c) { return '<button type="button" class="sw' + (st.col === c ? ' on' : '') + '" data-col="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + opt(st.grad, 'data-grad', ic('fa-droplet') + ' ไล่สี') + '</div>' +
+        (lum(st.col) > 0.18 ? '<p class="qrs-warn">' + ic('fa-triangle-exclamation') + ' สีอ่อนเกินไป มือถืออาจสแกนไม่ติด</p>' : '') +
+        '<label>รูปจุด</label><div class="qrs-row">' + DOTS.map(function (d) { return opt(st.dot === d[0], 'data-dot="' + d[0] + '"', d[1]); }).join('') + '</div>' +
+        '<label>มุม (ตา QR)</label><div class="qrs-row">' + EYES.map(function (d) { return opt(st.eye === d[0], 'data-eye="' + d[0] + '"', d[1]); }).join('') + '</div>';
+    }
     function paint() {
-      var lightWarn = lum(st.col) > 0.18;
       m.innerHTML = '<div class="modal-box qrs-box"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-qrcode') + ' แชร์ / QR' + (o.title ? ' — ' + esc(o.title) : '') + '</h3>' +
-        (T.length > 1 ? '<div class="qrs-tg">' + T.map(function (t) { return '<button type="button" class="qrs-t' + (t === cur ? ' on' : '') + '" data-tg="' + esc(t.key) + '"><i class="ic fa-solid ' + esc(t.icon || 'fa-link') + '" style="background:' + esc(t.color || '#2563eb') + '"></i><span><b>' + esc(t.label) + '</b><small>' + esc(t.sub || '') + '</small></span></button>'; }).join('') + '</div>' : '') +
-        (cur.items && cur.items.length ? '<div class="qrs-it"><label>รายการ</label><select data-it>' + cur.items.map(function (x, i) { return '<option value="' + i + '"' + (i === sub ? ' selected' : '') + '>' + esc(x.label + (x.state ? ' (' + x.state + ')' : '')) + '</option>'; }).join('') + '</select></div>' : '') +
-        '<div class="qrs-g"><div class="qrs-pv" id="qrsPv"></div><div class="qrs-c">' +
-          '<div class="qrs-url"><span>' + esc(R().url) + '</span><button type="button" class="btn btn-success btn-sm" data-copy>' + ic('fa-copy') + ' คัดลอกลิงก์</button></div>' +
-          '<div class="qrs-out"><button type="button" data-png>' + ic('fa-download') + ' บันทึก QR (PNG)<small>แปะสไลด์ / เอกสาร</small></button><button type="button" data-poster>' + ic('fa-print') + ' โปสเตอร์ A4<small>แปะบอร์ด · หน้าห้อง</small></button><button type="button" data-post>' + ic('fa-image') + ' ภาพโพสต์ 1080<small>LINE · Facebook</small></button><button type="button" data-screen>' + ic('fa-display') + ' ขึ้นจอ 16:9<small>' + (cur.count ? 'นับคนตอบสด' : 'จอหน้าเวที') + '</small></button></div>' +
-          '<details class="qrs-cz" open><summary>' + ic('fa-palette') + ' ปรับแต่ง QR</summary>' +
-            '<label>กรอบ</label><div class="qrs-row">' + FRAMES.map(function (f) { return opt(st.frame === f[0], 'data-fr="' + f[0] + '"', '<i class="' + f[1] + '"></i> ' + f[2]); }).join('') + '</div>' +
-            '<label>ไอคอนตรงกลาง</label><div class="qrs-row">' + LOGOS.map(function (l) { var pic = l[0] === 'web' ? '<img src="' + webIcon + '" alt="">' : l[0] === 'school' ? '<img src="' + SCHOOL_ICON + '" alt="">' : l[0] === 'emoji' ? (H.emoji ? '<span class="em">' + esc(H.emoji) + '</span>' : '') : l[0] === 'custom' ? (st.lg ? '<img src="' + st.lg + '" alt="">' : ic('fa-upload')) : ''; if (l[0] === 'emoji' && !H.emoji) return ''; return opt(st.logo === l[0], 'data-lg="' + l[0] + '"', pic + ' ' + l[1]); }).join('') + '<input type="file" accept="image/png,image/jpeg,image/webp" data-lgf hidden></div>' +
-            '<label>สี QR</label><div class="qrs-row qrs-sw">' + [dark(color)].concat(COLS).filter(function (c, i, a) { return a.indexOf(c) === i; }).map(function (c) { return '<button type="button" class="sw' + (st.col === c ? ' on' : '') + '" data-col="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + opt(st.grad, 'data-grad', ic('fa-droplet') + ' ไล่สี') + '</div>' +
-            (lightWarn ? '<p class="qrs-warn">' + ic('fa-triangle-exclamation') + ' สีอ่อนเกินไป มือถืออาจสแกนไม่ติด</p>' : '') +
-            '<label>รูปจุด</label><div class="qrs-row">' + DOTS.map(function (d) { return opt(st.dot === d[0], 'data-dot="' + d[0] + '"', d[1]); }).join('') + '</div>' +
-            '<label>มุม (ตา QR)</label><div class="qrs-row">' + EYES.map(function (d) { return opt(st.eye === d[0], 'data-eye="' + d[0] + '"', d[1]); }).join('') + '</div>' +
+        '<div class="qrs-g"><div class="qrs-pvw"><div class="qrs-pv" id="qrsPv"></div></div><div class="qrs-c">' +
+          '<div id="qrsTg">' + tgHtml() + '</div>' +
+          '<div class="qrs-url" id="qrsUrl">' + urlHtml() + '</div>' +
+          '<div class="qrs-out" id="qrsOut">' + outHtml() + '</div>' +
+          '<details class="qrs-cz" open><summary>' + ic('fa-palette') + ' ปรับแต่ง QR</summary><div id="qrsRows">' + rowsHtml() + '</div>' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp" data-lgf hidden>' +
             '<label>ข้อความใต้ QR</label><input type="text" class="qrs-cap" maxlength="60" placeholder="' + esc(R().cap) + '" value="' + esc(st.cap) + '">' +
             '<p class="qrs-ok">' + ic('fa-circle-check') + ' QR ระดับทนทานสูง · ไอคอนกลางจำกัดขนาดให้สแกนติด</p>' +
           '</details>' +
@@ -159,6 +167,9 @@
         '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-reset>' + ic('fa-rotate-left') + ' รีเซ็ต</button>' + (o.onRemember ? '<button type="button" class="btn btn-secondary" data-rem>' + ic('fa-floppy-disk') + ' จำเป็นแบบของงานนี้</button>' : '') + '<button type="button" class="btn btn-success" data-x>' + ic('fa-check') + ' เสร็จ</button></div></div>';
       prev();
     }
+    function set(id, html) { var el = m.querySelector('#' + id); if (el) el.innerHTML = html; }
+    function upd() { set('qrsRows', rowsHtml()); var c = m.querySelector('.qrs-cap'); if (c) { if (c.value !== st.cap) c.value = st.cap; c.placeholder = R().cap; } prev(); } // ปรับแต่ง
+    function updTarget() { set('qrsTg', tgHtml()); set('qrsUrl', urlHtml()); set('qrsOut', outHtml()); upd(); } // เปลี่ยนสิ่งที่แชร์ / รายการ
     function prev() { var b = m.querySelector('#qrsPv'); if (!b) return; b.innerHTML = ''; var cv = renderQr(st, R()); b.appendChild(cv); }
     function remember() { try { localStorage.setItem('qrs:last', JSON.stringify(Object.assign({}, st, { lg: st.lg && st.lg.length < 40000 ? st.lg : '', evc: color }))); } catch (e) { /* ข้าม */ } }
     function close() { remember(); if (scr) scr(); hideModalEl(m); setTimeout(function () { m.remove(); }, 300); }
@@ -179,14 +190,14 @@
     m.addEventListener('click', async function (e) {
       var t = e.target, b;
       if (t.closest('[data-x]') || t === m) return close();
-      if ((b = t.closest('[data-tg]'))) { cur = T.filter(function (x) { return x.key === b.getAttribute('data-tg'); })[0] || cur; sub = 0; return paint(); }
-      if ((b = t.closest('[data-fr]'))) { st.frame = b.getAttribute('data-fr'); return paint(); }
-      if ((b = t.closest('[data-lg]'))) { var v = b.getAttribute('data-lg'); if (v === 'custom' && !st.lg) { m.querySelector('[data-lgf]').click(); return; } st.logo = v; return paint(); }
-      if ((b = t.closest('[data-col]'))) { st.col = b.getAttribute('data-col'); return paint(); }
-      if (t.closest('[data-grad]')) { st.grad = st.grad ? 0 : 1; return paint(); }
-      if ((b = t.closest('[data-dot]'))) { st.dot = b.getAttribute('data-dot'); return paint(); }
-      if ((b = t.closest('[data-eye]'))) { st.eye = b.getAttribute('data-eye'); return paint(); }
-      if (t.closest('[data-reset]')) { st = Object.assign({}, DEF); return paint(); }
+      if ((b = t.closest('[data-tg]'))) { cur = T.filter(function (x) { return x.key === b.getAttribute('data-tg'); })[0] || cur; sub = 0; return updTarget(); }
+      if ((b = t.closest('[data-fr]'))) { st.frame = b.getAttribute('data-fr'); return upd(); }
+      if ((b = t.closest('[data-lg]'))) { var v = b.getAttribute('data-lg'); if (v === 'custom' && !st.lg) { m.querySelector('[data-lgf]').click(); return; } st.logo = v; return upd(); }
+      if ((b = t.closest('[data-col]'))) { st.col = b.getAttribute('data-col'); return upd(); }
+      if (t.closest('[data-grad]')) { st.grad = st.grad ? 0 : 1; return upd(); }
+      if ((b = t.closest('[data-dot]'))) { st.dot = b.getAttribute('data-dot'); return upd(); }
+      if ((b = t.closest('[data-eye]'))) { st.eye = b.getAttribute('data-eye'); return upd(); }
+      if (t.closest('[data-reset]')) { st = Object.assign({}, DEF); return upd(); }
       if (t.closest('[data-copy]')) { try { await navigator.clipboard.writeText(R().url); showToast('คัดลอกลิงก์แล้ว'); } catch (x) { showToast('คัดลอกไม่ได้ — กดค้างที่ลิงก์เพื่อคัดลอก', true); } return; }
       var nm = (o.title || 'QR') + ' — ' + cur.label + (cur.items && cur.items[sub] ? ' ' + cur.items[sub].label : '');
       if (t.closest('[data-png]')) return save(renderQr(st, R()), 'QR ' + nm);
@@ -201,12 +212,12 @@
     });
     m.addEventListener('change', async function (e) {
       var t = e.target;
-      if (t.matches('[data-it]')) { sub = +t.value || 0; return paint(); }
+      if (t.matches('[data-it]')) { sub = +t.value || 0; return updTarget(); }
       if (t.matches('[data-lgf]') && t.files[0]) {
         var im = await img(URL.createObjectURL(t.files[0])); if (!im) { showToast('อ่านไฟล์ภาพไม่ได้', true); return; }
         var c = document.createElement('canvas'); c.width = c.height = 160; var g = c.getContext('2d'), s = Math.min(im.width, im.height); g.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 160, 160);
         var u = c.toDataURL('image/png'); if (u.length > 38000) u = c.toDataURL('image/jpeg', 0.85);
-        st.lg = u; st.logo = 'custom'; RES.custom = await img(u); paint();
+        st.lg = u; st.logo = 'custom'; RES.custom = await img(u); t.value = ''; upd();
       }
     });
     m.addEventListener('input', function (e) { if (e.target.matches('.qrs-cap')) { st.cap = e.target.value; prev(); } });
