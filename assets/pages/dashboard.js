@@ -2,6 +2,18 @@
     // 1.97: ข้อมูลที่ต้องกรอก (ตั้งหัวข้อเองได้) — ตัวช่วยอยู่ใน api.js (fieldsFormHtml / readFieldsForm / fieldEntries)
 
     var session = requireHubAccess();
+    // 2.47.0: กรรมการตัดสิน — มีรายการรอให้คะแนน → การ์ดเด่นใต้ข้อความต้อนรับ (เรียกเฉพาะบัญชีที่เป็นกรรมการ · แคช 3 นาที)
+    function dashJudge(u) {
+      var box = document.getElementById('judgeDue'); if (!box || !u.evj) return;
+      function show(r) {
+        if (!r || !r.pending) { box.hidden = true; return; }
+        var names = r.items.filter(function (x) { return !x.done && x.n > x.mine; }).map(function (x) { return x.name; });
+        box.innerHTML = '<span class="jdd-ic"><i class="fa-solid fa-gavel" aria-hidden="true"></i></span><span class="jdd-t"><b>มีรายการรอตัดสิน ' + r.pending + ' รายการ</b><small>' + escapeHtml(names.slice(0, 3).join(' · ') + (names.length > 3 ? ' ...' : '')) + '</small></span><span class="jdd-go">ไปตัดสิน <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span>';
+        box.hidden = false;
+      }
+      try { var c = JSON.parse(sessionStorage.getItem('jd:due') || 'null'); if (c && Date.now() - c.at < 180000) return show(c.v); } catch (e) { /* ข้าม */ }
+      apiCall('evJudgeBoot', {}).then(function (r) { try { sessionStorage.setItem('jd:due', JSON.stringify({ at: Date.now(), v: r })); } catch (e) { /* ข้าม */ } show(r); }).catch(function () { box.hidden = true; });
+    }
     // 1.58: งานที่สิ้นสุดก่อนวันที่เริ่มปฏิบัติงานที่โรงเรียน (ครูย้ายเข้าใหม่) ไม่ต้องส่ง — ไม่ขึ้นในเช็คลิสต์/ค้างส่ง (ยกเว้นส่งไปแล้ว)
     function beforeMyJoin(e) {
       var j = session && session.joinedAt;
@@ -13,6 +25,7 @@
     if (session) refreshSessionUser().then(function (u) {
       if (u && (u.joinedAt || '') !== (session.joinedAt || '')) { session.joinedAt = u.joinedAt || ''; try { renderCalendar(); renderAssignmentChecklist(); } catch (e) { /* ยังไม่โหลด */ } }
       if (u) dashLeaveBtn(u);
+      if (u) dashJudge(u); // 2.47.0
       if (u && isDeptHeadSession(u) !== isDeptHeadSession(session)) location.reload(); // 1.87.2: เพิ่งได้/เพิ่งเลิกเป็นหัวหน้ากลุ่มบริหารงาน — วาดเมนูใหม่ (แคชอัปเดตแล้ว โหลดซ้ำครั้งเดียว)
     }).catch(function () {});
     if (session) mountChrome('dashboard');

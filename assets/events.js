@@ -187,7 +187,8 @@
       if (it.kind !== 'none') {
         var cr = canReg(it), fl = it.fields || [];
         var rm = cr && RESM[it.id], hasRes = regs.some(function (g) { return g.result; });
-        h += '<div class="ev-rh"><b>' + ic('fa-users') + ' รายชื่อผู้สมัคร</b><span class="pj-sp"></span>' + (cr && live.length ? (rm ? '<button type="button" class="btn btn-ghost btn-sm" data-res-cancel="' + esc(it.id) + '">ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-res-save="' + esc(it.id) + '">' + ic('fa-floppy-disk') + ' บันทึกผล</button>' : '<button type="button" class="btn btn-ghost btn-sm" data-res-ed="' + esc(it.id) + '">' + ic('fa-ranking-star') + ' ' + (hasRes ? 'แก้ผล' : 'บันทึกผล') + '</button>') : '') + (cr && !rm ? '<button type="button" class="btn btn-secondary btn-sm" data-ev-add="' + esc(it.id) + '">' + ic('fa-user-plus') + ' เพิ่มชื่อ</button>' : '') + '</div>';
+        h += '<div class="ev-rh"><b>' + ic('fa-users') + ' รายชื่อผู้สมัคร</b><span class="pj-sp"></span>' + (cr && live.length ? (rm ? '<button type="button" class="btn btn-ghost btn-sm" data-res-cancel="' + esc(it.id) + '">ยกเลิก</button><button type="button" class="btn btn-primary btn-sm" data-res-save="' + esc(it.id) + '">' + ic('fa-floppy-disk') + ' บันทึกผล</button>' : '<button type="button" class="btn btn-ghost btn-sm" data-res-ed="' + esc(it.id) + '">' + ic('fa-ranking-star') + ' ' + (hasRes ? 'แก้ผล' : 'บันทึกผล') + '</button>') : '') + (cr && !rm ? '<button type="button" class="btn btn-secondary btn-sm" data-ev-add="' + esc(it.id) + '">' + ic('fa-user-plus') + ' เพิ่มชื่อ</button>' : '') + '</div>' +
+          (cr && !rm && it.judge && it.judge.ids.length && live.length ? '<button type="button" class="ev-jbar' + (it.judge.done ? ' done' : '') + '" data-jsum="' + esc(it.id) + '">' + ic(it.judge.done ? 'fa-circle-check' : 'fa-gavel') + '<span><b>คะแนนกรรมการ</b><small>' + it.judge.ids.length + ' คน · ' + (it.judge.mode === 'crit' ? it.judge.crit.length + ' เกณฑ์' : 'คะแนนเดียว') + (it.judge.done ? ' · ยืนยันผลแล้ว' : ' · ดูอันดับ / ยืนยันผล') + '</small></span>' + ic('fa-chevron-right') + '</button>' : '');
         if (!regs.length) h += '<div class="pj-mut ev-none">ยังไม่มีผู้สมัคร</div>';
         else h += '<div class="pj-tw"><table class="pj-t ev-t"><thead><tr><th>#</th><th>ห้อง</th><th>' + (it.kind === 'team' ? 'ทีม / สมาชิก' : 'ชื่อ-สกุล') + '</th>' + fl.map(function (f) { return '<th>' + esc(f.l) + '</th>'; }).join('') + (rm || hasRes ? '<th>ผล</th>' : '') + '<th>ที่มา</th><th></th></tr></thead><tbody>' +
           regs.map(function (g, i) {
@@ -202,6 +203,58 @@
       h += '</div>';
     }
     return h + '</div>';
+  }
+
+  // ---------- 2.47.0: สรุปคะแนนกรรมการ · เสนอผลอัตโนมัติ · ยืนยันผล ----------
+  async function judgeSummary(iid) {
+    var m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box ev-mbox ev-jsm" style="text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><div class="loading">กำลังโหลด...</div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); }, S, RES = {};
+    var box = m.querySelector('.modal-box');
+    function rowName(g) { var n = g.members.map(function (x) { return esc(x.n); }).join(', '); return g.team ? '<b>' + esc(g.team) + '</b><br><small class="pj-mut">' + n + '</small>' : '<b>' + n + '</b>'; }
+    function propose() {
+      var rk = 0, last = null;
+      S.rows.forEach(function (g, i) {
+        if (S.judge.done) { RES[g.id] = g.result || ''; return; }
+        if (!g.avg) { RES[g.id] = g.result || 'เข้าร่วม'; return; }
+        if (last === null || g.avg.total !== last) rk = i; last = g.avg.total;
+        RES[g.id] = rk < 3 ? S.results[rk] : 'เข้าร่วม';
+      });
+    }
+    function paint() {
+      var J = S.judge, full = S.prog.every(function (p) { return p.n >= S.total; }), lock = !!J.done;
+      var tie = {}; S.rows.forEach(function (g, i) { if (g.avg && i < 3) S.rows.forEach(function (h, k) { if (k !== i && h.avg && h.avg.total === g.avg.total) tie[g.id] = 1; }); });
+      var head = '<tr><th>#</th><th>ผู้สมัคร</th>' + (J.mode === 'crit' ? J.crit.map(function (c) { return '<th class="nw" title="' + esc(c.n) + '">' + esc(c.n.length > 28 ? c.n.slice(0, 27) + '…' : c.n) + '<br><small>/' + c.m + '</small></th>'; }).join('') : '') + '<th class="nw">เฉลี่ย<br><small>/' + J.max + '</small></th><th>ผล</th></tr>';
+      box.innerHTML = '<button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-gavel') + ' คะแนนกรรมการ: ' + esc(S.item.name) + '</h3>' +
+        '<div class="ev-jprog">' + S.prog.map(function (p) { var ok = p.n >= S.total; return '<span class="ev-jpc' + (ok ? ' ok' : '') + '">' + ic(ok ? 'fa-circle-check' : 'fa-hourglass-half') + ' ' + esc(p.name || 'กรรมการ') + ' <b>' + p.n + '/' + S.total + '</b></span>'; }).join('') + '</div>' +
+        (!full && !lock ? '<div class="ev-jwarn">' + ic('fa-triangle-exclamation') + ' กรรมการยังให้คะแนนไม่ครบ — อันดับอาจเปลี่ยน (ยืนยันผลได้ แต่ควรรอให้ครบ)</div>' : '') +
+        (Object.keys(tie).length && !lock ? '<div class="ev-jwarn">' + ic('fa-equals') + ' มีคะแนนเฉลี่ยเท่ากัน (แถวสีเหลือง) — เลือกผลเองได้ในช่อง "ผล"</div>' : '') +
+        (lock ? '<div class="ev-jok">' + ic('fa-circle-check') + ' ยืนยันผลแล้ว — กรรมการแก้คะแนนไม่ได้ · ผลไปอยู่ในตารางผล ใช้ประกาศผลและออกเกียรติบัตรได้</div>' : '') +
+        '<div class="pj-tw"><table class="pj-t ev-t ev-jt"><thead>' + head + '</thead><tbody>' + S.rows.map(function (g, i) {
+          return '<tr class="' + (tie[g.id] ? 'tie' : '') + '"><td>' + (g.avg ? i + 1 : '–') + '</td><td class="nm"><span class="ev-jroom">' + esc(g.roomName) + '</span> ' + rowName(g) + '</td>' +
+            (J.mode === 'crit' ? J.crit.map(function (c, k) { return '<td class="nw">' + (g.avg ? g.avg.crit[k] : '–') + '</td>'; }).join('') : '') +
+            '<td class="nw"><b class="ev-jav">' + (g.avg ? g.avg.total : '–') + '</b>' + (g.avg ? '<br><small class="pj-mut">กรรมการ ' + g.avg.n + ' คน</small>' : '') + '</td>' +
+            '<td>' + (lock ? resBadge(RES[g.id]) || '<span class="pj-mut">–</span>' : '<select data-jres="' + esc(g.id) + '"><option value="">— ไม่ระบุ —</option>' + S.results.map(function (x) { return '<option' + (RES[g.id] === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="pj-mut" style="font-size:.85rem">' + ic('fa-eye-slash') + ' แสดงเฉพาะคะแนนเฉลี่ย ไม่แสดงคะแนนรายกรรมการ · ผลเสนอจากอันดับอัตโนมัติ แก้ได้ก่อนยืนยัน</p>' +
+        '<div class="modal-actions">' + (lock ? '<button type="button" class="btn btn-ghost pj-danger" data-jundo>' + ic('fa-rotate-left') + ' ยกเลิกยืนยันผล</button><button type="button" class="btn btn-ghost btn-close" data-x>ปิด</button>'
+          : '<button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-success" data-jok>' + ic('fa-check') + ' ยืนยันผล</button>') + '</div>';
+    }
+    async function load() { S = await apiCall('evJudgeSummary', { itemId: iid }); RES = {}; propose(); paint(); }
+    try { await load(); } catch (e) { box.innerHTML = '<button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button>' + err(e.message); }
+    m.addEventListener('change', function (ev) { var x = ev.target.closest('[data-jres]'); if (x) RES[x.getAttribute('data-jres')] = x.value; });
+    m.addEventListener('click', async function (ev) {
+      var t = ev.target;
+      if (t.closest('[data-x]') || t === m) return close();
+      if (t.closest('[data-jok]') || t.closest('[data-jundo]')) {
+        var undo = !!t.closest('[data-jundo]');
+        if (undo && !(await askConfirm('กรรมการจะกลับมาแก้คะแนนได้ ผลที่บันทึกไว้ยังอยู่จนกว่าจะยืนยันใหม่', 'ยกเลิกยืนยันผล?'))) return;
+        if (!undo && !(await askConfirm('ผลจะไปอยู่ในตารางผล ใช้ประกาศผลและออกเกียรติบัตร กรรมการจะแก้คะแนนไม่ได้', 'ยืนยันผลการตัดสิน?'))) return;
+        var r = await withProgress(undo ? 'กำลังยกเลิก' : 'กำลังยืนยันผล', function () { return apiCall('evJudgeConfirm', { itemId: iid, results: undo ? {} : RES, undo: undo }); }, { successLabel: undo ? 'ยกเลิกแล้ว' : 'ยืนยันผลแล้ว' });
+        if (r.ok) { close(); openEv(CUR.ev.id, false); }
+      }
+    });
   }
 
   // ---------- เพิ่มชื่อ (ครู) ----------
@@ -468,9 +521,24 @@
     setTimeout(function () { if (PEND && location.hash !== '#ev=' + PEND) history.replaceState(null, '', '#ev=' + PEND); PEND = null; }, 700);
   }
 
+  // ---------- 2.47.0: กรรมการตัดสิน (ตั้งต่อรายการ) ----------
+  var JSHOW = [['none', 'ไม่แสดง'], ['top3', '3 อันดับแรก'], ['win', 'ทุกรางวัล'], ['all', 'ทุกผลงาน']];
+  function judgeHtml(j) {
+    var sum = j.crit.reduce(function (a, c) { return a + (Number(c.m) || 0); }, 0), on = j.ids.length;
+    return '<div class="ev-f w2 ev-jbox"><div class="ev-jh">' + ic('fa-gavel') + ' <b>กรรมการตัดสิน</b> <small>(ไม่บังคับ · สำหรับรายการประกวด / แข่งขันที่ให้คะแนน)</small></div>' +
+      fld('กรรมการ <small>(กรรมการเห็นเฉพาะคะแนนที่ตัวเองให้)</small>', chipsPeople('jd', j.ids, 10), 'w2') +
+      (on ? fld('วิธีให้คะแนน', '<div class="ev-seg"><button type="button" class="' + (j.mode === 'crit' ? 'on' : '') + '" data-jmode="crit">ตามเกณฑ์หลายข้อ</button><button type="button" class="' + (j.mode !== 'crit' ? 'on' : '') + '" data-jmode="one">คะแนนเดียว เต็ม 100</button></div>', 'w2') +
+        (j.mode === 'crit' ? fld('เกณฑ์การให้คะแนน <small>(รวมต้องเท่ากับ 100)</small>', '<div class="ev-jcrit">' + j.crit.map(function (c, i) { return '<div class="ev-sr"><input type="text" data-jc="' + i + ':n" value="' + esc(c.n) + '" maxlength="80" placeholder="ชื่อเกณฑ์"><input type="number" data-jc="' + i + ':m" min="1" max="100" value="' + c.m + '" aria-label="คะแนนเต็ม"><span class="pj-mut">คะแนน</span><button type="button" class="btn btn-ghost btn-sm pj-danger" data-jc-rm="' + i + '" aria-label="ลบเกณฑ์">' + ic('fa-trash') + '</button></div>'; }).join('') +
+          '<div class="ev-jsum' + (sum === 100 ? ' ok' : '') + '">' + (j.crit.length < 8 ? '<button type="button" class="btn btn-ghost btn-sm" data-jc-add>' + ic('fa-plus') + ' เพิ่มเกณฑ์</button>' : '<span></span>') + '<span>รวม <b>' + sum + '</b> / 100</span></div></div>', 'w2') : '') +
+        fld('รูปผลงานต่อผู้สมัคร <small>(กรรมการ / ครูถ่ายเก็บไว้)</small>', '<div class="ev-seg">' + [0, 1, 2, 3, 5].map(function (n) { return '<button type="button" class="' + (j.photos === n ? 'on' : '') + '" data-jph="' + n + '">' + (n ? n + ' รูป' : 'ไม่ถ่าย') + '</button>'; }).join('') + '</div>', 'w2') +
+        fld('', '<label class="ev-sw"><input type="checkbox" data-jyt' + (j.yt ? ' checked' : '') + '> <span>แนบลิงก์คลิป YouTube ได้ <small class="pj-mut">(ใส่ทีหลังหรือไม่ใส่ก็ได้)</small></span></label>', 'w2') +
+        fld('แสดงผลงานบนหน้าสาธารณะ <small>(หลังยืนยันผล + ประกาศผล)</small>', '<div class="ev-seg ev-seg-w">' + JSHOW.map(function (x) { return '<button type="button" class="' + (j.show === x[0] ? 'on' : '') + '" data-jshow="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>', 'w2') : '') + '</div>';
+  }
+
   // ---------- ฟอร์มกิจกรรมย่อย ----------
   function itemModal(idx) {
     var it = idx >= 0 ? JSON.parse(JSON.stringify(ED.items[idx])) : { id: '', name: '', icon: 'fa-star', color: ED.ev.color || B.colors[6], kind: 'single', levels: [], date: ED.ev.dateFrom, time: '', place: '', teachers: [], prize: '', rules: '', quotaRoom: 0, quotaTotal: 0, teamMin: 2, teamMax: 5, regFrom: '', regTo: '', fields: [], closed: false };
+    it.judge = Object.assign({ ids: [], mode: 'one', crit: [], photos: 1, yt: 1, show: 'top3' }, it.judge || {});
     var m = document.createElement('div'); m.className = 'modal-backdrop';
     function paint() {
       var lv = '<div class="ev-lvs">' + ['1', '2', '3', '4', '5', '6'].map(function (x) { return '<label><input type="checkbox" data-lv="' + x + '"' + (it.levels.indexOf(x) >= 0 ? ' checked' : '') + '> ม.' + x + '</label>'; }).join('') + '<button type="button" class="btn btn-ghost btn-sm" data-lvp="123">ม.ต้น</button><button type="button" class="btn btn-ghost btn-sm" data-lvp="456">ม.ปลาย</button><button type="button" class="btn btn-ghost btn-sm" data-lvp="">ทุกระดับ</button></div>';
@@ -494,7 +562,7 @@
           fld('ปิดรับสมัคร <small>(ว่าง = ถึงวันแข่ง)</small>', '<input type="datetime-local" data-i="regTo" value="' + esc(it.regTo) + '">') +
           fld('คำถามเพิ่มเติมตอนสมัคร <small>(ไม่เกิน 5 ข้อ เช่น ชื่อเพลง)</small>', '<div class="ev-fq">' + it.fields.map(function (f, i) { return '<div class="ev-sr"><input type="text" data-fq="' + i + '" value="' + esc(f.l) + '" maxlength="60" placeholder="หัวข้อ"><label><input type="checkbox" data-fqr="' + i + '"' + (f.req ? ' checked' : '') + '> บังคับกรอก</label><button type="button" class="icon-btn" data-fq-rm="' + i + '" aria-label="ลบ">' + ic('fa-xmark') + '</button></div>'; }).join('') +
             (it.fields.length < 5 ? '<button type="button" class="btn btn-ghost btn-sm" data-fq-add>' + ic('fa-plus') + ' เพิ่มคำถาม</button>' : '') + '</div>', 'w2') +
-          fld('', '<label class="ev-sw"><input type="checkbox" data-i="closed"' + (it.closed ? ' checked' : '') + '> <span>ปิดรับสมัครทันที</span></label>', 'w2') : '') +
+          fld('', '<label class="ev-sw"><input type="checkbox" data-i="closed"' + (it.closed ? ' checked' : '') + '> <span>ปิดรับสมัครทันที</span></label>', 'w2') + judgeHtml(it.judge) : '') +
         '</div><div class="modal-actions"><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-primary" data-iok>' + ic('fa-check') + ' ตกลง</button></div></div>';
     }
     function read() {
@@ -502,11 +570,14 @@
       it.levels = Array.prototype.filter.call(m.querySelectorAll('[data-lv]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-lv'); });
       m.querySelectorAll('[data-fq]').forEach(function (x) { var i = +x.getAttribute('data-fq'); if (it.fields[i]) it.fields[i].l = x.value; });
       m.querySelectorAll('[data-fqr]').forEach(function (x) { var i = +x.getAttribute('data-fqr'); if (it.fields[i]) it.fields[i].req = x.checked; });
+      m.querySelectorAll('[data-jc]').forEach(function (x) { var a = x.getAttribute('data-jc').split(':'), c = it.judge.crit[+a[0]]; if (c) c[a[1]] = a[1] === 'm' ? Math.max(1, Math.min(100, Number(x.value) || 0)) : x.value; });
+      var yt = m.querySelector('[data-jyt]'); if (yt) it.judge.yt = yt.checked ? 1 : 0;
     }
     paint(); document.body.appendChild(m); showModalEl(m);
     var close = function () { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); };
     m.addEventListener('change', function (ev) {
       var s = ev.target.closest('[data-it-add]'); if (s && s.value) { read(); it.teachers.push(s.value); paint(); }
+      s = ev.target.closest('[data-jd-add]'); if (s && s.value) { read(); it.judge.ids.push(s.value); paint(); }
     });
     m.addEventListener('click', function (ev) {
       var t = ev.target, b;
@@ -516,6 +587,12 @@
       if ((b = t.closest('[data-kind]'))) { read(); it.kind = b.getAttribute('data-kind'); paint(); return; }
       if ((b = t.closest('[data-lvp]'))) { read(); var v = b.getAttribute('data-lvp'); it.levels = v ? v.split('') : []; paint(); return; }
       if ((b = t.closest('[data-it-rm]'))) { read(); it.teachers = it.teachers.filter(function (x) { return x !== b.getAttribute('data-it-rm'); }); paint(); return; }
+      if ((b = t.closest('[data-jd-rm]'))) { read(); it.judge.ids = it.judge.ids.filter(function (x) { return x !== b.getAttribute('data-jd-rm'); }); paint(); return; }
+      if ((b = t.closest('[data-jmode]'))) { read(); it.judge.mode = b.getAttribute('data-jmode'); if (it.judge.mode === 'crit' && !it.judge.crit.length) it.judge.crit = [{ n: 'ความคิดสร้างสรรค์', m: 40 }, { n: 'ความสวยงาม', m: 30 }, { n: 'เนื้อหาถูกต้อง', m: 30 }]; paint(); return; }
+      if (t.closest('[data-jc-add]')) { read(); if (it.judge.crit.length < 8) it.judge.crit.push({ n: '', m: 10 }); paint(); var q2 = m.querySelectorAll('[data-jc$=":n"]'); if (q2.length) q2[q2.length - 1].focus(); return; }
+      if ((b = t.closest('[data-jc-rm]'))) { read(); it.judge.crit.splice(+b.getAttribute('data-jc-rm'), 1); paint(); return; }
+      if ((b = t.closest('[data-jph]'))) { read(); it.judge.photos = +b.getAttribute('data-jph'); paint(); return; }
+      if ((b = t.closest('[data-jshow]'))) { read(); it.judge.show = b.getAttribute('data-jshow'); paint(); return; }
       if (t.closest('[data-fq-add]')) { read(); it.fields.push({ l: '', req: false }); paint(); var q = m.querySelectorAll('[data-fq]'); if (q.length) q[q.length - 1].focus(); return; }
       if ((b = t.closest('[data-fq-rm]'))) { read(); it.fields.splice(+b.getAttribute('data-fq-rm'), 1); paint(); return; }
       if (t.closest('[data-iok]')) {
@@ -524,6 +601,11 @@
         if (it.kind === 'team' && it.teamMax < it.teamMin) it.teamMax = it.teamMin;
         if (it.regFrom && it.regTo && it.regTo < it.regFrom) { showToast('วันปิดรับสมัครต้องหลังวันเปิดรับสมัคร', true); return; }
         it.fields = it.fields.filter(function (f) { return f.l.trim(); });
+        if (it.judge.ids.length && it.judge.mode === 'crit') {
+          it.judge.crit = it.judge.crit.filter(function (c) { return String(c.n).trim(); });
+          if (!it.judge.crit.length) { showToast('ใส่ชื่อเกณฑ์อย่างน้อย 1 ข้อ หรือเลือก "คะแนนเดียว"', true); return; }
+          var sm = it.judge.crit.reduce(function (a, c) { return a + c.m; }, 0); if (sm !== 100) { showToast('คะแนนเต็มของทุกเกณฑ์รวมกันต้องเท่ากับ 100 (ตอนนี้ ' + sm + ')', true); return; }
+        }
         if (idx >= 0) ED.items[idx] = it; else ED.items.push(it);
         ED.dirty = true; close(); readEd(); paintEditor();
       }
@@ -1147,6 +1229,7 @@
       return;
     }
     if (t.closest('[data-ev-cert]')) { certModal(); return; }
+    if ((b = t.closest('[data-jsum]'))) { judgeSummary(b.getAttribute('data-jsum')); return; }
     if (!CUR || ED) return;
     // ค่าย
     if ((b = t.closest('[data-ct]'))) { CT.tab = b.getAttribute('data-ct'); body.querySelectorAll('[data-ct]').forEach(function (x) { x.classList.toggle('active', x === b); }); rePaintTab(); return; }

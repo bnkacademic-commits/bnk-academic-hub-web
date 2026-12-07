@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.46.1';
-var APP_VERSION = '2.46.2.071226';
+var WORKER_MIN_VERSION = '2.47.0';
+var APP_VERSION = '2.47.0.071226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -947,7 +947,7 @@ var ICON_FA = {
   edit: 'fa-pen', plus: 'fa-plus', link: 'fa-link', checklist: 'fa-list-check', upload: 'fa-cloud-arrow-up',
   image: 'fa-image', key: 'fa-key', logout: 'fa-right-from-bracket', history: 'fa-clock-rotate-left',
   sun: 'fa-sun', palette: 'fa-palette', layout: 'fa-table-cells-large', pin: 'fa-thumbtack', clock: 'fa-clock',
-  students: 'fa-id-card', file: 'fa-file-lines', directory: 'fa-address-book', orders: 'fa-file-signature', certs: 'fa-award', gallery: 'fa-images', schoolcal: 'fa-calendar-week', guide: 'fa-graduation-cap', interns: 'fa-user-graduate', supervision: 'fa-chalkboard-user', teach: 'fa-book-open-reader', club: 'fa-people-group', care: 'fa-user-clock', leave: 'fa-plane-departure', reqtime: 'fa-person-running', substitute: 'fa-people-arrows', timetable: 'fa-table-cells-large', plan: 'fa-clipboard-list', events: 'fa-calendar-day'
+  judge: 'fa-gavel', students: 'fa-id-card', file: 'fa-file-lines', directory: 'fa-address-book', orders: 'fa-file-signature', certs: 'fa-award', gallery: 'fa-images', schoolcal: 'fa-calendar-week', guide: 'fa-graduation-cap', interns: 'fa-user-graduate', supervision: 'fa-chalkboard-user', teach: 'fa-book-open-reader', club: 'fa-people-group', care: 'fa-user-clock', leave: 'fa-plane-departure', reqtime: 'fa-person-running', substitute: 'fa-people-arrows', timetable: 'fa-table-cells-large', plan: 'fa-clipboard-list', events: 'fa-calendar-day'
 };
 function icon(name, size) {
   var s = size || 16;
@@ -2107,6 +2107,7 @@ function navLinksFor(session) {
   if (session && session.tt) links.push({ href: 'timetable.html', label: 'หลักสูตรสถานศึกษา', key: 'timetable', icon: 'timetable' }); // 2.20.0 · 2.40.0
   if (session && session.stu) links.push({ href: 'students.html', label: 'ข้อมูลนักเรียน', key: 'students', icon: 'students' });
   if (session && session.ev) links.push({ href: 'events.html', label: 'กิจกรรมโรงเรียน', key: 'events', icon: 'events' }); // 2.43.0
+  if (session && session.evj) links.push({ href: 'judge.html', label: 'งานตัดสินของฉัน', key: 'judge', icon: 'judge' }); // 2.47.0: กรรมการตัดสิน
   if (session && session.plan) links.push({ href: 'plan.html', label: 'โครงการและงบประมาณ', key: 'plan', icon: 'plan' }); // 2.41.0 // 2.38.0: ผู้ดูแลข้อมูลนักเรียน (แยกจากผู้จัดตาราง)
   if (session && session.guide) links.push({ href: 'guidance.html', label: 'แนะแนว', key: 'guide', icon: 'guide' }); // 2.09.0
   if (session && session.interns) links.push({ href: 'interns.html', label: 'นักศึกษาฝึกสอน', key: 'interns', icon: 'interns' }); // 2.11.0

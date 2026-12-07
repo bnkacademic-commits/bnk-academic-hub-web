@@ -509,6 +509,19 @@ MANUAL_TOPICS.push({
     'ปุ่ม "เปิดหน้าสาธารณะ" (เขียว) อยู่หัวหน้ากิจกรรมโรงเรียน · ครูตั้งวันเวลาเปิด / ปิดรับสมัครแยกได้ทุกกิจกรรมย่อย']
 });
 MANUAL_TOPICS.push({
+  id: 'evjudge', group: 'staff', title: 'กรรมการตัดสิน · ให้คะแนน · รูปผลงาน', icon: 'fa-gavel', roles: 'tsea', need: function (s) { return !!(s && (s.ev || s.evj)); },
+  lead: '2.47.0 — เจ้าของงานเลือกครูเป็นกรรมการของแต่ละรายการ · กรรมการให้คะแนนทีละผลงานจากมือถือ · ระบบเฉลี่ยคะแนนและเสนอผลให้ · ยืนยันผลแล้วใช้ประกาศผลและเกียรติบัตรต่อได้',
+  figs: [],
+  tips: ['ตั้งกรรมการ: แก้งาน › กิจกรรมย่อย › แก้ไขรายการ › กล่อง "กรรมการตัดสิน" › เพิ่มครู (ไม่เกิน 10 คน)',
+    'วิธีให้คะแนน: "ตามเกณฑ์หลายข้อ" (ตั้งชื่อเกณฑ์ + คะแนนเต็ม รวมต้องเท่ากับ 100) หรือ "คะแนนเดียว เต็ม 100"',
+    'รูปผลงานต่อผู้สมัคร: ไม่ถ่าย / 1 (เริ่มต้น) / 2 / 3 / 5 รูป · เก็บใน Google Drive (กิจกรรมโรงเรียน / ปีการศึกษา / ชื่องาน / ผลงาน ชื่อรายการ) · แนบลิงก์ YouTube ได้ (ใส่ทีหลังหรือไม่ใส่ก็ได้)',
+    'กรรมการ: เมนู "งานตัดสินของฉัน" (หรือการ์ดสีเหลือง "มีรายการรอตัดสิน" ที่หน้าแรก + กระดิ่งแจ้งเตือน) › เลือกรายการ › "เริ่มให้คะแนน" › เลื่อนแถบคะแนน › "บันทึก · ถัดไป"',
+    'กรรมการเห็นเฉพาะคะแนนที่ตัวเองให้ · ให้ครบทุกผลงานแล้วเห็น "คะแนนเฉลี่ย" ของกรรมการทั้งหมด (ไม่เห็นคะแนนรายคนของกรรมการคนอื่น) · แก้คะแนนตัวเองได้จนกว่าเจ้าของงานยืนยันผล',
+    'เจ้าของงาน / ทีมงาน / ครูผู้รับผิดชอบ: หน้างาน › เปิดรายการ › แถบม่วง "คะแนนกรรมการ" › ดูความคืบหน้ากรรมการ · อันดับตามคะแนนเฉลี่ย (แยกตามเกณฑ์) · ผลเสนออัตโนมัติ (ที่ 1–3 = ชนะเลิศ / รองฯ 1 / รองฯ 2) แก้ได้ในช่อง "ผล"',
+    'เตือนเมื่อกรรมการให้คะแนนไม่ครบ และเมื่อคะแนนเฉลี่ยเท่ากัน (แถวสีเหลือง) · "ยืนยันผล" = บันทึกผลลงตารางผล ใช้ "ประกาศผล" และออกเกียรติบัตรได้เหมือนเดิม · "ยกเลิกยืนยันผล" ได้ถ้าต้องแก้',
+    'หน้าสาธารณะ: เลือกได้ว่าแสดงผลงาน ไม่แสดง / 3 อันดับแรก / ทุกรางวัล / ทุกผลงาน · แสดงหลังยืนยันผลและเปิด "ประกาศผล" แล้วเท่านั้น · รูปหลายรูปมีจุดให้กดเปลี่ยน · ป้ายแดง "คลิป" เปิด YouTube']
+});
+MANUAL_TOPICS.push({
   id: 'telegram', group: 'staff', title: 'แจ้งเตือนผ่าน Telegram', icon: 'fa-paper-plane', roles: 'tsea', need: function () { return true; },
   lead: '2.44 — ไม่บังคับ: เปิดแล้วการแจ้งเตือน (กระดิ่ง) ส่งเข้าแชต Telegram ของคุณด้วย ตั้งที่ ตั้งค่าระบบ › แจ้งเตือน Telegram',
   figs: [],
@@ -547,7 +560,7 @@ MANUAL_TOPICS.push({
     'ช่องชื่อที่เคยพิมพ์ไว้ (ข้อมูลหัวกระดาษ ผอ. / ตั้งค่าใบลา) จะถูกใช้เป็นผู้ลงนามแทน — ลบให้ว่างเพื่อใช้ชื่อจากบัญชี']
 });
 var MANUAL_SLOT = { plan: 'plan', homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttver: 'timetable', ttmid: 'timetable', curr: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
-  directory: 'directory', orders: 'orders', certs: 'certs', certstudio: 'certs', qrshare: 'events', evlook: 'events', gallery: 'gallery', bell: '_last', report: '_last', tips: '_last' };
+  directory: 'directory', orders: 'orders', certs: 'certs', certstudio: 'certs', qrshare: 'events', evlook: 'events', evjudge: 'events', gallery: 'gallery', bell: '_last', report: '_last', tips: '_last' };
 // 2.34.4: คู่มือ 3 เล่ม — เว็บส่งงาน (hub) · เว็บเช็คชื่อ (att) · BNK Care Center (care) · หัวข้อที่ไม่มี book = เว็บส่งงาน
 var MANUAL_BOOKS = [
   { id: 'hub', label: 'เว็บส่งงาน', short: 'BNK Academic Hub', icon: 'fa-laptop-file', title: '' },

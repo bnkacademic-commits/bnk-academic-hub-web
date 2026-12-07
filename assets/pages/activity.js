@@ -125,6 +125,11 @@
     if (t.id === 'acJR') { J.room = t.value; J.sel = ''; J.out = null; J.names = t.value ? null : []; repaintJoin(); if (!t.value) return; try { var r = await apiCall('publicEvRooms', { evId: D.ev.id, room: t.value }); J.names = r.names; } catch (e) { J.names = []; showToast(e.message, true); } repaintJoin(); return; }
     if (t.id === 'acJN') { J.sel = t.value; J.out = null; repaintJoin(); }
   });
+  root.addEventListener('click', function (ev) { // 2.47.0: เปลี่ยนรูปผลงาน
+    var b = ev.target.closest('[data-wph]'); if (!b) return;
+    var c = b.closest('.ac-wk'), im = c.querySelector('[data-wimg]'); if (im) im.src = 'https://lh3.googleusercontent.com/d/' + b.getAttribute('data-wph') + '=w900';
+    c.querySelectorAll('[data-wph]').forEach(function (x) { x.classList.toggle('on', x === b); });
+  });
   root.addEventListener('click', async function (ev) {
     var t = ev.target, tb = t.closest('[data-term]');
     if (tb) { CAL.term = tb.getAttribute('data-term'); showList(); return; }
@@ -180,6 +185,7 @@
       '<div class="ac-dh" style="--ic:' + esc(it.color) + '">' + stateTag(it) + '<h1>' + esc(it.name) + '</h1></div>' +
       '<div class="ac-card ac-dinfo" style="--ic:' + esc(it.color) + '">' + info.map(function (x) { return '<div>' + ic(x[0]) + '<span>' + esc(x[1]) + '</span></div>'; }).join('') + '</div>' +
       (it.results && it.results.length ? '<div class="ac-h"><h2>' + ic('fa-trophy') + ' ผลการแข่งขัน</h2></div><div class="ac-card ac-res">' + it.results.map(function (g) { return '<div>' + resTag(g.result) + '<span class="n">' + (g.team ? '<b>' + esc(g.team) + '</b> · ' : '') + g.names.map(esc).join(', ') + '</span><span class="r">' + esc(g.room) + '</span></div>'; }).join('') + '</div>' : '') +
+      worksHtml(it) +
       (it.rules ? '<div class="ac-h"><h2>กติกา / รายละเอียด</h2></div><div class="ac-card ev-pre">' + esc(it.rules) + '</div>' : '');
     if (reg) {
       h += '<div class="ac-h"><h2>' + (it.kind === 'none' ? '' : 'สมัคร' + (isTeam ? 'ทีม' : 'แข่งขัน')) + '</h2></div><div class="ac-card ac-reg" style="--ic:' + esc(it.color) + '" id="acReg">' + regBox(it, ref) + '</div>';
@@ -189,6 +195,18 @@
     }
     root.innerHTML = h; window.scrollTo(0, 0);
     if (reg && it.state === 'open' && !ref.rooms && !ref.loading) loadRooms(it, ref);
+  }
+  // 2.47.0: แกลเลอรีผลงาน (หลังยืนยันผล + ประกาศผล) — ป้ายอันดับ · หลายรูปมีจุด · ป้ายคลิปเปิด YouTube
+  function worksHtml(it) {
+    var W = it.works || []; if (!W.length) return '';
+    return '<div class="ac-h"><h2>' + ic('fa-images') + ' ผลงาน</h2><small>' + W.length + ' ผลงาน</small></div><div class="ac-works">' + W.map(function (w, i) {
+      var rk = RS.indexOf(w.result), ph = w.photos;
+      return '<div class="ac-wk" data-wk="' + i + '"><span class="ac-wim">' + (ph.length ? '<img src="https://lh3.googleusercontent.com/d/' + esc(ph[0]) + '=w900" alt="ผลงาน ' + esc(w.team || w.names[0] || '') + '" loading="lazy" data-wimg>' : '<span class="ac-wk0">' + ic('fa-video') + '</span>') +
+        (rk >= 0 && rk < 4 ? '<span class="ac-wr r' + rk + '">' + ic(rk === 0 ? 'fa-trophy' : 'fa-medal') + ' ' + esc(rk === 0 ? 'ชนะเลิศ' : rk === 1 ? 'รองอันดับ 1' : rk === 2 ? 'รองอันดับ 2' : 'รองอันดับ 3') + '</span>' : w.result && w.result !== 'เข้าร่วม' ? '<span class="ac-wr">' + esc(w.result) + '</span>' : '') +
+        (w.yt ? '<a class="ac-wyt" href="' + esc(w.yt) + '" target="_blank" rel="noopener">' + ic('fa-play') + ' คลิป</a>' : '') +
+        (ph.length > 1 ? '<span class="ac-wdots">' + ph.map(function (x, k) { return '<button type="button" class="' + (k ? '' : 'on') + '" data-wph="' + esc(x) + '" aria-label="รูปที่ ' + (k + 1) + '"></button>'; }).join('') + '</span>' : '') + '</span>' +
+        '<span class="ac-wt"><b>' + (w.team ? esc(w.team) : w.names.map(esc).join(', ')) + '</b><small>' + esc(w.room) + (w.team ? ' · ' + w.names.map(esc).join(', ') : '') + '</small></span></div>';
+    }).join('') + '</div>';
   }
   function regBox(it, ref) {
     if (DONE && DONE.id === it.id) return '<div class="ac-done">' + ic('fa-circle-check') + '<b>สมัครเรียบร้อยแล้ว</b><div>' + DONE.names.map(esc).join(', ') + ' · ' + esc(DONE.room) + '</div><div class="ac-note">ถ้าสมัครผิด แจ้งครูผู้รับผิดชอบเพื่อถอนชื่อ</div><button type="button" class="btn btn-ghost" data-again style="margin-top:10px">สมัครอีกคน</button></div>';

@@ -6229,3 +6229,12 @@ body.login-page .login-wrap { justify-content: center; }
   .drx-exec .drx-r1 { margin-bottom: 12px; }
   .drx-exec .drx-row .dir-card, .drx-exec .drx-r1 .dir-card.drx-top { width: 100%; }
 }
+/* 2.47.0: การ์ดรอตัดสิน (หน้าแรก) */
+.jd-dash { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin: 0 0 16px; border-radius: 16px; background: linear-gradient(135deg, #fef3c7, #fde68a); border: 1px solid #fcd34d; color: #78350f; text-decoration: none; }
+.jd-dash[hidden] { display: none; }
+.jd-dash .jdd-ic { width: 46px; height: 46px; border-radius: 12px; background: #f59e0b; color: #fff; display: grid; place-items: center; font-size: 1.25rem; flex: none; }
+.jd-dash .jdd-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .jd-dash .jdd-t b { font-size: 1.1rem; } .jd-dash .jdd-t small { opacity: .85; }
+.jd-dash .jdd-go { flex: none; background: #b45309; color: #fff; font-weight: 800; padding: 10px 16px; border-radius: 12px; white-space: nowrap; }
+.jd-dash:hover .jdd-go { background: #92400e; }
+[data-theme="dark"] .jd-dash { background: rgba(245, 158, 11, .14); border-color: #78350f; color: #fcd34d; }
+@media (max-width: 520px) { .jd-dash { flex-wrap: wrap; } .jd-dash .jdd-go { width: 100%; text-align: center; } }
