@@ -108,3 +108,28 @@ table.dc-g, table.dc-b { width: 100%; border-collapse: collapse; table-layout: f
 .dc-signs { margin-top: 26px; } .dc-sgrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 26px; } .dc-sgrow.one { grid-template-columns: 1fr; }
 .dc-sg { text-align: center; font-size: 15px; line-height: 1.6; }
 .pj-docv .dc-logo { width: 64px; } .pj-docv table.dc-g, .pj-docv table.dc-b { font-size: 12px; }
+/* 2.46.0: ภาพรวมงบประมาณ — ย่อ/ขยายกลุ่ม · ลากเรียง · ล้างข้อมูล */
+.pj-clr { border: 1.5px solid #fca5a5 !important; color: #dc2626 !important; background: var(--surface) !important; }
+.pj-clr:hover { background: #fef2f2 !important; } :root[data-theme="dark"] .pj-clr:hover { background: rgba(220, 38, 38, .12) !important; }
+.pj-gall { display: flex; gap: 6px; justify-content: flex-end; margin: 4px 0 8px; }
+.pj-grp { padding-top: 10px; padding-bottom: 10px; }
+.pj-grp.open { padding-bottom: 14px; }
+.pj-gh { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 4px 0; text-align: left; }
+.pj-gh .chev { width: 30px; height: 30px; border-radius: 8px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; transition: transform .2s; flex: none; }
+.pj-grp.open .pj-gh .chev { transform: rotate(90deg); }
+.pj-gh .nm { font-weight: 800; font-size: 1.05rem; }
+.pj-gchips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.pj-gchips span { background: var(--surface-2); border-radius: 999px; padding: 3px 10px; font-size: .8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.pj-gchips span.m { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); }
+.pj-grp.open .pj-gh { margin-bottom: 10px; }
+.pj-dg { width: 28px; text-align: center; color: var(--text-muted); cursor: grab; touch-action: none; user-select: none; padding-left: 4px !important; padding-right: 4px !important; }
+.pj-dg:hover { color: var(--primary); }
+tr.pj-drag { background: color-mix(in srgb, var(--primary) 10%, var(--surface)) !important; opacity: .85; }
+tr.pj-drag .pj-dg { cursor: grabbing; color: var(--primary); }
+tr.pj-dropb td { box-shadow: inset 0 3px 0 var(--primary); }
+tr.pj-dropa td { box-shadow: inset 0 -3px 0 var(--primary); }
+.pj-ddtip { font-size: .8rem; color: var(--text-muted); margin: 8px 0 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pj-clrm h3 { color: #dc2626; } .pj-clrm ul { margin: 0 0 12px 18px; padding: 0; font-size: .9rem; } .pj-clrm li { margin: 2px 0; }
+.pj-clrl { display: block; font-weight: 700; font-size: .88rem; margin-bottom: 6px; } #pjClrIn { width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+@media (max-width: 640px) { .pj-gh { flex-wrap: wrap; } .pj-gchips { width: 100%; justify-content: flex-start; padding-left: 40px; } }
+body.pj-noselect { user-select: none; -webkit-user-select: none; cursor: grabbing; }

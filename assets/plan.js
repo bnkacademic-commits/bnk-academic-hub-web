@@ -8,6 +8,8 @@
   mountChrome('plan'); if (typeof mountFooter === 'function') mountFooter();
   var body = document.getElementById('pjBody'), tabsEl = document.getElementById('pjTabs'), offEl = document.getElementById('pjOff');
   var B = null, st = { tab: '', year: '', q: '', fs: '', fg: '' }, LIST = null, ED = null, SET = null;
+  var GOPEN = {}; try { GOPEN = JSON.parse(sessionStorage.getItem('pj:gopen') || '{}') || {}; } catch (e) { GOPEN = {}; } // 2.46.0: กลุ่มที่ขยายอยู่ (จำระหว่างใช้งาน)
+  function saveGOpen() { try { sessionStorage.setItem('pj:gopen', JSON.stringify(GOPEN)); } catch (e) { /* ข้าม */ } }
   var MF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var MG = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
   var STL = { draft: ['d', 'ร่าง'], wait_gh: ['g', 'รอหัวหน้ากลุ่ม'], wait_plan: ['s', 'รองานแผนตรวจ'], returned: ['r', 'ส่งกลับแก้'], approved: ['a', 'อนุมัติแล้ว'] };
@@ -88,26 +90,101 @@
       (V.length ? V.map(function (p) { var a = sum(p.alloc), r = sum(p.req); return '<tr data-pj-open="' + esc(p.id) + '"><td class="nw">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '<br><small>' + esc(p.owner || 'ยังไม่ระบุผู้รับผิดชอบ') + '</small></td><td><small>' + esc(p.grpName) + '</small></td><td class="r">' + num(a) + '</td><td class="r' + (a && r > a ? ' pj-over' : '') + '">' + num(r) + '</td><td>' + stPill(p.status) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="pj-mut">ไม่มีโครงการตามเงื่อนไข</td></tr>') + '</tbody></table></div>';
   }
 
+  // 2.46.0: ล้างแผนปฏิบัติการของปีงบประมาณที่เลือก (พิมพ์ "ล้าง" ยืนยัน) — ไม่ลบโครงการที่ครูเริ่มเขียนฟอร์ม / โครงการเพิ่มเติม / ยอดการจัดสรร
+  function clearPlan() {
+    var L = (LIST && LIST.items || []).filter(function (p) { return p.src !== 'extra'; }), nA = sum(L.map(function (p) { return (p.allocActs || []).length; }));
+    var m = document.createElement('div'); m.className = 'modal-backdrop';
+    m.innerHTML = '<div class="modal-box pj-clrm" style="max-width:470px;text-align:left"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-triangle-exclamation') + ' ล้างข้อมูลแผนทั้งหมด?</h3>' +
+      '<p>จะลบ <b>' + L.length + ' โครงการ · ' + nA + ' กิจกรรมย่อย</b> ของ' + esc(fiscalLabel(st.year)) + ' ออกจากภาพรวมงบประมาณ เพื่อนำเข้าใหม่</p>' +
+      '<ul><li>ยอดการจัดสรร (ตารางด้านบน) ไม่ถูกล้าง</li><li><b>ไม่ลบ</b> โครงการที่ครูเริ่มเขียนฟอร์มหรือส่งแล้ว และโครงการเพิ่มเติมที่ครูเขียนเอง</li><li>ปีงบประมาณอื่นไม่ถูกแตะ</li></ul>' +
+      '<label class="pj-clrl" for="pjClrIn">พิมพ์คำว่า <b>ล้าง</b> เพื่อยืนยัน</label><input type="text" id="pjClrIn" autocomplete="off">' +
+      '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-x>ยกเลิก</button><button type="button" class="btn btn-danger" data-go disabled>' + ic('fa-trash-can') + ' ล้างข้อมูล</button></div></div>';
+    document.body.appendChild(m); showModalEl(m);
+    var inp = m.querySelector('#pjClrIn'), go = m.querySelector('[data-go]');
+    function close() { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); }
+    inp.addEventListener('input', function () { go.disabled = inp.value.trim() !== 'ล้าง'; });
+    setTimeout(function () { try { inp.focus(); } catch (e) { /* ข้าม */ } }, 200);
+    m.addEventListener('click', async function (e) {
+      if (e.target.closest('[data-x]') || e.target === m) return close();
+      if (e.target.closest('[data-go]') && !go.disabled) {
+        close();
+        var r = await withProgress('กำลังล้างข้อมูลแผน', function () { return apiCall('planClear', { year: st.year, confirm: 'ล้าง' }); }, { successLabel: 'ล้างแล้ว' });
+        if (r.ok) { showToast('ลบ ' + r.data.deleted + ' โครงการ' + (r.data.kept ? ' · เก็บไว้ ' + r.data.kept + ' โครงการที่ครูเริ่มเขียนแล้ว' : '')); LIST = null; showBud(); }
+      }
+    });
+  }
+  // 2.46.0: ลากเรียงในกลุ่ม (เมาส์ / นิ้ว) — โครงการ (ย้ายพร้อมกิจกรรมย่อย) หรือกิจกรรมย่อยในโครงการเดียวกัน · ปล่อยแล้วบันทึกทันที
+  var DRAG = null;
+  function dragUnits(tb, kind, pid) {
+    if (kind === 'a') return Array.prototype.filter.call(tb.querySelectorAll('tr.ac'), function (r) { return r.getAttribute('data-pj-of') === pid; }).map(function (r) { return [r]; });
+    return Array.prototype.map.call(tb.querySelectorAll('tr.pr'), function (r) { var u = [r], n = r.nextElementSibling; while (n && n.classList.contains('ac')) { u.push(n); n = n.nextElementSibling; } return u; });
+  }
+  body.addEventListener('pointerdown', function (e) {
+    var h = e.target.closest('[data-pj-drag]'); if (!h || e.button > 0) return;
+    var tr = h.closest('tr'), tb = tr.parentNode, kind = h.getAttribute('data-pj-drag'), pid = kind === 'a' ? tr.getAttribute('data-pj-of') : tr.getAttribute('data-pj-row');
+    var U = dragUnits(tb, kind, pid); if (U.length < 2) return;
+    var from = U.findIndex(function (u) { return u[0] === tr; }); if (from < 0) return;
+    e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) { /* ข้าม */ }
+    DRAG = { h: h, tb: tb, kind: kind, pid: pid, U: U, from: from, to: from };
+    U[from].forEach(function (r) { r.classList.add('pj-drag'); }); document.body.classList.add('pj-noselect');
+  });
+  body.addEventListener('pointermove', function (e) {
+    if (!DRAG) return; e.preventDefault();
+    var y = e.clientY, U = DRAG.U, to = 0;
+    U.forEach(function (u, i) { if (i === DRAG.from) return; var a = u[0].getBoundingClientRect(), z = u[u.length - 1].getBoundingClientRect(); if (y > (a.top + z.bottom) / 2) to++; });
+    DRAG.to = to;
+    DRAG.tb.querySelectorAll('.pj-dropb, .pj-dropa').forEach(function (r) { r.classList.remove('pj-dropb', 'pj-dropa'); });
+    if (to !== DRAG.from) { if (to < DRAG.from) U[to][0].classList.add('pj-dropb'); else U[to][U[to].length - 1].classList.add('pj-dropa'); }
+    var vh = window.innerHeight; if (y < 80) window.scrollBy(0, -12); else if (y > vh - 60) window.scrollBy(0, 12);
+  });
+  async function dragEnd() {
+    if (!DRAG) return; var D = DRAG; DRAG = null; document.body.classList.remove('pj-noselect');
+    D.tb.querySelectorAll('.pj-drag, .pj-dropb, .pj-dropa').forEach(function (r) { r.classList.remove('pj-drag', 'pj-dropb', 'pj-dropa'); });
+    if (D.to === D.from) return;
+    var idx = D.U.map(function (u, i) { return i; }); idx.splice(D.to, 0, idx.splice(D.from, 1)[0]);
+    var anchor = D.kind === 'a' ? D.U[D.U.length - 1][0].nextElementSibling : D.tb.querySelector('tr.tot');
+    idx.forEach(function (i) { D.U[i].forEach(function (r) { D.tb.insertBefore(r, anchor); }); }); /* ย้ายในหน้าก่อน (ไม่ต้องรอ) */
+    try {
+      if (D.kind === 'a') {
+        var res = await apiCall('planOrder', { id: D.pid, order: idx }), P = LIST.items.filter(function (p) { return p.id === D.pid; })[0]; if (P) P.allocActs = res.allocActs;
+      } else {
+        var ids = idx.map(function (i) { return D.U[i][0].getAttribute('data-pj-row'); }); await apiCall('planOrder', { year: st.year, ids: ids });
+        var pos = {}; ids.forEach(function (id, i) { pos[id] = i; }); var grpItems = LIST.items.filter(function (p) { return pos[p.id] !== undefined; }), slots = LIST.items.map(function (p, i) { return pos[p.id] !== undefined ? i : -1; }).filter(function (i) { return i >= 0; });
+        grpItems.sort(function (a, b) { return pos[a.id] - pos[b.id]; }); slots.forEach(function (si, k) { LIST.items[si] = grpItems[k]; });
+      }
+      showToast('บันทึกลำดับแล้ว');
+    } catch (x) { showToast(x.message, true); LIST = null; }
+    showBud();
+  }
+  body.addEventListener('pointerup', dragEnd);
+  body.addEventListener('pointercancel', dragEnd);
+
   // ---------- ภาพรวมงบประมาณ ----------
   async function showBud() {
     if (!LIST) body.innerHTML = '<div class="loading">กำลังโหลด...</div>';
     try { await loadList(); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
     var L = LIST.items, src = B.cfg.sources, tot = B.cfg.total || [0, 0, 0, 0], al = add4(L.map(function (p) { return p.alloc; })), rq = add4(L.map(function (p) { return p.req; }));
     var ap = add4(L.filter(function (p) { return p.status === 'approved'; }).map(function (p) { return p.req; })), m = R().manage;
-    var h = '<div class="pj-tool">' + yearSel() + '<span class="pj-sp"></span>' + (m ? '<button type="button" class="btn btn-ghost btn-sm" data-pj-tpl>' + ic('fa-download') + ' แบบฟอร์มนำเข้า</button><label class="btn btn-secondary btn-sm">' + ic('fa-file-import') + ' นำเข้าแผนจาก Excel<input type="file" id="pjImp" accept=".xlsx" hidden /></label><button type="button" class="btn btn-primary btn-sm" data-pj-alloc="">' + ic('fa-plus') + ' เพิ่มโครงการในแผน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-pj-xlsx="bud">' + ic('fa-file-excel') + ' Excel</button></div>';
+    var h = '<div class="pj-tool">' + yearSel() + '<span class="pj-sp"></span>' + (m ? '<button type="button" class="btn btn-ghost btn-sm" data-pj-tpl>' + ic('fa-download') + ' แบบฟอร์มนำเข้า</button><label class="btn btn-secondary btn-sm">' + ic('fa-file-import') + ' นำเข้าแผนจาก Excel<input type="file" id="pjImp" accept=".xlsx" hidden /></label><button type="button" class="btn btn-primary btn-sm" data-pj-alloc="">' + ic('fa-plus') + ' เพิ่มโครงการในแผน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-pj-xlsx="bud">' + ic('fa-file-excel') + ' Excel</button>' + (m && L.some(function (p) { return p.src !== 'extra'; }) ? '<button type="button" class="btn btn-sm pj-clr" data-pj-clear>' + ic('fa-trash-can') + ' ล้างข้อมูลทั้งหมด</button>' : '') + '</div>';
     h += '<div class="card"><h3 class="pj-h0">' + ic('fa-coins') + ' งบประมาณ' + fiscalLabel(st.year).replace('ปีงบประมาณ', 'ปี') + (m ? ' <button type="button" class="btn btn-ghost btn-sm" data-pj-total>' + ic('fa-pen') + ' แก้ยอดการจัดสรร</button>' : '') + '</h3><div class="pj-tw"><table class="pj-t pj-bt"><thead><tr><th></th>' + src.map(function (s) { return '<th class="r">' + esc(s) + '</th>'; }).join('') + '<th class="r">รวม</th></tr></thead><tbody>' +
       [['การจัดสรร', tot, ''], ['ยอดจัดสรรตามโครงการ', al, ''], ['คงเหลือ', tot.map(function (x, i) { return Math.round((x - al[i]) * 100) / 100; }), 'rem'], ['ขอใช้ตามฟอร์ม (ทุกสถานะ)', rq, 'sub'], ['ขอใช้ (อนุมัติแล้ว)', ap, 'sub']].map(function (r) {
         return '<tr class="' + r[2] + '"><td><b>' + r[0] + '</b></td>' + r[1].map(function (x) { return '<td class="r' + (r[2] === 'rem' && x < 0 ? ' pj-over' : '') + '">' + num(x) + '</td>'; }).join('') + '<td class="r"><b>' + num(sum(r[1])) + '</b></td></tr>';
       }).join('') + '</tbody></table></div></div>';
-    B.cfg.groups.concat([{ k: '', n: 'ยังไม่ระบุกลุ่ม' }]).forEach(function (g) {
-      var G = L.filter(function (p) { return (p.grp || '') === g.k; }); if (!G.length) return;
-      var ga = add4(G.map(function (p) { return p.alloc; }));
-      h += '<div class="card pj-tw"><h3 class="pj-h0">' + esc(g.n) + ' <small>' + G.length + ' โครงการ · จัดสรร ' + num(sum(ga)) + ' บาท</small></h3><table class="pj-t pj-at"><thead><tr><th>รหัส</th><th>โครงการ / กิจกรรม</th><th>ลักษณะ</th>' + src.map(function (s) { return '<th class="r">' + esc(s) + '</th>'; }).join('') + '<th class="r">รวม</th><th>ผู้รับผิดชอบ</th></tr></thead><tbody>' +
+    // 2.46.0: แต่ละกลุ่มย่อ/ขยายได้ (ย่อเป็นค่าเริ่มต้น · หัวกลุ่มบอกจำนวนโครงการ/กิจกรรมย่อย/ยอด) · งานแผนลากเรียงในกลุ่มได้
+    var GS = B.cfg.groups.concat([{ k: '', n: 'ยังไม่ระบุกลุ่ม' }]).filter(function (g) { return L.some(function (p) { return (p.grp || '') === g.k; }); });
+    if (GS.length > 1) h += '<div class="pj-gall"><button type="button" class="btn btn-ghost btn-sm" data-pj-gall="1">' + ic('fa-angles-down') + ' ขยายทั้งหมด</button><button type="button" class="btn btn-ghost btn-sm" data-pj-gall="0">' + ic('fa-angles-up') + ' ย่อทั้งหมด</button></div>';
+    GS.forEach(function (g) {
+      var G = L.filter(function (p) { return (p.grp || '') === g.k; });
+      var ga = add4(G.map(function (p) { return p.alloc; })), nA = sum(G.map(function (p) { return (p.allocActs || []).length; })), open = !!GOPEN[g.k];
+      h += '<div class="card pj-tw pj-grp' + (open ? ' open' : '') + '" data-pj-g="' + esc(g.k) + '"><button type="button" class="pj-gh" data-pj-gt="' + esc(g.k) + '" aria-expanded="' + open + '"><span class="chev">' + ic('fa-chevron-right') + '</span><span class="nm">' + esc(g.n) + '</span><span class="pj-sp"></span><span class="pj-gchips"><span>' + G.length + ' โครงการ</span><span>' + nA + ' กิจกรรมย่อย</span><span class="m">จัดสรร ' + num(sum(ga)) + ' บาท</span></span></button>';
+      if (!open) { h += '</div>'; return; }
+      h += '<table class="pj-t pj-at' + (m ? ' pj-dd' : '') + '"><thead><tr>' + (m ? '<th class="pj-dg"></th>' : '') + '<th>รหัส</th><th>โครงการ / กิจกรรม</th><th>ลักษณะ</th>' + src.map(function (s) { return '<th class="r">' + esc(s) + '</th>'; }).join('') + '<th class="r">รวม</th><th>ผู้รับผิดชอบ</th></tr></thead><tbody>' +
         G.map(function (p) {
           var A = p.allocActs || [];
-          return '<tr class="pr"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '><td class="nw">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '</td><td><small>' + esc(p.kind) + '</small></td>' + (A.length ? src.map(function () { return '<td></td>'; }).join('') + '<td></td>' : p.alloc.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r"><b>' + num(sum(p.alloc)) + '</b></td>') + '<td><small>' + esc(p.owner) + '</small></td></tr>' +
-            A.map(function (a) { return '<tr class="ac"><td></td><td>– ' + esc(a.n) + '</td><td><small>' + esc(a.kind || '') + '</small></td>' + a.s.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(a.s)) + '</td><td><small>' + esc(a.who || '') + '</small></td></tr>'; }).join('');
-        }).join('') + '<tr class="tot"><td></td><td>รวม</td><td></td>' + ga.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(ga)) + '</td><td></td></tr></tbody></table></div>';
+          return '<tr class="pr" data-pj-row="' + esc(p.id) + '"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '>' + (m ? '<td class="pj-dg" data-pj-drag="p" title="ลากเพื่อย้ายโครงการ">' + ic('fa-grip-vertical') + '</td>' : '') + '<td class="nw">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '</td><td><small>' + esc(p.kind) + '</small></td>' + (A.length ? src.map(function () { return '<td></td>'; }).join('') + '<td></td>' : p.alloc.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r"><b>' + num(sum(p.alloc)) + '</b></td>') + '<td><small>' + esc(p.owner) + '</small></td></tr>' +
+            A.map(function (a, ai) { return '<tr class="ac" data-pj-of="' + esc(p.id) + '" data-pj-ai="' + ai + '">' + (m ? '<td class="pj-dg" data-pj-drag="a" title="ลากเพื่อเรียงกิจกรรมย่อย">' + (A.length > 1 ? ic('fa-grip-lines') : '') + '</td>' : '') + '<td></td><td>– ' + esc(a.n) + '</td><td><small>' + esc(a.kind || '') + '</small></td>' + a.s.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(a.s)) + '</td><td><small>' + esc(a.who || '') + '</small></td></tr>'; }).join('');
+        }).join('') + '<tr class="tot">' + (m ? '<td></td>' : '') + '<td></td><td>รวม</td><td></td>' + ga.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(ga)) + '</td><td></td></tr></tbody></table>' +
+        (m && G.length > 1 ? '<p class="pj-ddtip">' + ic('fa-hand-pointer') + ' ลาก ' + ic('fa-grip-vertical') + ' เพื่อย้ายโครงการ (กิจกรรมย่อยย้ายตาม) · ลาก ' + ic('fa-grip-lines') + ' เพื่อเรียงกิจกรรมย่อยในโครงการเดียวกัน · บันทึกทันที</p>' : '') + '</div>';
     });
     if (!L.length) h += '<div class="card pj-empty">' + ic('fa-table-list') + '<p>ยังไม่มีโครงการใน' + fiscalLabel(st.year) + '</p>' + (m ? '<small>เพิ่มทีละโครงการ หรือดาวน์โหลด "แบบฟอร์มนำเข้า" กรอกใน Excel แล้วนำเข้า</small>' : '') + '</div>';
     body.innerHTML = h;
@@ -190,13 +267,19 @@
     var cC = ci(/รหัส/), cK = ci(/ลักษณะ/), cW = ci(/ผู้รับผิดชอบ/), cG = H.findIndex(function (c, i) { return /กลุ่ม/.test(c) && i !== cC && i !== cK && i !== cW; }), cN = H.findIndex(function (c, i) { return /โครงการ|กิจกรรม/.test(c) && i !== cC && i !== cK && i !== cG && i !== cW; }), cS = [];
     for (var k = 0; k < H.length && cS.length < 4; k++) if (k !== cG && k !== cC && k !== cN && k !== cK && k !== cW && k > cN) cS.push(k);
     var gOf = function (v) { v = String(v || '').trim(); if (!v) return ''; var g = B.cfg.groups.filter(function (x) { return x.code === v || x.n === v || x.k === v || (x.n && x.n.indexOf(v) !== -1) || (v.length > 2 && v.indexOf(x.n.replace('กลุ่มบริหารงาน', '').replace('กลุ่มบริหาร', '')) !== -1); })[0]; return g ? g.k : ''; };
-    var items = [], cur = null, lastG = '';
-    rows.slice(hi + 1).forEach(function (r) {
-      var name = String(r[cN] || '').trim(); if (!name) return;
-      var s = cS.map(function (c) { return Number(String(r[c] || '').replace(/[,\s]/g, '')) || 0; }), g = gOf(r[cG]) || (cC !== -1 && r[cC] ? gOf(String(r[cC]).replace(/\d+$/, '')) : '') || lastG;
-      if (/^[-–•·]/.test(name)) { if (!cur) return; cur.alloc.acts.push({ n: name.replace(/^[-–•·]\s*/, ''), s: s, who: String(r[cW] || '').trim(), kind: String(r[cK] || '').trim() }); return; }
+    var items = [], cur = null, lastG = '', data = rows.slice(hi + 1);
+    // 2.46.0: ไฟล์ที่ไม่มีคอลัมน์กลุ่ม (รหัสอยู่คอลัมน์แรก · ข้อมูลเลื่อนซ้าย 1 ช่อง · ชื่อกลุ่มเป็นแถวคั่น) — ดูจากข้อมูลว่าคำ "งานประจำ / ต่อเนื่อง / ใหม่" อยู่ช่องไหน
+    var isKind = function (v) { v = String(v || '').trim(); return !!v && (B.cfg.kinds || []).concat(['งานประจำ', 'ต่อเนื่อง', 'ใหม่']).some(function (k) { return v === k; }); };
+    var shift = cG === 0 && cN > 0 && data.filter(function (r) { return isKind(r[cN]); }).length > Math.max(1, data.filter(function (r) { return isKind(r[cK]); }).length);
+    var xC = shift ? cG : cC, xN = shift ? cC : cN, xK = shift ? cN : cK, xS = shift ? cS.map(function (c) { return c - 1; }) : cS;
+    data.forEach(function (r) {
+      var name = String(r[xN] || '').trim();
+      if (!name) { var hg = gOf(shift ? r[0] : r[cG]) || (shift ? gOf(String(r[0] || '').replace(/^กลุ่ม(บริหาร)?(งาน)?/, '')) : ''); if (hg && !String(r[xC] || '').match(/\d/)) lastG = hg; return; } // แถวคั่นชื่อกลุ่ม
+      var s = xS.map(function (c) { return Number(String(r[c] || '').replace(/[,\s]/g, '')) || 0; }), code = String(xC !== -1 ? r[xC] || '' : '').trim();
+      var g = (shift ? '' : gOf(r[cG])) || (code ? gOf(code.replace(/\d+$/, '')) : '') || lastG;
+      if (/^[-–•·]/.test(name)) { if (!cur) return; cur.alloc.acts.push({ n: name.replace(/^[-–•·]\s*/, ''), s: s, who: String(r[cW] || '').trim(), kind: String(r[xK] || '').trim() }); return; }
       if (/^(รวม|หมายเหตุ)/.test(name)) return;
-      cur = { code: String(cC !== -1 ? r[cC] || '' : '').trim(), name: name, grp: g, kind: String(r[cK] || '').trim(), owner: String(r[cW] || '').trim(), alloc: { acts: [], s: s }, seq: items.length };
+      cur = { code: code, name: name, grp: g, kind: String(r[xK] || '').trim(), owner: String(r[cW] || '').trim(), alloc: { acts: [], s: s }, seq: items.length };
       lastG = g; items.push(cur);
     });
     items.forEach(function (it) { if (it.alloc.acts.length) { if (!it.owner) it.owner = (it.alloc.acts.filter(function (a) { return a.who; })[0] || {}).who || ''; } });
@@ -208,7 +291,7 @@
     if (!items.length) { showToast('ไม่พบรายการโครงการในไฟล์', true); return; }
     var nAct = sum(items.map(function (x) { return x.alloc.acts.length; })), tot = add4(items.map(function (x) { return x.alloc.acts.length ? add4(x.alloc.acts.map(function (a) { return a.s; })) : x.alloc.s; }));
     var noG = items.filter(function (x) { return !x.grp; }).length;
-    if (!(await askConfirm('พบ <b>' + items.length + '</b> โครงการ · ' + nAct + ' กิจกรรมย่อย · ยอดจัดสรรรวม <b>' + num(sum(tot)) + '</b> บาท' + (noG ? '<br><span style="color:#b45309">' + noG + ' โครงการไม่รู้กลุ่ม (แก้ทีหลังได้)</span>' : '') + '<br>นำเข้าเป็นโครงการใหม่ใน' + fiscalLabel(st.year) + '?<br><small>ผู้รับผิดชอบจับคู่กับชื่อบัญชีในระบบให้เอง · โครงการเดิมไม่ถูกแก้</small>', 'นำเข้าแผนปฏิบัติการ'))) return;
+    if (!(await askConfirm('พบ <b>' + items.length + '</b> โครงการ · ' + nAct + ' กิจกรรมย่อย · ยอดจัดสรรรวม <b>' + num(sum(tot)) + '</b> บาท' + (noG ? '<br>' + noG + ' โครงการไม่รู้กลุ่ม (แก้ทีหลังได้)' : '') + '<br>นำเข้าเป็นโครงการใหม่ใน' + fiscalLabel(st.year) + '?<br>ผู้รับผิดชอบจับคู่กับชื่อบัญชีในระบบให้เอง · โครงการเดิมไม่ถูกแก้', 'นำเข้าแผนปฏิบัติการ'))) return;
     var r = await withProgress('กำลังนำเข้า', function () { return apiCall('planAllocSave', { year: st.year, items: items }); }, { successLabel: 'นำเข้าแล้ว' });
     if (r.ok) { if (r.data.unmatched && r.data.unmatched.length) showToast('ไม่พบบัญชีของ: ' + r.data.unmatched.slice(0, 6).join(', ') + (r.data.unmatched.length > 6 ? ' …' : '') + ' — เลือกผู้รับผิดชอบเองในโครงการนั้น', true); LIST = null; await boot(st.year); }
   }
@@ -610,6 +693,11 @@
   var deb = debounce(function () { var y = window.scrollY, pos = document.getElementById('pjQ').selectionStart; showAll(); var q = document.getElementById('pjQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (x) { /* ข้าม */ } } window.scrollTo(0, y); }, 250);
   body.addEventListener('click', async function (e) {
     var t = e.target, b;
+    // 2.46.0: ภาพรวมงบประมาณ — ย่อ/ขยายกลุ่ม · ล้างข้อมูลทั้งหมด · ช่องลาก (ไม่เปิดหน้าต่างแก้)
+    if (t.closest('[data-pj-drag]')) return;
+    if ((b = t.closest('[data-pj-gt]'))) { var gk = b.getAttribute('data-pj-gt'); if (GOPEN[gk]) delete GOPEN[gk]; else GOPEN[gk] = 1; saveGOpen(); showBud(); return; }
+    if ((b = t.closest('[data-pj-gall]'))) { var on = b.getAttribute('data-pj-gall') === '1'; GOPEN = {}; if (on) B.cfg.groups.concat([{ k: '' }]).forEach(function (g) { GOPEN[g.k] = 1; }); saveGOpen(); showBud(); return; }
+    if (t.closest('[data-pj-clear]')) { clearPlan(); return; }
     if ((b = t.closest('[data-pj-open]'))) { openProject(b.getAttribute('data-pj-open')); return; }
     if ((b = t.closest('[data-pj-fs]'))) { st.fs = b.getAttribute('data-pj-fs'); showAll(); return; }
     if (t.closest('[data-pj-new]')) { newExtra(); return; }
@@ -629,13 +717,13 @@
     if (t.closest('[data-pj-save]')) { await saveProject(); return; }
     if (t.closest('[data-pj-submit]')) {
       if (ED.dirty && !(await saveProject(true))) return;
-      var W = warnings(); if (!(await askConfirm((W.length ? '<div style="color:#b45309">' + W.map(esc).join('<br>') + '</div><br>' : '') + 'ส่งโครงการ <b>' + esc(ED.p.name) + '</b> ให้ตรวจ?<br>ส่งแล้วแก้ไม่ได้จนกว่าจะถูกส่งกลับ', 'ส่งโครงการ'))) return;
+      var W = warnings(); if (!(await askConfirm((W.length ? '' + W.map(esc).join('<br>') + '<br>' : '') + 'ส่งโครงการ <b>' + esc(ED.p.name) + '</b> ให้ตรวจ?<br>ส่งแล้วแก้ไม่ได้จนกว่าจะถูกส่งกลับ', 'ส่งโครงการ'))) return;
       var rs = await withProgress('กำลังส่ง', function () { return apiCall('planSubmit', { id: ED.p.id }); }, { successLabel: 'ส่งแล้ว' }); if (rs.ok) { var id1 = ED.p.id; ED = null; await boot(st.year); openProject(id1); } return;
     }
     if ((b = t.closest('[data-pj-dec]'))) {
       var ok = b.getAttribute('data-pj-dec') === '1', note = '';
       if (!ok) { note = await askText('บอกสิ่งที่ต้องแก้ (ผู้รับผิดชอบจะเห็นข้อความนี้)', 'ส่งกลับแก้', { multiline: true, required: true, maxLength: 500 }); if (note == null) return; }
-      else if (!(await askConfirm((ED.p.status === 'wait_gh' ? 'เห็นชอบโครงการ <b>' + esc(ED.p.name) + '</b> แล้วส่งต่อให้งานแผนตรวจ?' : 'อนุมัติโครงการ <b>' + esc(ED.p.name) + '</b>?') + (warnings().length ? '<br><span style="color:#b45309">' + warnings().map(esc).join('<br>') + '</span>' : ''), ok ? 'ยืนยัน' : 'ส่งกลับ'))) return;
+      else if (!(await askConfirm((ED.p.status === 'wait_gh' ? 'เห็นชอบโครงการ <b>' + esc(ED.p.name) + '</b> แล้วส่งต่อให้งานแผนตรวจ?' : 'อนุมัติโครงการ <b>' + esc(ED.p.name) + '</b>?') + (warnings().length ? '<br>' + warnings().map(esc).join('<br>') + '' : ''), ok ? 'ยืนยัน' : 'ส่งกลับ'))) return;
       var rd = await withProgress('กำลังบันทึก', function () { return apiCall('planDecide', { id: ED.p.id, ok: ok, note: note }); }, { successLabel: ok ? 'บันทึกแล้ว' : 'ส่งกลับแล้ว' }); if (rd.ok) { var id2 = ED.p.id; ED = null; LIST = null; await boot(st.year); openProject(id2); } return;
     }
     if (t.closest('[data-pj-del]')) { if (!(await askConfirm('ลบโครงการ <b>' + esc(ED.p.name) + '</b>?', 'ลบโครงการ'))) return; var rx = await withProgress('กำลังลบ', function () { return apiCall('planDelete', { id: ED.p.id }); }, { successLabel: 'ลบแล้ว' }); if (rx.ok) { ED = null; LIST = null; await boot(st.year); } return; }

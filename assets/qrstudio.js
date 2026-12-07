@@ -5,6 +5,7 @@
   'use strict';
   var FONT = '"Noto Sans Thai","Sarabun",sans-serif', EMO = '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
   var COLS = ['#0f172a', '#14532d', '#1d4ed8', '#7c3aed', '#be123c', '#b45309'];
+  var FCOLS = ['#7c3aed', '#0891b2', '#16a34a', '#2563eb', '#db2777', '#ea580c', '#0f172a']; // 2.46.0: สีกรอบ (แยกจากสี QR)
   var FRAMES = [['none', 'fa-regular fa-square', 'ไม่มี'], ['label', 'fa-solid fa-tag', 'ป้าย "สแกนเลย"'], ['card', 'fa-solid fa-id-card', 'การ์ดหัวกิจกรรม'], ['ticket', 'fa-solid fa-ticket', 'ตั๋ว']];
   var LOGOS = [['none', 'ไม่มี'], ['web', 'ไอคอนเว็บ'], ['school', 'ตราโรงเรียน'], ['emoji', 'อีโมจิ'], ['custom', 'อัปโหลดเอง']];
   var DOTS = [['sq', '■ เหลี่ยม'], ['soft', '▢ มน'], ['round', '● กลม']], EYES = [['sq', 'เหลี่ยม'], ['round', 'มน'], ['circle', 'กลม']];
@@ -70,7 +71,7 @@
   // ภาพ QR ตามกรอบที่เลือก
   function renderQr(st, R) {
     var cv = document.createElement('canvas'), g, W = 900, cap = st.cap || R.cap;
-    if (st.frame === 'label') { cv.width = W; cv.height = 1080; g = cv.getContext('2d'); g.fillStyle = st.col; rr(g, 0, 0, W, 1080, 46); g.fill(); drawQR(g, 40, 40, W - 80, st, R); g.fillStyle = '#fff'; g.textAlign = 'center'; fitText(g, cap || 'สแกนเลย', W - 80, 64, 800); g.fillText(cap || 'สแกนเลย', W / 2, 1020); return cv; }
+    if (st.frame === 'label') { cv.width = W; cv.height = 1080; g = cv.getContext('2d'); g.fillStyle = R.color; rr(g, 0, 0, W, 1080, 46); g.fill(); drawQR(g, 40, 40, W - 80, st, R); g.fillStyle = '#fff'; g.textAlign = 'center'; fitText(g, cap || 'สแกนเลย', W - 80, 64, 800); g.fillText(cap || 'สแกนเลย', W / 2, 1020); return cv; }
     if (st.frame === 'card') {
       cv.width = W; cv.height = 1260; g = cv.getContext('2d'); g.fillStyle = '#fff'; rr(g, 0, 0, W, 1260, 40); g.fill();
       g.save(); rr(g, 0, 0, W, 1260, 40); g.clip(); headBg(g, 0, 0, W, 310, R); g.restore(); headText(g, 0, 0, W, 310, R.tTitle ? Object.assign({}, R, { title: R.tTitle, sub: R.tSub }) : R, 1);
@@ -125,14 +126,17 @@
     if (!window.QRCode) await loadScriptOnce('assets/qrcode.min.js');
     var H = o.head || {}, T = o.targets || [], cur = T.filter(function (t) { return t.key === o.start; })[0] || T[0], sub = 0;
     var color = H.color || '#2563eb', last = null; try { last = JSON.parse(localStorage.getItem('qrs:last') || 'null'); } catch (e) { last = null; }
-    var DEF = { frame: 'card', logo: 'web', col: dark(color), grad: 1, dot: 'soft', eye: 'round', cap: '', lg: '' };
+    // 2.46.0: ค่าเริ่มต้น กรอบม่วง · QR ดำ · ไม่ไล่สี — แบบที่ "จำ" ไว้ก่อนหน้านี้คงสี QR เดิม (กรอบเริ่มเป็นม่วง)
+    var DEF = { frame: 'card', logo: 'web', col: '#0f172a', fcol: '#7c3aed', grad: 0, dot: 'soft', eye: 'round', cap: '', lg: '' };
+    if (last && !last.fcol) last = null; // แบบล่าสุดจากเวอร์ชันก่อน (สีตามงาน + ไล่สี) — เริ่มใหม่ตามค่าเริ่มต้นใหม่
     var st = Object.assign({}, DEF, last || {}, o.style || {}); delete st.evc;
-    if (!o.style && last && last.evc && last.col === dark(last.evc)) st.col = dark(color); // ครั้งก่อนใช้สีตามงาน → งานนี้ก็ใช้สีของงานนี้
+    if (!st.fcol) st.fcol = DEF.fcol;
+    function fc() { return st.fcol === 'ev' ? color : st.fcol; }
     var webIcon = o.webIcon || WEB_ICON; var RES = { web: await img(webIcon), school: await img(SCHOOL_ICON), custom: st.lg ? await img(st.lg) : null, cover: H.cover ? await img(H.cover, true) : null };
     var m = document.createElement('div'); m.className = 'modal-backdrop qrs';
     function R() {
       var t = cur, it = t.items && t.items[sub];
-      return { url: it ? it.url : t.url, color: color, pat: H.pat || '', coverImg: RES.cover, emoji: H.emoji || '', school: H.school || 'กิจกรรมโรงเรียน', title: H.title || t.label, sub: H.sub || '',
+      return { url: it ? it.url : t.url, color: fc(), pat: H.pat || '', coverImg: RES.cover, emoji: H.emoji || '', school: H.school || 'กิจกรรมโรงเรียน', title: H.title || t.label, sub: H.sub || '',
         tTitle: it ? it.label : t.title || '', tSub: it ? (H.title || '') : t.title ? H.title : '', due: it ? it.due || '' : t.due || '', tag: it ? 'รับสมัคร: ' + it.label : t.tag || '', tagCol: t.color, meta: it ? it.meta || '' : t.meta || '', hint: t.hint || '', cap: t.cap || 'สแกนเลย',
         logoImg: st.logo === 'web' ? RES.web : st.logo === 'school' ? RES.school : st.logo === 'custom' ? RES.custom : null };
     }
@@ -147,7 +151,8 @@
     function rowsHtml() {
       return '<label>กรอบ</label><div class="qrs-row">' + FRAMES.map(function (f) { return opt(st.frame === f[0], 'data-fr="' + f[0] + '"', '<i class="' + f[1] + '"></i> ' + f[2]); }).join('') + '</div>' +
         '<label>ไอคอนตรงกลาง</label><div class="qrs-row">' + LOGOS.map(function (l) { var pic = l[0] === 'web' ? '<img src="' + webIcon + '" alt="">' : l[0] === 'school' ? '<img src="' + SCHOOL_ICON + '" alt="">' : l[0] === 'emoji' ? (H.emoji ? '<span class="em">' + esc(H.emoji) + '</span>' : '') : l[0] === 'custom' ? (st.lg ? '<img src="' + st.lg + '" alt="">' : ic('fa-upload')) : ''; if (l[0] === 'emoji' && !H.emoji) return ''; return opt(st.logo === l[0], 'data-lg="' + l[0] + '"', pic + ' ' + l[1]); }).join('') + '</div>' +
-        '<label>สี QR</label><div class="qrs-row qrs-sw">' + [dark(color)].concat(COLS).filter(function (c, i, a) { return a.indexOf(c) === i; }).map(function (c) { return '<button type="button" class="sw' + (st.col === c ? ' on' : '') + '" data-col="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + opt(st.grad, 'data-grad', ic('fa-droplet') + ' ไล่สี') + '</div>' +
+        '<label>สีกรอบ</label><div class="qrs-row qrs-sw">' + FCOLS.map(function (c) { return '<button type="button" class="sw' + (st.fcol === c ? ' on' : '') + '" data-fcol="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + (H.color ? opt(st.fcol === 'ev', 'data-fcol="ev"', '<span class="sw0" style="background:' + esc(color) + '"></span> สีของงาน') : '') + '</div>' +
+        '<label>สี QR</label><div class="qrs-row qrs-sw">' + COLS.map(function (c) { return '<button type="button" class="sw' + (st.col === c ? ' on' : '') + '" data-col="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + (COLS.indexOf(st.col) === -1 ? '<button type="button" class="sw on" data-col="' + esc(st.col) + '" style="background:' + esc(st.col) + '" title="' + esc(st.col) + '"></button>' : '') + opt(st.grad, 'data-grad', ic('fa-droplet') + ' ไล่สี') + opt(false, 'data-colf', ic('fa-link') + ' ใช้สีเดียวกับกรอบ') + '</div>' +
         (lum(st.col) > 0.18 ? '<p class="qrs-warn">' + ic('fa-triangle-exclamation') + ' สีอ่อนเกินไป มือถืออาจสแกนไม่ติด</p>' : '') +
         '<label>รูปจุด</label><div class="qrs-row">' + DOTS.map(function (d) { return opt(st.dot === d[0], 'data-dot="' + d[0] + '"', d[1]); }).join('') + '</div>' +
         '<label>มุม (ตา QR)</label><div class="qrs-row">' + EYES.map(function (d) { return opt(st.eye === d[0], 'data-eye="' + d[0] + '"', d[1]); }).join('') + '</div>';
@@ -177,7 +182,7 @@
     function screen() {
       var r = R(), d = document.createElement('div'); d.className = 'qrs-screen'; var t = cur;
       d.innerHTML = '<button type="button" class="modal-close-x" data-sx aria-label="ปิด">✕</button><div class="qrs-sl"><div class="qrs-sq"></div></div><div class="qrs-sr"><small>' + esc(r.school) + '</small><h1>' + esc(r.tTitle || r.title) + '</h1><p>' + esc(r.tSub || r.sub) + '</p><div class="qrs-cap2">' + esc(st.cap || r.cap) + '</div>' + (t.count ? '<div class="qrs-live">' + ic('fa-users') + ' ตอบแล้ว <b data-n>…</b> คน</div>' : '') + '<div class="qrs-u">' + esc(r.url) + '</div></div>';
-      d.style.setProperty('--qc', color); document.body.appendChild(d);
+      d.style.setProperty('--qc', fc()); document.body.appendChild(d);
       var cv = renderQr(Object.assign({}, st, { frame: 'none' }), r); d.querySelector('.qrs-sq').appendChild(cv);
       try { if (d.requestFullscreen) d.requestFullscreen().catch(function () {}); } catch (e) { /* ข้าม */ }
       var tm = 0; async function tick() { if (!t.count) return; try { var n = await t.count(); var el = d.querySelector('[data-n]'); if (el) el.textContent = n; } catch (e) { /* ข้าม */ } if (document.body.contains(d)) tm = setTimeout(tick, 15000); }
@@ -194,6 +199,8 @@
       if ((b = t.closest('[data-fr]'))) { st.frame = b.getAttribute('data-fr'); return upd(); }
       if ((b = t.closest('[data-lg]'))) { var v = b.getAttribute('data-lg'); if (v === 'custom' && !st.lg) { m.querySelector('[data-lgf]').click(); return; } st.logo = v; return upd(); }
       if ((b = t.closest('[data-col]'))) { st.col = b.getAttribute('data-col'); return upd(); }
+      if ((b = t.closest('[data-fcol]'))) { st.fcol = b.getAttribute('data-fcol'); return upd(); }
+      if (t.closest('[data-colf]')) { st.col = dark(fc()); return upd(); } // สี QR = สีกรอบ (ทำให้เข้มพอสแกนติด)
       if (t.closest('[data-grad]')) { st.grad = st.grad ? 0 : 1; return upd(); }
       if ((b = t.closest('[data-dot]'))) { st.dot = b.getAttribute('data-dot'); return upd(); }
       if ((b = t.closest('[data-eye]'))) { st.eye = b.getAttribute('data-eye'); return upd(); }

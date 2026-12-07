@@ -55,3 +55,5 @@
   .qrs .qrs-pv canvas { max-height: 100%; }
   .qrs .qrs-c { overflow: visible; padding-right: 0; }
 }
+/* 2.46.0: สีกรอบ */
+.qrs-op .sw0 { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border); }
