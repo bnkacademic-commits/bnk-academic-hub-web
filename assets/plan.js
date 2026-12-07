@@ -115,23 +115,25 @@
   }
   // 2.46.0: ลากเรียงในกลุ่ม (เมาส์ / นิ้ว) — โครงการ (ย้ายพร้อมกิจกรรมย่อย) หรือกิจกรรมย่อยในโครงการเดียวกัน · ปล่อยแล้วบันทึกทันที
   var DRAG = null;
-  function dragUnits(tb, kind, pid) {
+  function dragUnits(tb, kind, pid, el) {
+    if (el && el.tagName !== 'TR') return Array.prototype.filter.call(tb.children, function (x) { return x.tagName === el.tagName && (!el.classList.length || x.classList.contains(el.classList[0])); }).map(function (x) { return [x]; }); /* 2.46.2: การ์ด / รายการในการ์ด */
     if (kind === 'a') return Array.prototype.filter.call(tb.querySelectorAll('tr.ac'), function (r) { return r.getAttribute('data-pj-of') === pid; }).map(function (r) { return [r]; });
     return Array.prototype.map.call(tb.querySelectorAll('tr.pr'), function (r) { var u = [r], n = r.nextElementSibling; while (n && n.classList.contains('ac')) { u.push(n); n = n.nextElementSibling; } return u; });
   }
   body.addEventListener('pointerdown', function (e) {
     var h = e.target.closest('[data-pj-drag]'); if (!h || e.button > 0) return;
-    var tr = h.closest('tr'), tb = tr.parentNode, kind = h.getAttribute('data-pj-drag'), pid = kind === 'a' ? tr.getAttribute('data-pj-of') : tr.getAttribute('data-pj-row');
-    var U = dragUnits(tb, kind, pid); if (U.length < 2) return;
+    var kind = h.getAttribute('data-pj-drag'), tr = h.closest(kind === 'a' ? 'tr, li' : 'tr, .pj-cc'), tb = tr.parentNode, pid = kind === 'a' ? tr.getAttribute('data-pj-of') : tr.getAttribute('data-pj-row');
+    var U = dragUnits(tb, kind, pid, tr); if (U.length < 2) return;
     var from = U.findIndex(function (u) { return u[0] === tr; }); if (from < 0) return;
     e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) { /* ข้าม */ }
-    DRAG = { h: h, tb: tb, kind: kind, pid: pid, U: U, from: from, to: from };
+    DRAG = { h: h, tb: tb, kind: kind, pid: pid, U: U, from: from, to: from, grid: tr.classList.contains('pj-cc'), tr: tr.tagName === 'TR' };
     U[from].forEach(function (r) { r.classList.add('pj-drag'); }); document.body.classList.add('pj-noselect');
   });
   body.addEventListener('pointermove', function (e) {
     if (!DRAG) return; e.preventDefault();
     var y = e.clientY, U = DRAG.U, to = 0;
-    U.forEach(function (u, i) { if (i === DRAG.from) return; var a = u[0].getBoundingClientRect(), z = u[u.length - 1].getBoundingClientRect(); if (y > (a.top + z.bottom) / 2) to++; });
+    if (DRAG.grid) { var bd = 1e9; U.forEach(function (u, i) { var r = u[0].getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = y - (r.top + r.height / 2), d = dx * dx + dy * dy; if (d < bd) { bd = d; to = i; } }); }
+    else U.forEach(function (u, i) { if (i === DRAG.from) return; var a = u[0].getBoundingClientRect(), z = u[u.length - 1].getBoundingClientRect(); if (y > (a.top + z.bottom) / 2) to++; });
     DRAG.to = to;
     DRAG.tb.querySelectorAll('.pj-dropb, .pj-dropa').forEach(function (r) { r.classList.remove('pj-dropb', 'pj-dropa'); });
     if (to !== DRAG.from) { if (to < DRAG.from) U[to][0].classList.add('pj-dropb'); else U[to][U[to].length - 1].classList.add('pj-dropa'); }
@@ -142,7 +144,7 @@
     D.tb.querySelectorAll('.pj-drag, .pj-dropb, .pj-dropa').forEach(function (r) { r.classList.remove('pj-drag', 'pj-dropb', 'pj-dropa'); });
     if (D.to === D.from) return;
     var idx = D.U.map(function (u, i) { return i; }); idx.splice(D.to, 0, idx.splice(D.from, 1)[0]);
-    var anchor = D.kind === 'a' ? D.U[D.U.length - 1][0].nextElementSibling : D.tb.querySelector('tr.tot');
+    var anchor = !D.tr ? null : D.kind === 'a' ? D.U[D.U.length - 1][0].nextElementSibling : D.tb.querySelector('tr.tot');
     idx.forEach(function (i) { D.U[i].forEach(function (r) { D.tb.insertBefore(r, anchor); }); }); /* ย้ายในหน้าก่อน (ไม่ต้องรอ) */
     try {
       if (D.kind === 'a') {
@@ -159,10 +161,20 @@
   body.addEventListener('pointerup', dragEnd);
   body.addEventListener('pointercancel', dragEnd);
 
+  // 2.46.2: มุมมอง / สีกลุ่ม
+  function budView() { var v = ''; try { v = localStorage.getItem('pj:view') || ''; } catch (e) { v = ''; } return /^[ABC]$/.test(v) ? v : (window.innerWidth < 720 ? 'C' : 'B'); }
+  function pSum(p) { var A = p.allocActs || []; return A.length ? add4(A.map(function (a) { return a.s; })) : p.alloc; }
+  function grpColor(g) {
+    var st = (typeof _settingsCache !== 'undefined' && _settingsCache) || (typeof cachedBrand === 'function' && cachedBrand()) || {}, dc = st.departmentColors || {};
+    var nk = function (x) { return String(x || '').replace(/\s+/g, '').replace(/^กลุ่ม/, '').replace(/^บริหาร/, '').replace(/^งาน/, ''); }, want = nk(g.n);
+    var k = want && Object.keys(dc).filter(function (x) { return nk(x) === want; })[0];
+    var c = k ? dc[k] : ''; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#64748b';
+  }
   // ---------- ภาพรวมงบประมาณ ----------
   async function showBud() {
     if (!LIST) body.innerHTML = '<div class="loading">กำลังโหลด...</div>';
     try { await loadList(); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
+    try { if (typeof getSiteSettings === 'function') await getSiteSettings(); } catch (e) { /* ใช้สีเทา */ }
     var L = LIST.items, src = B.cfg.sources, tot = B.cfg.total || [0, 0, 0, 0], al = add4(L.map(function (p) { return p.alloc; })), rq = add4(L.map(function (p) { return p.req; }));
     var ap = add4(L.filter(function (p) { return p.status === 'approved'; }).map(function (p) { return p.req; })), m = R().manage;
     var h = '<div class="pj-tool">' + yearSel() + '<span class="pj-sp"></span>' + (m ? '<button type="button" class="btn btn-ghost btn-sm" data-pj-tpl>' + ic('fa-download') + ' แบบฟอร์มนำเข้า</button><label class="btn btn-secondary btn-sm">' + ic('fa-file-import') + ' นำเข้าแผนจาก Excel<input type="file" id="pjImp" accept=".xlsx" hidden /></label><button type="button" class="btn btn-primary btn-sm" data-pj-alloc="">' + ic('fa-plus') + ' เพิ่มโครงการในแผน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-pj-xlsx="bud">' + ic('fa-file-excel') + ' Excel</button>' + (m && L.some(function (p) { return p.src !== 'extra'; }) ? '<button type="button" class="btn btn-sm pj-clr" data-pj-clear>' + ic('fa-trash-can') + ' ล้างข้อมูลทั้งหมด</button>' : '') + '</div>';
@@ -172,19 +184,44 @@
       }).join('') + '</tbody></table></div></div>';
     // 2.46.0: แต่ละกลุ่มย่อ/ขยายได้ (ย่อเป็นค่าเริ่มต้น · หัวกลุ่มบอกจำนวนโครงการ/กิจกรรมย่อย/ยอด) · งานแผนลากเรียงในกลุ่มได้
     var GS = B.cfg.groups.concat([{ k: '', n: 'ยังไม่ระบุกลุ่ม' }]).filter(function (g) { return L.some(function (p) { return (p.grp || '') === g.k; }); });
-    if (GS.length > 1) h += '<div class="pj-gall"><button type="button" class="btn btn-ghost btn-sm" data-pj-gall="1">' + ic('fa-angles-down') + ' ขยายทั้งหมด</button><button type="button" class="btn btn-ghost btn-sm" data-pj-gall="0">' + ic('fa-angles-up') + ' ย่อทั้งหมด</button></div>';
+    // 2.46.2: มุมมอง A ตารางเต็ม · B ตารางกระชับ · C การ์ด (จำในเครื่อง · คอม = B · มือถือ = C) + สีตามกลุ่มบริหารงาน
+    var VW = budView();
+    if (GS.length) h += '<div class="pj-gall"><span class="pj-vw" role="group" aria-label="มุมมอง">' + [['A', 'fa-table', 'ตารางเต็ม'], ['B', 'fa-table-list', 'ตารางกระชับ'], ['C', 'fa-grip', 'การ์ด']].map(function (x) { return '<button type="button" class="' + (VW === x[0] ? 'on' : '') + '" data-pj-vw="' + x[0] + '" title="' + x[2] + '">' + ic(x[1]) + '<span> ' + x[2] + '</span></button>'; }).join('') + '</span><span class="pj-sp"></span>' + (GS.length > 1 ? '<button type="button" class="btn btn-ghost btn-sm" data-pj-gall="1">' + ic('fa-angles-down') + ' ขยายทั้งหมด</button><button type="button" class="btn btn-ghost btn-sm" data-pj-gall="0">' + ic('fa-angles-up') + ' ย่อทั้งหมด</button>' : '') + '</div>';
+    var SS = src.map(function (x) { return String(x).replace(/\s*\(.*\)\s*$/, '').replace(/^การจัดการ/, ''); });
+    var kp = function (k) { return k ? ' <span class="pj-kp ' + (k === 'งานประจำ' ? 'k1' : k === 'ต่อเนื่อง' ? 'k2' : k === 'ใหม่' ? 'k3' : '') + '">' + esc(k) + '</span>' : ''; };
+    var schip = function (v) { return v.map(function (x, i) { return x ? '<span class="pj-sc s' + i + '">' + esc(SS[i]) + '</span>' : ''; }).join(''); };
+    var cell = function (x, mu) { return '<td class="r' + (mu ? ' mu' : '') + '">' + (x ? num(x) : '<span class="z">·</span>') + '</td>'; };
+    var dgP = function () { return m ? '<td class="pj-dg" data-pj-drag="p" title="ลากเพื่อย้ายโครงการ">' + ic('fa-grip-vertical') + '</td>' : ''; };
+    var dgA = function (A) { return m ? '<td class="pj-dg" data-pj-drag="a" title="ลากเพื่อเรียงกิจกรรมย่อย">' + (A.length > 1 ? ic('fa-grip-lines') : '') + '</td>' : ''; };
     GS.forEach(function (g) {
       var G = L.filter(function (p) { return (p.grp || '') === g.k; });
-      var ga = add4(G.map(function (p) { return p.alloc; })), nA = sum(G.map(function (p) { return (p.allocActs || []).length; })), open = !!GOPEN[g.k];
-      h += '<div class="card pj-tw pj-grp' + (open ? ' open' : '') + '" data-pj-g="' + esc(g.k) + '"><button type="button" class="pj-gh" data-pj-gt="' + esc(g.k) + '" aria-expanded="' + open + '"><span class="chev">' + ic('fa-chevron-right') + '</span><span class="nm">' + esc(g.n) + '</span><span class="pj-sp"></span><span class="pj-gchips"><span>' + G.length + ' โครงการ</span><span>' + nA + ' กิจกรรมย่อย</span><span class="m">จัดสรร ' + num(sum(ga)) + ' บาท</span></span></button>';
+      var ga = add4(G.map(function (p) { return pSum(p); })), nA = sum(G.map(function (p) { return (p.allocActs || []).length; })), open = !!GOPEN[g.k], gc = grpColor(g);
+      h += '<div class="card pj-tw pj-grp' + (open ? ' open' : '') + '" data-pj-g="' + esc(g.k) + '" style="--gc:' + gc + '"><button type="button" class="pj-gh" data-pj-gt="' + esc(g.k) + '" aria-expanded="' + open + '"><span class="chev">' + ic('fa-chevron-right') + '</span><span class="nm">' + esc(g.n) + '</span><span class="pj-sp"></span><span class="pj-gchips"><span>' + G.length + ' โครงการ</span><span>' + nA + ' กิจกรรมย่อย</span><span class="m">จัดสรร ' + num(sum(ga)) + ' บาท</span></span></button>';
       if (!open) { h += '</div>'; return; }
-      h += '<table class="pj-t pj-at' + (m ? ' pj-dd' : '') + '"><thead><tr>' + (m ? '<th class="pj-dg"></th>' : '') + '<th>รหัส</th><th>โครงการ / กิจกรรม</th><th>ลักษณะ</th>' + src.map(function (s) { return '<th class="r">' + esc(s) + '</th>'; }).join('') + '<th class="r">รวม</th><th>ผู้รับผิดชอบ</th></tr></thead><tbody>' +
-        G.map(function (p) {
-          var A = p.allocActs || [];
-          return '<tr class="pr" data-pj-row="' + esc(p.id) + '"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '>' + (m ? '<td class="pj-dg" data-pj-drag="p" title="ลากเพื่อย้ายโครงการ">' + ic('fa-grip-vertical') + '</td>' : '') + '<td class="nw">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '</td><td><small>' + esc(p.kind) + '</small></td>' + (A.length ? src.map(function () { return '<td></td>'; }).join('') + '<td></td>' : p.alloc.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r"><b>' + num(sum(p.alloc)) + '</b></td>') + '<td><small>' + esc(p.owner) + '</small></td></tr>' +
-            A.map(function (a, ai) { return '<tr class="ac" data-pj-of="' + esc(p.id) + '" data-pj-ai="' + ai + '">' + (m ? '<td class="pj-dg" data-pj-drag="a" title="ลากเพื่อเรียงกิจกรรมย่อย">' + (A.length > 1 ? ic('fa-grip-lines') : '') + '</td>' : '') + '<td></td><td>– ' + esc(a.n) + '</td><td><small>' + esc(a.kind || '') + '</small></td>' + a.s.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(a.s)) + '</td><td><small>' + esc(a.who || '') + '</small></td></tr>'; }).join('');
-        }).join('') + '<tr class="tot">' + (m ? '<td></td>' : '') + '<td></td><td>รวม</td><td></td>' + ga.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(ga)) + '</td><td></td></tr></tbody></table>' +
-        (m && G.length > 1 ? '<p class="pj-ddtip">' + ic('fa-hand-pointer') + ' ลาก ' + ic('fa-grip-vertical') + ' เพื่อย้ายโครงการ (กิจกรรมย่อยย้ายตาม) · ลาก ' + ic('fa-grip-lines') + ' เพื่อเรียงกิจกรรมย่อยในโครงการเดียวกัน · บันทึกทันที</p>' : '') + '</div>';
+      var sumBar = '<div class="pj-gsum">รวมกลุ่ม <b>' + num(sum(ga)) + ' บาท</b>' + ga.map(function (x, i) { return x ? '<span class="pj-sc s' + i + '">' + esc(SS[i]) + ' ' + num(x) + '</span>' : ''; }).join('') + '</div>';
+      if (VW === 'C') {
+        h += '<div class="pj-cg"' + (m ? ' data-pj-cg="1"' : '') + '>' + G.map(function (p) {
+          var A = p.allocActs || [], ps = pSum(p);
+          return '<div class="pj-cc" data-pj-row="' + esc(p.id) + '"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '><div class="hd">' + (m ? '<span class="pj-dg" data-pj-drag="p" title="ลากเพื่อย้ายโครงการ">' + ic('fa-grip-vertical') + '</span>' : '') + (p.code ? '<span class="cd">' + esc(p.code) + '</span>' : '') + '<div class="tt"><b>' + esc(p.name) + '</b>' + (p.src === 'extra' ? '<span class="pj-tag">เพิ่มเติม</span>' : '') + '</div><div class="am"><b>' + num(sum(ps)) + '</b><small>บาท</small></div></div>' +
+            '<div class="ft">' + kp(p.kind) + schip(ps) + '<span class="ow">' + ic('fa-user') + ' ' + esc(p.owner || '–') + '</span></div>' +
+            (A.length ? '<ul>' + A.map(function (a, ai) { return '<li data-pj-of="' + esc(p.id) + '" data-pj-ai="' + ai + '">' + (m && A.length > 1 ? '<span class="pj-dg" data-pj-drag="a" title="ลากเพื่อเรียงกิจกรรมย่อย">' + ic('fa-grip-lines') + '</span>' : '') + '<span class="n">' + esc(a.n) + '</span><span class="a">' + num(sum(a.s)) + '</span></li>'; }).join('') + '</ul>' : '') + '</div>';
+        }).join('') + '</div>' + sumBar;
+      } else if (VW === 'B') {
+        h += '<div class="pj-tw2"><table class="pj-t pj-at pj-vb' + (m ? ' pj-dd' : '') + '"><thead><tr>' + (m ? '<th class="pj-dg"></th>' : '') + '<th>รหัส</th><th>โครงการ / กิจกรรม</th><th class="r">งบประมาณ</th><th>ผู้รับผิดชอบ</th></tr></thead><tbody>' +
+          G.map(function (p) {
+            var A = p.allocActs || [], ps = pSum(p);
+            return '<tr class="pr" data-pj-row="' + esc(p.id) + '"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '>' + dgP() + '<td class="cd">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + kp(p.kind) + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '</td><td class="r"><b>' + num(sum(ps)) + '</b><br>' + schip(ps) + '</td><td><small class="ow">' + esc(p.owner || '–') + '</small></td></tr>' +
+              A.map(function (a, ai) { return '<tr class="ac" data-pj-of="' + esc(p.id) + '" data-pj-ai="' + ai + '">' + dgA(A) + '<td></td><td class="nm2">' + esc(a.n) + kp(a.kind) + '</td><td class="r">' + num(sum(a.s)) + schip(a.s) + '</td><td><small class="ow">' + esc(a.who || '') + '</small></td></tr>'; }).join('');
+          }).join('') + '<tr class="tot">' + (m ? '<td></td>' : '') + '<td></td><td>รวมกลุ่ม</td><td class="r">' + num(sum(ga)) + '</td><td></td></tr></tbody></table></div>' + sumBar;
+      } else {
+        h += '<div class="pj-tw2"><table class="pj-t pj-at pj-va' + (m ? ' pj-dd' : '') + '"><thead><tr>' + (m ? '<th class="pj-dg"></th>' : '') + '<th>รหัส</th><th class="nmc">โครงการ / กิจกรรม</th>' + src.map(function (s, i) { return '<th class="r" title="' + esc(s) + '">' + esc(SS[i]) + '</th>'; }).join('') + '<th class="r">รวม</th></tr></thead><tbody>' +
+          G.map(function (p) {
+            var A = p.allocActs || [], ps = pSum(p);
+            return '<tr class="pr" data-pj-row="' + esc(p.id) + '"' + (m ? ' data-pj-alloc="' + esc(p.id) + '"' : '') + '>' + dgP() + '<td class="cd">' + esc(p.code || '–') + '</td><td><b>' + esc(p.name) + '</b>' + kp(p.kind) + (p.src === 'extra' ? ' <span class="pj-tag">เพิ่มเติม</span>' : '') + '<small class="ow">' + ic('fa-user') + ' ' + esc(p.owner || '–') + '</small></td>' + ps.map(function (x) { return cell(x, A.length); }).join('') + '<td class="r"><b>' + num(sum(ps)) + '</b></td></tr>' +
+              A.map(function (a, ai) { return '<tr class="ac" data-pj-of="' + esc(p.id) + '" data-pj-ai="' + ai + '">' + dgA(A) + '<td></td><td class="nm2">' + esc(a.n) + kp(a.kind) + (a.who && a.who !== p.owner ? '<small class="ow">' + esc(a.who) + '</small>' : '') + '</td>' + a.s.map(function (x) { return cell(x); }).join('') + '<td class="r">' + num(sum(a.s)) + '</td></tr>'; }).join('');
+          }).join('') + '<tr class="tot">' + (m ? '<td></td>' : '') + '<td></td><td>รวมกลุ่ม</td>' + ga.map(function (x) { return '<td class="r">' + num(x) + '</td>'; }).join('') + '<td class="r">' + num(sum(ga)) + '</td></tr></tbody></table></div>';
+      }
+      h += (m && G.length > 1 ? '<p class="pj-ddtip">' + ic('fa-hand-pointer') + ' ลาก ' + ic('fa-grip-vertical') + ' เพื่อย้ายโครงการ (กิจกรรมย่อยย้ายตาม) · ลาก ' + ic('fa-grip-lines') + ' เพื่อเรียงกิจกรรมย่อยในโครงการเดียวกัน · บันทึกทันที</p>' : '') + '</div>';
     });
     if (!L.length) h += '<div class="card pj-empty">' + ic('fa-table-list') + '<p>ยังไม่มีโครงการใน' + fiscalLabel(st.year) + '</p>' + (m ? '<small>เพิ่มทีละโครงการ หรือดาวน์โหลด "แบบฟอร์มนำเข้า" กรอกใน Excel แล้วนำเข้า</small>' : '') + '</div>';
     body.innerHTML = h;
@@ -696,6 +733,7 @@
     // 2.46.0: ภาพรวมงบประมาณ — ย่อ/ขยายกลุ่ม · ล้างข้อมูลทั้งหมด · ช่องลาก (ไม่เปิดหน้าต่างแก้)
     if (t.closest('[data-pj-drag]')) return;
     if ((b = t.closest('[data-pj-gt]'))) { var gk = b.getAttribute('data-pj-gt'); if (GOPEN[gk]) delete GOPEN[gk]; else GOPEN[gk] = 1; saveGOpen(); showBud(); return; }
+    if ((b = t.closest('[data-pj-vw]'))) { try { localStorage.setItem('pj:view', b.getAttribute('data-pj-vw')); } catch (x) { /* ข้าม */ } showBud(); return; }
     if ((b = t.closest('[data-pj-gall]'))) { var on = b.getAttribute('data-pj-gall') === '1'; GOPEN = {}; if (on) B.cfg.groups.concat([{ k: '' }]).forEach(function (g) { GOPEN[g.k] = 1; }); saveGOpen(); showBud(); return; }
     if (t.closest('[data-pj-clear]')) { clearPlan(); return; }
     if ((b = t.closest('[data-pj-open]'))) { openProject(b.getAttribute('data-pj-open')); return; }
