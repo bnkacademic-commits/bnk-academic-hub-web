@@ -57,3 +57,10 @@
 }
 /* 2.46.0: สีกรอบ */
 .qrs-op .sw0 { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border); }
+/* 2.46.1: หัวการ์ด */
+.qrs-hd { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.qrs-hdt { font-weight: 800; font-size: .88rem; } .qrs-hdt small { font-weight: 500; color: var(--text-muted); }
+.qrs-ems { margin-top: 6px; gap: 4px; }
+.qrs-em { width: 34px; height: 34px; border: 2px solid var(--border); border-radius: 9px; background: var(--surface); font-size: 1.15rem; line-height: 1; cursor: pointer; padding: 0; }
+.qrs-em.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+.qrs-ht { width: 100%; box-sizing: border-box; margin-bottom: 6px; }

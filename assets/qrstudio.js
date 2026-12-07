@@ -8,6 +8,8 @@
   var FCOLS = ['#7c3aed', '#0891b2', '#16a34a', '#2563eb', '#db2777', '#ea580c', '#0f172a']; // 2.46.0: สีกรอบ (แยกจากสี QR)
   var FRAMES = [['none', 'fa-regular fa-square', 'ไม่มี'], ['label', 'fa-solid fa-tag', 'ป้าย "สแกนเลย"'], ['card', 'fa-solid fa-id-card', 'การ์ดหัวกิจกรรม'], ['ticket', 'fa-solid fa-ticket', 'ตั๋ว']];
   var LOGOS = [['none', 'ไม่มี'], ['web', 'ไอคอนเว็บ'], ['school', 'ตราโรงเรียน'], ['emoji', 'อีโมจิ'], ['custom', 'อัปโหลดเอง']];
+  var HEMO = ['📂', '🏫', '🏆', '🎓', '📚', '🔬', '🎨', '🎵', '⚽', '🏃', '🎄', '🎉', '📸', '🏅', '⭐', '💡', '🌱', '❤️', '📅', '✏️'];
+  var HPATS = [['', 'ไม่มีลาย'], ['dots', 'จุด'], ['stripe', 'แถบ'], ['snow', 'หิมะ'], ['wave', 'คลื่น'], ['confetti', 'พลุ']];
   var DOTS = [['sq', '■ เหลี่ยม'], ['soft', '▢ มน'], ['round', '● กลม']], EYES = [['sq', 'เหลี่ยม'], ['round', 'มน'], ['circle', 'กลม']];
   var WEB_ICON = 'icons/app-events-192.png', SCHOOL_ICON = 'assets/school-logo.png';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -61,10 +63,15 @@
     }
     g.restore();
   }
+  // 2.46.1: ไอคอนหัวการ์ด — ภาพ (ไอคอนเว็บ / ตรา / อัปโหลด) ในกรอบขาวมน หรืออีโมจิ
+  function hdIcon(g, ax, base, size, R, align) {
+    if (R.hdImg) { var s = size, l = align === 'right' ? ax - s : align === 'center' ? ax - s / 2 : ax, tp = base - s * 0.85, pd = s * 0.07; g.fillStyle = '#fff'; rr(g, l - pd, tp - pd, s + pd * 2, s + pd * 2, s * 0.22); g.fill(); g.save(); rr(g, l, tp, s, s, s * 0.18); g.clip(); g.drawImage(R.hdImg, l, tp, s, s); g.restore(); return; }
+    if (R.emoji) { g.font = Math.round(size) + 'px ' + EMO; g.textAlign = align; g.fillStyle = '#fff'; g.fillText(R.emoji, ax, base); g.textAlign = 'left'; }
+  }
   function headText(g, x, y, w, h, R, big) {
     g.fillStyle = '#fff'; g.textAlign = 'left';
     g.globalAlpha = 0.92; fitText(g, R.school, w * 0.72, Math.round(h * 0.085 * big), 700); g.fillText(R.school, x + w * 0.055, y + h * 0.2); g.globalAlpha = 1;
-    if (!R.coverImg && R.emoji) { g.font = Math.round(h * 0.34) + 'px ' + EMO; g.textAlign = 'right'; g.fillText(R.emoji, x + w * 0.95, y + h * 0.48); g.textAlign = 'left'; }
+    hdIcon(g, x + w * 0.95, y + h * 0.48, h * 0.34, R, 'right');
     fitText(g, R.title, w * 0.9, Math.round(h * 0.2 * big), 800); g.fillText(R.title, x + w * 0.055, y + h * 0.72);
     if (R.sub) { fitText(g, R.sub, w * 0.9, Math.round(h * 0.095 * big), 500); g.fillText(R.sub, x + w * 0.055, y + h * 0.88); }
   }
@@ -85,7 +92,7 @@
       g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(960, 0, 34, 0, 7); g.arc(960, TH, 34, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
       g.setLineDash([14, 12]); g.strokeStyle = '#cbd5e1'; g.lineWidth = 4; g.beginPath(); g.moveTo(960, 44); g.lineTo(960, TH - 44); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.globalAlpha = 0.92; fitText(g, R.school, 860, 30, 700); g.fillText(R.school, 60, 80); g.globalAlpha = 1;
-      if (!R.coverImg && R.emoji) { g.font = '110px ' + EMO; g.fillText(R.emoji, 60, 240); }
+      hdIcon(g, 60, 240, 110, R, 'left');
       fitText(g, R.tTitle || R.title, 860, 72, 800); g.fillText(R.tTitle || R.title, 60, 370); fitText(g, R.tSub || R.sub, 860, 36, 500); g.fillText(R.tSub || R.sub, 60, 430);
       if (R.due) { fitText(g, R.due, 860, 34, 800); g.fillText(R.due, 60, 520); }
       drawQR(g, 1010, 60, 440, st, R); g.fillStyle = '#0f172a'; g.textAlign = 'center'; fitText(g, cap, 440, 36, 800); g.fillText(cap, 1230, 568); return cv;
@@ -110,7 +117,7 @@
   function renderPost(st, R) {
     var W = 1080, cv = document.createElement('canvas'); cv.width = cv.height = W; var g = cv.getContext('2d');
     headBg(g, 0, 0, W, W, R); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, W, W); g.fillStyle = '#fff'; g.textAlign = 'center';
-    if (!R.coverImg && R.emoji) { g.font = '110px ' + EMO; g.fillText(R.emoji, W / 2, 175); }
+    hdIcon(g, W / 2, 175, 110, R, 'center');
     g.globalAlpha = 0.92; fitText(g, R.school, W - 160, 32, 700); g.fillText(R.school, W / 2, 245); g.globalAlpha = 1;
     fitText(g, R.tTitle || R.title, W - 120, 78, 800); g.fillText(R.tTitle || R.title, W / 2, 335); fitText(g, R.tSub || R.sub, W - 160, 36, 500); g.fillText(R.tSub || R.sub, W / 2, 392);
     var S = 420; g.fillStyle = '#fff'; rr(g, (W - S) / 2 - 24, 440, S + 48, S + 48, 34); g.fill(); drawQR(g, (W - S) / 2, 464, S, Object.assign({}, st, { frame: 'none' }), R);
@@ -127,16 +134,18 @@
     var H = o.head || {}, T = o.targets || [], cur = T.filter(function (t) { return t.key === o.start; })[0] || T[0], sub = 0;
     var color = H.color || '#2563eb', last = null; try { last = JSON.parse(localStorage.getItem('qrs:last') || 'null'); } catch (e) { last = null; }
     // 2.46.0: ค่าเริ่มต้น กรอบม่วง · QR ดำ · ไม่ไล่สี — แบบที่ "จำ" ไว้ก่อนหน้านี้คงสี QR เดิม (กรอบเริ่มเป็นม่วง)
-    var DEF = { frame: 'card', logo: 'web', col: '#0f172a', fcol: '#7c3aed', grad: 0, dot: 'soft', eye: 'round', cap: '', lg: '' };
+    var DEF = { frame: 'card', logo: 'web', col: '#0f172a', fcol: '#7c3aed', grad: 0, dot: 'soft', eye: 'round', cap: '', lg: '', hi: 'emoji', he: '', hlg: '', hbg: 'auto', hp: 'def', himg: '', ht: '', hs: '', hk: '' }; // 2.46.1: h* = หัวการ์ด
     if (last && !last.fcol) last = null; // แบบล่าสุดจากเวอร์ชันก่อน (สีตามงาน + ไล่สี) — เริ่มใหม่ตามค่าเริ่มต้นใหม่
     var st = Object.assign({}, DEF, last || {}, o.style || {}); delete st.evc;
     if (!st.fcol) st.fcol = DEF.fcol;
     function fc() { return st.fcol === 'ev' ? color : st.fcol; }
-    var webIcon = o.webIcon || WEB_ICON; var RES = { web: await img(webIcon), school: await img(SCHOOL_ICON), custom: st.lg ? await img(st.lg) : null, cover: H.cover ? await img(H.cover, true) : null };
+    var webIcon = o.webIcon || WEB_ICON; var RES = { web: await img(webIcon), school: await img(SCHOOL_ICON), custom: st.lg ? await img(st.lg) : null, hlg: st.hlg ? await img(st.hlg) : null, hbg: st.himg ? await img(st.himg) : null, cover: H.cover ? await img(H.cover, true) : null };
     var m = document.createElement('div'); m.className = 'modal-backdrop qrs';
     function R() {
       var t = cur, it = t.items && t.items[sub];
-      return { url: it ? it.url : t.url, color: fc(), pat: H.pat || '', coverImg: RES.cover, emoji: H.emoji || '', school: H.school || 'กิจกรรมโรงเรียน', title: H.title || t.label, sub: H.sub || '',
+      var cvI = st.hbg === 'custom' ? RES.hbg : st.hbg === 'none' ? null : RES.cover;
+      return { url: it ? it.url : t.url, color: fc(), pat: st.hp === 'def' ? H.pat || '' : st.hp, coverImg: cvI, emoji: st.hi === 'emoji' ? st.he || (cvI ? '' : H.emoji || '') : '', hdImg: st.hi === 'web' ? RES.web : st.hi === 'school' ? RES.school : st.hi === 'custom' ? RES.hlg : null,
+        school: st.hk || H.school || 'กิจกรรมโรงเรียน', title: st.ht || H.title || t.label, sub: st.hs || H.sub || '',
         tTitle: it ? it.label : t.title || '', tSub: it ? (H.title || '') : t.title ? H.title : '', due: it ? it.due || '' : t.due || '', tag: it ? 'รับสมัคร: ' + it.label : t.tag || '', tagCol: t.color, meta: it ? it.meta || '' : t.meta || '', hint: t.hint || '', cap: t.cap || 'สแกนเลย',
         logoImg: st.logo === 'web' ? RES.web : st.logo === 'school' ? RES.school : st.logo === 'custom' ? RES.custom : null };
     }
@@ -155,7 +164,12 @@
         '<label>สี QR</label><div class="qrs-row qrs-sw">' + COLS.map(function (c) { return '<button type="button" class="sw' + (st.col === c ? ' on' : '') + '" data-col="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + (COLS.indexOf(st.col) === -1 ? '<button type="button" class="sw on" data-col="' + esc(st.col) + '" style="background:' + esc(st.col) + '" title="' + esc(st.col) + '"></button>' : '') + opt(st.grad, 'data-grad', ic('fa-droplet') + ' ไล่สี') + opt(false, 'data-colf', ic('fa-link') + ' ใช้สีเดียวกับกรอบ') + '</div>' +
         (lum(st.col) > 0.18 ? '<p class="qrs-warn">' + ic('fa-triangle-exclamation') + ' สีอ่อนเกินไป มือถืออาจสแกนไม่ติด</p>' : '') +
         '<label>รูปจุด</label><div class="qrs-row">' + DOTS.map(function (d) { return opt(st.dot === d[0], 'data-dot="' + d[0] + '"', d[1]); }).join('') + '</div>' +
-        '<label>มุม (ตา QR)</label><div class="qrs-row">' + EYES.map(function (d) { return opt(st.eye === d[0], 'data-eye="' + d[0] + '"', d[1]); }).join('') + '</div>';
+        '<label>มุม (ตา QR)</label><div class="qrs-row">' + EYES.map(function (d) { return opt(st.eye === d[0], 'data-eye="' + d[0] + '"', d[1]); }).join('') + '</div>' +
+        '<div class="qrs-hd"><div class="qrs-hdt">' + ic('fa-id-card') + ' หัวการ์ด <small>(กรอบการ์ด / ตั๋ว · โปสเตอร์ · ภาพโพสต์)</small></div>' +
+        '<label>ไอคอนหัวการ์ด</label><div class="qrs-row">' + [['none', 'ไม่มี'], ['emoji', 'อีโมจิ'], ['web', 'ไอคอนเว็บ'], ['school', 'ตราโรงเรียน'], ['custom', 'อัปโหลดเอง']].map(function (x) { var pic = x[0] === 'web' ? '<img src="' + webIcon + '" alt="">' : x[0] === 'school' ? '<img src="' + SCHOOL_ICON + '" alt="">' : x[0] === 'custom' ? (st.hlg ? '<img src="' + st.hlg + '" alt="">' : ic('fa-upload')) : ''; return opt(st.hi === x[0], 'data-hi="' + x[0] + '"', pic + ' ' + x[1]); }).join('') + '</div>' +
+        (st.hi === 'emoji' ? '<div class="qrs-row qrs-ems">' + (H.emoji ? [H.emoji] : []).concat(HEMO).filter(function (e, i, a) { return a.indexOf(e) === i; }).map(function (e) { var on = (st.he || H.emoji) === e; return '<button type="button" class="qrs-em' + (on ? ' on' : '') + '" data-he="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div>' : '') +
+        '<label>พื้นหลังหัว</label><div class="qrs-row">' + [['def', 'ตามหน้า']].concat(HPATS).map(function (x) { return opt(st.hbg !== 'custom' && st.hp === x[0], 'data-hp="' + x[0] + '"', x[1]); }).join('') + '</div>' +
+        '<div class="qrs-row" style="margin-top:6px">' + (RES.cover ? opt(st.hbg === 'auto', 'data-hbg="auto"', ic('fa-image') + ' ภาพปกของงาน') + opt(st.hbg === 'none', 'data-hbg="none"', 'ไม่ใช้ภาพปก') : '') + opt(st.hbg === 'custom', 'data-hbg="custom"', (st.himg ? '<img src="' + st.himg + '" alt="" style="width:36px">' : ic('fa-upload')) + ' อัปโหลดภาพพื้นหลัง') + '</div></div>';
     }
     function paint() {
       m.innerHTML = '<div class="modal-box qrs-box"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3>' + ic('fa-qrcode') + ' แชร์ / QR' + (o.title ? ' — ' + esc(o.title) : '') + '</h3>' +
@@ -166,6 +180,8 @@
           '<details class="qrs-cz" open><summary>' + ic('fa-palette') + ' ปรับแต่ง QR</summary><div id="qrsRows">' + rowsHtml() + '</div>' +
             '<input type="file" accept="image/png,image/jpeg,image/webp" data-lgf hidden>' +
             '<label>ข้อความใต้ QR</label><input type="text" class="qrs-cap" maxlength="60" placeholder="' + esc(R().cap) + '" value="' + esc(st.cap) + '">' +
+            '<label>ข้อความหัวการ์ด</label><input type="text" class="qrs-ht" data-hk="ht" maxlength="120" placeholder="' + esc(H.title || cur.label || 'ชื่อหัว') + '" value="' + esc(st.ht) + '"><input type="text" class="qrs-ht" data-hk="hs" maxlength="120" placeholder="' + esc(H.sub || 'บรรทัดรอง') + '" value="' + esc(st.hs) + '"><input type="text" class="qrs-ht" data-hk="hk" maxlength="120" placeholder="' + esc(H.school || 'บรรทัดเล็กด้านบน') + '" value="' + esc(st.hk) + '">' +
+            '<input type="file" accept="image/png,image/jpeg,image/webp" data-hlgf hidden><input type="file" accept="image/png,image/jpeg,image/webp" data-hbgf hidden>' +
             '<p class="qrs-ok">' + ic('fa-circle-check') + ' QR ระดับทนทานสูง · ไอคอนกลางจำกัดขนาดให้สแกนติด</p>' +
           '</details>' +
         '</div></div>' +
@@ -199,12 +215,16 @@
       if ((b = t.closest('[data-fr]'))) { st.frame = b.getAttribute('data-fr'); return upd(); }
       if ((b = t.closest('[data-lg]'))) { var v = b.getAttribute('data-lg'); if (v === 'custom' && !st.lg) { m.querySelector('[data-lgf]').click(); return; } st.logo = v; return upd(); }
       if ((b = t.closest('[data-col]'))) { st.col = b.getAttribute('data-col'); return upd(); }
+      if ((b = t.closest('[data-hi]'))) { var hv = b.getAttribute('data-hi'); if (hv === 'custom' && !st.hlg) { m.querySelector('[data-hlgf]').click(); return; } st.hi = hv; return upd(); }
+      if ((b = t.closest('[data-he]'))) { st.he = b.getAttribute('data-he'); return upd(); }
+      if ((b = t.closest('[data-hp]'))) { st.hp = b.getAttribute('data-hp'); if (st.hbg === 'custom') st.hbg = 'none'; return upd(); }
+      if ((b = t.closest('[data-hbg]'))) { var bv = b.getAttribute('data-hbg'); if (bv === 'custom' && !st.himg) { m.querySelector('[data-hbgf]').click(); return; } st.hbg = bv; return upd(); }
       if ((b = t.closest('[data-fcol]'))) { st.fcol = b.getAttribute('data-fcol'); return upd(); }
       if (t.closest('[data-colf]')) { st.col = dark(fc()); return upd(); } // สี QR = สีกรอบ (ทำให้เข้มพอสแกนติด)
       if (t.closest('[data-grad]')) { st.grad = st.grad ? 0 : 1; return upd(); }
       if ((b = t.closest('[data-dot]'))) { st.dot = b.getAttribute('data-dot'); return upd(); }
       if ((b = t.closest('[data-eye]'))) { st.eye = b.getAttribute('data-eye'); return upd(); }
-      if (t.closest('[data-reset]')) { st = Object.assign({}, DEF); return upd(); }
+      if (t.closest('[data-reset]')) { st = Object.assign({}, DEF); m.querySelectorAll('.qrs-ht').forEach(function (x) { x.value = ''; }); return upd(); }
       if (t.closest('[data-copy]')) { try { await navigator.clipboard.writeText(R().url); showToast('คัดลอกลิงก์แล้ว'); } catch (x) { showToast('คัดลอกไม่ได้ — กดค้างที่ลิงก์เพื่อคัดลอก', true); } return; }
       var nm = (o.title || 'QR') + ' — ' + cur.label + (cur.items && cur.items[sub] ? ' ' + cur.items[sub].label : '');
       if (t.closest('[data-png]')) return save(renderQr(st, R()), 'QR ' + nm);
@@ -220,6 +240,19 @@
     m.addEventListener('change', async function (e) {
       var t = e.target;
       if (t.matches('[data-it]')) { sub = +t.value || 0; return updTarget(); }
+      if (t.matches('[data-hlgf]') && t.files[0]) {
+        var hi = await img(URL.createObjectURL(t.files[0])); if (!hi) { showToast('อ่านไฟล์ภาพไม่ได้', true); return; }
+        var hc = document.createElement('canvas'); hc.width = hc.height = 160; var hg = hc.getContext('2d'), hs2 = Math.min(hi.width, hi.height); hg.drawImage(hi, (hi.width - hs2) / 2, (hi.height - hs2) / 2, hs2, hs2, 0, 0, 160, 160);
+        var hu = hc.toDataURL('image/png'); if (hu.length > 38000) hu = hc.toDataURL('image/jpeg', 0.85);
+        st.hlg = hu; st.hi = 'custom'; RES.hlg = await img(hu); t.value = ''; return upd();
+      }
+      if (t.matches('[data-hbgf]') && t.files[0]) { /* ภาพพื้นหลังหัว: ตัดกลางภาพเป็นแถบ 3:1 · ย่อไม่เกินราว 60KB */
+        var bi = await img(URL.createObjectURL(t.files[0])); if (!bi) { showToast('อ่านไฟล์ภาพไม่ได้', true); return; }
+        var bw = Math.min(bi.width, bi.height * 3), bh = bw / 3, bc = document.createElement('canvas'); bc.width = 900; bc.height = 300; bc.getContext('2d').drawImage(bi, (bi.width - bw) / 2, (bi.height - bh) / 2, bw, bh, 0, 0, 900, 300);
+        var q = 0.85, bu = bc.toDataURL('image/jpeg', q); while (bu.length > 60000 && q > 0.35) { q -= 0.1; bu = bc.toDataURL('image/jpeg', q); }
+        if (bu.length > 60000) { bc.width = 600; bc.height = 200; bc.getContext('2d').drawImage(bi, (bi.width - bw) / 2, (bi.height - bh) / 2, bw, bh, 0, 0, 600, 200); bu = bc.toDataURL('image/jpeg', 0.6); }
+        st.himg = bu; st.hbg = 'custom'; RES.hbg = await img(bu); t.value = ''; return upd();
+      }
       if (t.matches('[data-lgf]') && t.files[0]) {
         var im = await img(URL.createObjectURL(t.files[0])); if (!im) { showToast('อ่านไฟล์ภาพไม่ได้', true); return; }
         var c = document.createElement('canvas'); c.width = c.height = 160; var g = c.getContext('2d'), s = Math.min(im.width, im.height); g.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 160, 160);
@@ -227,7 +260,7 @@
         st.lg = u; st.logo = 'custom'; RES.custom = await img(u); t.value = ''; upd();
       }
     });
-    m.addEventListener('input', function (e) { if (e.target.matches('.qrs-cap')) { st.cap = e.target.value; prev(); } });
+    m.addEventListener('input', function (e) { if (e.target.matches('.qrs-cap')) { st.cap = e.target.value; prev(); } if (e.target.matches('.qrs-ht')) { st[e.target.getAttribute('data-hk')] = e.target.value; prev(); } });
     document.body.appendChild(m); paint(); showModalEl(m);
   }
   window.QrStudio = { open: open, dark: dark };
