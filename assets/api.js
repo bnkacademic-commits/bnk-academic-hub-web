@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.47.0';
-var APP_VERSION = '2.47.0.071226';
+var WORKER_MIN_VERSION = '2.48.0';
+var APP_VERSION = '2.48.0.111226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -188,7 +188,11 @@ function deviceInfo() {
   else if (/Mac OS X|Macintosh/.test(ua)) o = 'macOS'; else if (/CrOS/.test(ua)) o = 'ChromeOS'; else if (/Linux/.test(ua)) o = 'Linux';
   var kind = ipad || (/Android/.test(ua) && !/Mobile/.test(ua)) || /Tablet/i.test(ua) ? 'tablet' : (/Mobi|iPhone|Android/i.test(ua) ? 'mobile' : 'desktop');
   if (/HUAWEI|HarmonyOS/i.test(ua) && o === 'Android') o = 'Huawei';
-  return { label: b + (o ? ' · ' + o : ''), kind: kind };
+  return { label: b + (o ? ' · ' + o : ''), kind: kind, id: deviceId() };
+}
+// 2.48.0: รหัสเครื่อง (สุ่ม จำในเบราว์เซอร์) — ใช้นับการกรอกรหัสผิดแยกเครื่อง (ใช้เน็ตโรงเรียนร่วมกันก็ไม่ต้องรอไปด้วย)
+function deviceId() {
+  try { var k = 'bnkah_dev_id', v = localStorage.getItem(k); if (!v || v.length < 16) { v = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); localStorage.setItem(k, v); } return v; } catch (e) { return ''; }
 }
 
 // ---------- เซสชันหมดเวลาอัตโนมัติเมื่ออยู่ในระบบครบ 1 ชั่วโมง ----------
@@ -2996,6 +3000,7 @@ var NOTIF_KIND = {
   due_soon: ['fa-clock', '#d97706'], due_today: ['fa-calendar-day', '#ea580c'], due_late: ['fa-hourglass-end', '#dc2626'],
   activity_new: ['fa-flag', '#16a34a'], activity_soon: ['fa-flag', '#0d9488'], // 1.81: กิจกรรม
   att_missing: ['fa-clipboard-check', '#7c3aed'], hr_missing: ['fa-book-open', '#0891b2'], // 1.91: เว็บเช็คชื่อ
+  security: ['fa-shield-halved', '#dc2626'], // 2.48.0: กรอกรหัสผิดหลายครั้ง (ผู้ดูแลระบบสูงสุด)
   sup_date: ['fa-chalkboard-user', '#7c3aed'], sup_duty: ['fa-clipboard-check', '#7c3aed'], sup_sat: ['fa-face-smile', '#f59e0b'], sup_pick: ['fa-hand-pointer', '#7c3aed'] /* 2.02.6 เลือกคาบนิเทศ */, care_late: ['fa-user-clock', '#c8102e'] /* 2.03.0 */, leave_req: ['fa-plane-departure', '#7c3aed'], leave_ok: ['fa-circle-check', '#16a34a'], leave_no: ['fa-circle-xmark', '#dc2626'], leave_doc: ['fa-file-circle-exclamation', '#ea580c'] /* 2.16.0 */, rt_req: ['fa-person-running', '#0891b2'], rt_ok: ['fa-circle-check', '#16a34a'], sub_job: ['fa-people-arrows', '#7c3aed'], sub_cancel: ['fa-calendar-xmark', '#64748b'], sub_ev: ['fa-file-arrow-up', '#d97706'], rt_no: ['fa-circle-xmark', '#dc2626'] /* 2.17.0 */ // 1.98: นิเทศการสอน · 1.98.4 แบบความพึงพอใจพร้อมทำ
 };
 var _notifCovers = {}; // 1.85.2: รูปปกอัลบั้มในกระดิ่ง

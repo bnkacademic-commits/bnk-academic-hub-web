@@ -6238,3 +6238,6 @@ body.login-page .login-wrap { justify-content: center; }
 .jd-dash:hover .jdd-go { background: #92400e; }
 [data-theme="dark"] .jd-dash { background: rgba(245, 158, 11, .14); border-color: #78350f; color: #fcd34d; }
 @media (max-width: 520px) { .jd-dash { flex-wrap: wrap; } .jd-dash .jdd-go { width: 100%; text-align: center; } }
+/* 2.48.0: รอก่อนลองเข้าสู่ระบบใหม่ */
+#loginBtn.login-wait, #loginBtn.login-wait:hover { background: #cbd5e1; border-color: #cbd5e1; color: #475569; box-shadow: none; cursor: not-allowed; opacity: 1; }
+[data-theme="dark"] #loginBtn.login-wait { background: #334155; border-color: #334155; color: #cbd5e1; }

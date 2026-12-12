@@ -96,8 +96,26 @@
       } catch (err) {
         errorBox.textContent = err.message;
         errorBox.hidden = false;
+        var m = /^LOGIN_WAIT:(\d+)$/.exec(String(err.code || ''));
+        if (m) { loginWait(+m[1]); return; }
         loginBtn.disabled = false;
         loginBtn.textContent = 'เข้าสู่ระบบ';
       }
     });
+    // 2.48.0: กรอกผิดหลายครั้ง — ปุ่มเทา นับถอยหลังจนลองใหม่ได้ (จำเวลาไว้ รีเฟรชหน้าแล้วยังนับต่อ)
+    var waitT = null;
+    function fmtWait(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+    function loginWait(sec) {
+      var until = Date.now() + sec * 1000; try { localStorage.setItem('bnkah_login_wait', String(until)); } catch (e) { /* ข้าม */ }
+      clearInterval(waitT); loginBtn.disabled = true; loginBtn.classList.add('login-wait');
+      var tick = function () {
+        var left = Math.ceil((until - Date.now()) / 1000);
+        if (left <= 0) { clearInterval(waitT); loginBtn.disabled = false; loginBtn.classList.remove('login-wait'); loginBtn.textContent = 'เข้าสู่ระบบ'; errorBox.hidden = true; try { localStorage.removeItem('bnkah_login_wait'); } catch (e) { /* ข้าม */ } return; }
+        loginBtn.innerHTML = '<i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> ลองใหม่ได้ใน ' + fmtWait(left);
+      };
+      tick(); waitT = setInterval(tick, 1000);
+    }
+    // เปลี่ยนชื่อผู้ใช้ = เลิกนับถอยหลัง (การรอนับแยกตามชื่อผู้ใช้)
+    usernameInput.addEventListener('input', function () { if (!waitT || !loginBtn.classList.contains('login-wait')) return; clearInterval(waitT); waitT = null; loginBtn.disabled = false; loginBtn.classList.remove('login-wait'); loginBtn.textContent = 'เข้าสู่ระบบ'; errorBox.hidden = true; try { localStorage.removeItem('bnkah_login_wait'); } catch (e) { /* ข้าม */ } });
+    try { var wu = +localStorage.getItem('bnkah_login_wait') || 0; if (wu > Date.now()) { errorBox.textContent = 'กรอกผิดหลายครั้ง กรุณารอสักครู่'; errorBox.hidden = false; loginWait(Math.ceil((wu - Date.now()) / 1000)); } } catch (e) { /* ข้าม */ }
   
