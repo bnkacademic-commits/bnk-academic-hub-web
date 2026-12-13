@@ -502,3 +502,9 @@ table.cv-st tr.add td .btn { margin-right: 4px; }
   .ttx-gc { margin-left: 0; grid-template-columns: repeat(2, 1fr); }
   .ttx-row.ttx-sub, .ttx-warn { padding-left: 0; }
 }
+
+.ttx-pnav { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.ttx-pnav[hidden] { display: none; }
+.ttx-psel { flex: 1; min-width: 0; }
+.ttx-pb { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface, #fff); color: var(--text); cursor: pointer; }
+.ttx-pb:disabled { opacity: .35; cursor: default; }

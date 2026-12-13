@@ -49,6 +49,18 @@
 
   // ---------- วาด 1 หน้า / 1 การ์ด (HTML ขนาดจริงเป็น px · html2canvas แปลงเป็นรูป) ----------
   function colorOf(o, g) { var p = PRESETS[o.preset] || PRESETS.pastel, ix = groupIx(g), nm = GROUPS[ix][0]; return (o.groups && o.groups[nm]) || p.c[ix]; }
+  // 2.48.6: ไม่ตัดชื่อ — เลือกขนาดตัวอักษรให้พอดีช่อง (ไม่เกิน maxL บรรทัด) · กว้างของตัวอักษรไทยโดยประมาณ 0.56 เท่าของขนาด
+  function tlen(t) { return String(t || '').replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length; } // นับเฉพาะตัวที่กินที่ (ไม่นับสระบน/ล่าง วรรณยุกต์)
+  function fitFs(text, w, sizes, maxL) { var n = tlen(text), W = Math.max(10, w), i; for (i = 0; i < sizes.length; i++) if (n * sizes[i] * 0.6 <= W) return sizes[i]; for (i = 0; i < sizes.length; i++) if (Math.ceil(n * sizes[i] * 0.6 / W) <= maxL) return sizes[i]; return sizes[sizes.length - 1]; } // พอดี 1 บรรทัดก่อน ไม่ได้ค่อยยอม 2 บรรทัด
+  // คาบกิจกรรม 2 บรรทัด เช่น พัฒนา/ผู้เรียน · คุณธรรม/จริยธรรม · เพื่อ/สังคม · ต้าน/ทุจริต
+  var ACT2 = [[/^พัฒนาผู้เรียน/, 'พัฒนา', 'ผู้เรียน'], [/^คุณธรรมจริยธรรม/, 'คุณธรรม', 'จริยธรรม'], [/^คุณธรรม\s*จริยธรรม/, 'คุณธรรม', 'จริยธรรม'], [/^เพื่อสังคม/, 'เพื่อ', 'สังคม'], [/^ต้านทุจริต/, 'ต้าน', 'ทุจริต'], [/^ลูกเสือ/, 'ลูกเสือ', 'เนตรนารี'], [/^แนะแนว/, 'แนะแนว', '']];
+  function actLines(name) {
+    var x = String(name || '').replace(/^กิจกรรม\s*/, '').trim() || String(name || '');
+    for (var i = 0; i < ACT2.length; i++) if (ACT2[i][0].test(x)) return ACT2[i][2] ? [ACT2[i][1], ACT2[i][2]] : [ACT2[i][1]];
+    if (x.length <= 7) return [x];
+    var sp = x.indexOf(' '); if (sp > 0) return [x.slice(0, sp), x.slice(sp + 1)];
+    var h = Math.ceil(x.length / 2); return [x.slice(0, h), x.slice(h)];
+  }
   function covered(cells, d, p) { for (var i = 0; i < cells.length; i++) { var x = cells[i]; if (x.d === d && p > x.p && p < x.p + x.len) return true; } return false; }
   function cellAt(cells, d, p) { for (var i = 0; i < cells.length; i++) { var x = cells[i]; if (x.d === d && x.p === p) return x; } return null; }
 
@@ -68,7 +80,7 @@
   }
 
   function gridHtml(it, o, small) {
-    var bw = o.bw, cells = it.cells, H = small ? 25 : 86, gap = small ? 1.5 : 3;
+    var bw = o.bw, cells = it.cells, H = small ? 25 : rowH(it), gap = small ? 1.5 : 3, CW = small ? 29 : 113; // ความกว้างโดยประมาณของ 1 คาบ (px)
     var h = '<table style="border-collapse:separate;border-spacing:' + gap + 'px;width:100%;table-layout:fixed"><colgroup><col style="width:' + (small ? 22 : 82) + 'px">';
     for (var p = 1; p <= 8; p++) { h += '<col>'; if (p === 4) h += '<col style="width:' + (small ? 8 : 36) + 'px">'; }
     h += '</colgroup><tr><th></th>';
@@ -83,12 +95,13 @@
         if (!covered(cells, d, p)) {
           var x = cellAt(cells, d, p), cs = x ? x.len : 1, base = 'height:' + H + 'px;border-radius:' + (small ? 4 : 8) + 'px;text-align:center;vertical-align:middle;overflow:hidden;padding:' + (small ? '0 1px' : '2px 4px') + ';';
           if (!x) h += '<td style="' + base + (bw ? 'border:1px dashed #bdbdbd' : 'background:#ffffff;border:1px solid #eef2f7') + '"></td>';
-          else if (x.act) h += '<td colspan="' + cs + '" style="' + base + 'background:url(' + stripe(bw) + ');' + (bw ? 'border:1px solid #888;color:#000' : 'color:#475569') + ';font-size:' + (small ? 6.5 : 12) + 'px;line-height:1.25;font-weight:600">' + (small ? esc(cutS(x.name.replace(/^กิจกรรม\s*/, '') || x.name, 7)) : (/^กิจกรรม/.test(x.name) ? esc(cutS(x.name, 26)).replace(/^กิจกรรม\s*/, 'กิจกรรม<br>') : 'กิจกรรม<br>' + esc(cutS(x.name, 22)))) + '</td>';
+          else if (x.act) { var al = actLines(x.name); h += '<td colspan="' + cs + '" style="' + base + 'background:url(' + stripe(bw) + ');' + (bw ? 'border:1px solid #888;color:#000' : 'color:#475569') + ';font-size:' + (small ? fitFs(al[0], CW * cs, [6.5, 6, 5.5], 1) : 12) + 'px;line-height:1.2;font-weight:600;word-break:break-word">' + (small ? al.map(esc).join('<br>') : 'กิจกรรม<br>' + al.map(esc).join(al.length > 1 && cs > 1 ? '' : '<br>')) + '</td>'; }
           else {
             var bg = bw ? '#ffffff' : colorOf(o.colors, x.group), dark = !bw && lum(bg) < 0.4, fg = dark ? '#ffffff' : (bw ? '#000000' : '#0f172a'), fg2 = dark ? 'rgba(255,255,255,.85)' : (bw ? '#222' : '#475569');
             var bd = bw ? 'border:' + (small ? 1 : 1.3) + 'px solid #000;' : (o.colors.preset === 'none' && !(o.colors.groups || {})[GROUPS[groupIx(x.group)][0]] ? 'border:1px solid #94a3b8;' : '');
-            if (small) h += '<td colspan="' + cs + '" style="' + base + bd + 'background:' + bg + ';color:' + fg + ';line-height:1.15"><div style="font-size:7.5px;font-weight:700">' + esc(x.code || cutS(x.name, 6)) + '</div><div style="font-size:6.5px;color:' + fg2 + '">' + esc(cutS(x.whoShort, 9)) + '</div></td>';
-            else h += '<td colspan="' + cs + '" style="' + base + bd + 'background:' + bg + ';color:' + fg + ';line-height:1.3"><div style="font-size:14.5px;font-weight:700">' + esc(x.code || '') + '</div><div style="font-size:11px;color:' + fg2 + '">' + esc(cutS(x.name, cs > 1 ? 34 : 17)) + '</div><div style="font-size:12.5px;font-weight:700;margin-top:2px">' + esc(cutS(x.who, cs > 1 ? 40 : 18)) + (cs > 1 ? ' <span style="font-weight:400;font-size:10.5px">(' + cs + ' คาบ)</span>' : '') + '</div></td>';
+            var ww = CW * cs, wb = 'word-break:break-word;overflow-wrap:anywhere';
+            if (small) { var cf = fitFs(x.code || x.name, ww, [7.5, 7, 6.5], 1), wf = fitFs(x.whoShort, ww, [6.5, 6, 5.5, 5], 2); h += '<td colspan="' + cs + '" style="' + base + bd + 'background:' + bg + ';color:' + fg + ';line-height:1.12"><div style="font-size:' + cf + 'px;font-weight:700">' + esc(x.code || x.name) + '</div><div style="font-size:' + wf + 'px;color:' + fg2 + ';' + wb + '">' + esc(x.whoShort) + '</div></td>'; }
+            else { var nf = fitFs(x.name, ww - 8, [11, 10, 9.5, 9], 2), whf = fitFs(x.who, ww - 8, [12.5, 11.5, 10.5, 10], 2), lh = (nf < 10 || whf < 11) ? 1.18 : 1.25; h += '<td colspan="' + cs + '" style="' + base + bd + 'background:' + bg + ';color:' + fg + ';line-height:' + lh + '"><div style="font-size:14px;font-weight:700">' + esc(x.code || '') + '</div><div style="font-size:' + nf + 'px;color:' + fg2 + ';' + wb + '">' + esc(x.name) + '</div><div style="font-size:' + whf + 'px;font-weight:700;margin-top:1px;' + wb + '">' + esc(x.who) + (cs > 1 ? ' <span style="font-weight:400;font-size:10px">(' + cs + ' คาบ)</span>' : '') + '</div></td>'; }
           }
         }
         if (p === 4 && d === 1) h += '<td rowspan="5" style="text-align:center;vertical-align:middle;border-radius:' + (small ? 3 : 8) + 'px;' + (bw ? 'border-left:1px solid #999;border-right:1px solid #999;color:#000' : 'background:#fef3c7;color:#92400e') + ';font-size:' + (small ? 5.5 : 10) + 'px;line-height:1.35;font-weight:600">' + (small ? 'พัก' : 'พัก<br>กลาง<br>วัน<br><br><span style="font-size:8.5px;font-weight:400">12.00<br>–<br>13.00</span>') + '</td>';
@@ -98,14 +111,17 @@
     return h + '</table>';
   }
 
+  function sumCols(it) { var n = (it.sum || []).length; return n > 18 ? 3 : n > 6 ? 2 : 1; }
+  function rowH(it) { var n = (it.sum || []).length, per = Math.ceil(n / sumCols(it)); return Math.max(62, Math.min(86, 86 - Math.ceil(Math.max(0, (per + 1) * 21 - 165) / 5))); } // ตารางสรุปยาว = ลดความสูงแถวตารางลงให้พอดีหน้า
   function sumHtml(it, o, kind) {
     var rows = it.sum || []; if (!rows.length) return '';
-    var two = rows.length > 6, half = two ? Math.ceil(rows.length / 2) : rows.length, bw = o.bw;
+    var nc = sumCols(it), per = Math.ceil(rows.length / nc), bw = o.bw;
     var tb = function (L) {
-      return '<table style="border-collapse:collapse;width:100%;font-size:11px;line-height:1.35"><tr>' + ['รหัสวิชา', 'ชื่อวิชา', kind === 'room' ? 'ครูผู้สอน' : 'ห้อง', 'คาบ'].map(function (t, i) { return '<th style="font-size:11px;text-align:' + (i === 3 ? 'right' : 'left') + ';font-weight:700;padding:3px 6px;color:' + (bw ? '#000' : '#475569') + ';border-bottom:1px solid ' + (bw ? '#000' : '#cbd5e1') + '">' + t + '</th>'; }).join('') + '</tr>' +
-        L.map(function (r) { return '<tr><td style="padding:2px 6px;font-weight:700;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(r.code || '-') + '</td><td style="padding:2px 6px;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(cutS(r.name, 30)) + '</td><td style="padding:2px 6px;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(cutS(r.who, 34)) + '</td><td style="padding:2px 6px;text-align:right;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + r.n + '</td></tr>'; }).join('') + '</table>';
+      return '<table style="border-collapse:collapse;width:100%;font-size:' + (nc > 2 ? 10 : 10.5) + 'px;line-height:1.3"><tr>' + ['รหัสวิชา', 'ชื่อวิชา', kind === 'room' ? 'ครูผู้สอน' : 'ห้อง', 'คาบ'].map(function (t, i) { return '<th style="white-space:nowrap;font-size:' + (nc > 2 ? 10 : 10.5) + 'px;text-align:' + (i === 3 ? 'right' : 'left') + ';font-weight:700;padding:3px 6px;color:' + (bw ? '#000' : '#475569') + ';border-bottom:1px solid ' + (bw ? '#000' : '#cbd5e1') + '">' + t + '</th>'; }).join('') + '</tr>' +
+        L.map(function (r) { return '<tr><td style="white-space:nowrap;padding:2px 6px;font-weight:700;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(r.code || '-') + '</td><td style="padding:2px 6px;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(r.name) + '</td><td style="padding:2px 6px;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + esc(r.who) + '</td><td style="padding:2px 6px;text-align:right;border-bottom:.5px solid ' + (bw ? '#999' : '#e2e8f0') + '">' + r.n + '</td></tr>'; }).join('') + '</table>';
     };
-    return '<div style="display:flex;gap:18px;align-items:flex-start;padding:4px 30px 0 28px;width:' + (two ? 840 : 600) + 'px">' + '<div style="flex:1">' + tb(rows.slice(0, half)) + '</div>' + (two ? '<div style="flex:1">' + tb(rows.slice(half)) + '</div>' : '') + '</div>';
+    var parts = []; for (var i = 0; i < nc; i++) parts.push('<div style="flex:1;min-width:0">' + tb(rows.slice(i * per, i * per + per)) + '</div>');
+    return '<div style="display:flex;gap:16px;align-items:flex-start;padding:4px 30px 0 28px;width:' + (nc === 1 ? 600 : nc === 2 ? 860 : 900) + 'px">' + parts.join('') + '</div>';
   }
 
   function pageHtml(it, o, m, kind) {
@@ -124,7 +140,7 @@
     var bw = o.bw;
     return '<div class="ttx-cd ttx-x" style="position:relative;width:' + CARD_W + 'px;height:' + CARD_H + 'px;overflow:hidden;box-sizing:border-box;border-radius:12px;background:' + (bw ? '#fff' : '#eef2ff') + ';color:#0f172a;font-family:' + o.font + ';' + (bw ? 'border:1px solid #000' : '') + '">' +
       '<div style="display:flex;align-items:center;gap:6px;padding:6px 9px 3px"><img src="' + LOGO + '" style="height:26px;width:auto;' + (bw ? 'filter:grayscale(1) contrast(1.15)' : '') + '">' +
-      '<div style="flex:1;min-width:0;line-height:1.2"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden">' + esc(cutS(it.short || it.name, 26)) + '</div><div style="font-size:7.5px;color:' + (bw ? '#222' : '#64748b') + '">' + (kind === 'room' ? 'ตารางเรียน' : 'ตารางสอน') + ' ' + esc(m.term + '/' + m.year) + ' · ' + esc(m.school) + '</div></div></div>' +
+      '<div style="flex:1;min-width:0;line-height:1.2"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden">' + esc(it.short || it.name) + '</div><div style="font-size:7.5px;color:' + (bw ? '#222' : '#64748b') + '">' + (kind === 'room' ? 'ตารางเรียน' : 'ตารางสอน') + ' ' + esc(m.term + '/' + m.year) + ' · ' + esc(m.school) + '</div></div></div>' +
       '<div style="margin:0 5px;background:#fff;border-radius:8px;padding:1px;' + (bw ? 'border:.8px solid #000' : '') + '">' + gridHtml(it, o, true) + '</div>' + watermark(o, false) + '</div>';
   }
 
@@ -174,7 +190,7 @@
   async function runExport(m, o, kind, items, prog) {
     await loadScriptOnce('assets/html2canvas.min.js');
     if (o.fmt === 'pdf') await loadScriptOnce('assets/jspdf.umd.min.js');
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    if (document.fonts) { try { await Promise.all(['400', '600', '700'].map(function (w) { return document.fonts.load(w + " 16px 'Sarabun'", 'กขค 0123'); })); await document.fonts.ready; } catch (e) { /* ข้าม */ } }
     var base = (kind === 'room' ? 'ตารางเรียน' : 'ตารางสอน') + ' ' + m.term + '-' + m.year;
     if (o.size === 'page') {
       if (o.fmt === 'pdf') {
@@ -201,7 +217,7 @@
   // ---------- หน้าต่างส่งออก ----------
   function open(m) {
     ensureCss(); var pf = loadPref();
-    var o = { kind: m.kind || pf.kind || 'room', size: pf.size || 'page', bw: !!pf.bw, wm: pf.wm || 'b', wmc: pf.wmc || '#dc2626', fmt: pf.fmt || 'pdf', eff: m.effDate || '', colors: JSON.parse(JSON.stringify(m.colors || { preset: 'pastel', groups: {} })), font: getComputedStyle(document.body).fontFamily || "'Noto Sans Thai', sans-serif" };
+    var o = { kind: m.kind || pf.kind || 'room', size: pf.size || 'page', bw: !!pf.bw, wm: pf.wm || 'b', wmc: pf.wmc || '#dc2626', fmt: pf.fmt || 'pdf', eff: m.effDate || '', colors: JSON.parse(JSON.stringify(m.colors || { preset: 'pastel', groups: {} })), font: "'Sarabun', 'Noto Sans Thai', sans-serif" }; // 2.48.6: ฟอนต์ไทยแบบมีหัว อ่านง่ายตอนตัวเล็ก (ท ไม่ดูเป็น n)
     if (!o.colors.groups) o.colors.groups = {};
     var sel = { room: {}, teacher: {} }; (m.rooms || []).forEach(function (x) { sel.room[x.id] = 1; }); (m.teachers || []).forEach(function (x) { sel.teacher[x.id] = 1; });
     var q = '', saveT = 0, busy = false;
@@ -209,7 +225,7 @@
     var chosen = function () { var S = sel[o.kind]; return list().filter(function (x) { return S[x.id]; }); };
 
     var bk = document.createElement('div'); bk.className = 'modal-backdrop'; bk.id = 'ttxModal';
-    bk.innerHTML = '<div class="modal-box modal-box-wide ttx-box"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3><i class="fa-solid fa-file-export"></i> ส่งออกตาราง</h3><div class="ttx-body"><div class="ttx-opts"></div><div class="ttx-prev"><div class="ttx-pv"></div><p class="ttx-pvn"></p></div></div>' +
+    bk.innerHTML = '<div class="modal-box modal-box-wide ttx-box"><button type="button" class="modal-close-x" data-x aria-label="ปิด">✕</button><h3><i class="fa-solid fa-file-export"></i> ส่งออกตาราง</h3><div class="ttx-body"><div class="ttx-opts"></div><div class="ttx-prev"><div class="ttx-pnav"><button type="button" class="ttx-pb" data-pv="-1" aria-label="ก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button><select class="sb-in ttx-psel" aria-label="เลือกรายการที่จะดูตัวอย่าง"></select><button type="button" class="ttx-pb" data-pv="1" aria-label="ถัดไป"><i class="fa-solid fa-chevron-right"></i></button></div><div class="ttx-pv"></div><p class="ttx-pvn"></p></div></div>' +
       '<div class="modal-actions"><span class="ttx-msg"></span><button type="button" class="btn btn-ghost btn-close" data-x>ยกเลิก</button><button type="button" class="btn btn-success" data-go><i class="fa-solid fa-download"></i> ส่งออก</button></div></div>';
     document.body.appendChild(bk); showModalEl(bk);
     var OP = bk.querySelector('.ttx-opts'), PV = bk.querySelector('.ttx-pv'), PN = bk.querySelector('.ttx-pvn'), MSG = bk.querySelector('.ttx-msg');
@@ -243,13 +259,18 @@
         '<div class="ttx-row"><span class="ttx-lb">ไฟล์</span>' + seg('fmt', [['pdf', 'PDF', 'fa-file-pdf'], ['png', 'รูปภาพ PNG', 'fa-image']]) + '</div>' +
         '<p class="ttx-note">' + (o.size === 'card' ? (o.fmt === 'pdf' ? 'การ์ดเรียง 10 ใบต่อหน้า A4 แนวตั้ง พร้อมเส้นตัด · <b>ตอนพิมพ์ตั้งขนาด 100% (ไม่ใช่ "พอดีหน้า")</b> การ์ดจะได้ขนาดบัตรเครดิตพอดี' : 'รูปภาพการ์ดละ 1 ไฟล์ (เลือกหลายรายการ = ไฟล์ zip)') : (o.fmt === 'pdf' ? 'PDF รวมทุกรายการในไฟล์เดียว 1 หน้า/รายการ' : 'รูปภาพหน้าละ 1 ไฟล์ (เลือกหลายรายการ = ไฟล์ zip)')) + '</p>';
     }
+    var pvId = '';
     function paintPrev() {
-      var c = chosen(), it = c[0] || list()[0];
-      if (!it) { PV.innerHTML = '<p class="cb-mut">ไม่มีข้อมูล</p>'; PN.textContent = ''; return; }
+      var c = chosen(), L0 = c.length ? c : list(), ix = Math.max(0, L0.findIndex(function (x) { return x.id === pvId; })), it = L0[ix];
+      var SEL = bk.querySelector('.ttx-psel'), NAV = bk.querySelector('.ttx-pnav');
+      if (!it) { PV.innerHTML = '<p class="cb-mut">ไม่มีข้อมูล</p>'; PN.textContent = ''; NAV.hidden = true; return; }
+      pvId = it.id; NAV.hidden = L0.length < 2;
+      SEL.innerHTML = L0.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === pvId ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      bk.querySelector('[data-pv="-1"]').disabled = ix <= 0; bk.querySelector('[data-pv="1"]').disabled = ix >= L0.length - 1;
       var html = o.size === 'page' ? pageHtml(it, o, m, o.kind) : cardHtml(it, o, m, o.kind), w = o.size === 'page' ? PAGE_W : CARD_W, hh = o.size === 'page' ? PAGE_H : CARD_H;
       var box = PV.clientWidth || 520, sc = Math.min(1, (box - 4) / w) * (o.size === 'page' ? 1 : 1.25); if (o.size === 'card') sc = Math.min(sc, (box - 4) / w);
       PV.innerHTML = '<div class="ttx-sc" style="width:' + Math.round(w * sc) + 'px;height:' + Math.round(hh * sc) + 'px"><div style="transform:scale(' + sc + ');transform-origin:0 0;width:' + w + 'px">' + html + '</div></div>';
-      PN.textContent = 'ตัวอย่าง: ' + it.name + (c.length > 1 ? ' (และอีก ' + (c.length - 1) + ' รายการ)' : '');
+      PN.textContent = 'ตัวอย่าง ' + (ix + 1) + ' / ' + L0.length + (c.length ? ' (ที่เลือกส่งออก)' : '') + ' · ใช้ ‹ › หรือเลือกชื่อเพื่อดูรายการอื่น';
     }
     function paint() { paintOpts(); paintPrev(); }
     function remember() { savePref({ kind: o.kind, size: o.size, bw: o.bw, wm: o.wm, wmc: o.wmc, fmt: o.fmt }); }
@@ -260,6 +281,7 @@
       if (t.closest('[data-x]')) { if (busy) return; hideModalEl(bk); setTimeout(function () { bk.remove(); }, 300); return; }
       var b = t.closest('[data-k]');
       if (b && !b.disabled) { var k = b.getAttribute('data-k'), v = b.getAttribute('data-v'); if (k === 'preset') { o.colors.preset = v; saveColors(); } else o[k] = k === 'bw' ? v === 'true' : v; if (k !== 'preset') remember(); paint(); return; }
+      if ((b = t.closest('[data-pv]')) && !b.disabled) { var c0 = chosen(), L1 = c0.length ? c0 : list(), i0 = L1.findIndex(function (x) { return x.id === pvId; }); var nx = L1[i0 + (+b.getAttribute('data-pv'))]; if (nx) { pvId = nx.id; paintPrev(); } return; }
       if ((b = t.closest('[data-wmc]'))) { o.wmc = b.getAttribute('data-wmc'); remember(); paint(); return; }
       if ((b = t.closest('[data-all]'))) { var on = b.getAttribute('data-all') === '1'; list().forEach(function (x) { if (on) sel[o.kind][x.id] = 1; else delete sel[o.kind][x.id]; }); paint(); return; }
       if (t.closest('[data-reset]')) { e.preventDefault(); o.colors.groups = {}; saveColors(); paint(); return; }
@@ -275,6 +297,7 @@
       var t = e.target;
       if (t.matches('[data-id]')) { if (t.checked) sel[o.kind][t.getAttribute('data-id')] = 1; else delete sel[o.kind][t.getAttribute('data-id')]; paint(); return; }
       if (t.matches('[data-grade]')) { var g = t.getAttribute('data-grade'); list().forEach(function (x) { if ((/^m(\d)/.exec(x.id) || [])[1] === g) { if (t.checked) sel.room[x.id] = 1; else delete sel.room[x.id]; } }); paint(); return; }
+      if (t.matches('.ttx-psel')) { pvId = t.value; paintPrev(); return; }
       if (t.matches('.ttx-eff')) { o.eff = t.value; paint(); return; }
       if (t.matches('[data-g]')) { o.colors.groups[t.getAttribute('data-g')] = t.value; saveColors(); paint(); return; }
     });

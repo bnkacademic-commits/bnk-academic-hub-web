@@ -1432,6 +1432,9 @@
     var CG = { 'ท': 'ภาษาไทย', 'ค': 'คณิตศาสตร์', 'ว': 'วิทยาศาสตร์และเทคโนโลยี', 'ส': 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'พ': 'สุขศึกษาและพลศึกษา', 'ศ': 'ศิลปะ', 'ง': 'การงานอาชีพ', 'อ': 'ภาษาต่างประเทศ', 'จ': 'ภาษาต่างประเทศ', 'ญ': 'ภาษาต่างประเทศ', 'ก': 'ภาษาต่างประเทศ', 'ฝ': 'ภาษาต่างประเทศ' };
     var grp = function (c) { var m = /^([ก-ฮ])\d/.exec(String(c.code || '').trim()); return (m && CG[m[1]]) || cGroup(c); }; // รหัสวิชาบอกกลุ่มสาระ (มาตรฐานหลักสูตร) — ไม่มีรหัส = ตามกลุ่มสาระของครู
     var first = function (n) { return short(n).split(' ')[0]; };
+    // 2.48.6: ใส่ "ครู" นำหน้า (ตัดนาย/นาง/นางสาว ฯลฯ ออกก่อน) · ชื่อภาษาอังกฤษ (T.Lizzy) คงเดิม
+    var kru = function (n) { var x = short(String(n || '').replace(/\s*\(ไม่มีบัญชี\)$/, '')).trim(); return !x || /^[A-Za-z]/.test(x) || /^ครู/.test(x) ? x : 'ครู' + x; };
+    var kru1 = function (n) { var x = kru(n); return /^ครู/.test(x) ? x.split(' ')[0] : x.split(' ')[0]; };
     var coverAt = function (cells, d, p) { return cells.some(function (x) { return x.d === d && p >= x.p && p < x.p + x.len; }); };
     var actName = function (room, d, p) {
       if (room) { var fc = D.courses.filter(function (c) { return c.fx && c.fx !== 'hr' && c.room === room && (c.fxAt || []).some(function (x) { return x.d === d && x.p === p; }); })[0]; if (fc) return fc.name; }
@@ -1448,8 +1451,8 @@
         (D.place[c.id] || []).forEach(function (x, i) {
           if (!x || i >= c.split.length) return; var len = c.split[i], off = co2(c).length && t2Busy(S, c, x.d, x.p);
           var T0 = off ? [c.t[0]] : c.t;
-          cells.push({ d: x.d, p: x.p, len: len, code: c.code || '', name: c.name, who: T0.map(tName).join(' + '), whoShort: T0.map(function (k) { return first(tName(k)); }).join('+'), group: grp(c) });
-          nT += len; var k = (c.code || '') + '|' + c.name; (sum[k] = sum[k] || { code: c.code || '', name: c.name, who: c.t.map(tName).join(' + '), n: 0 }).n += len;
+          cells.push({ d: x.d, p: x.p, len: len, code: c.code || '', name: c.name, who: T0.map(function (k) { return kru1(tName(k)); }).join(' + '), whoShort: T0.map(function (k) { return kru1(tName(k)); }).join(' + '), group: grp(c) });
+          nT += len; var k = (c.code || '') + '|' + c.name; (sum[k] = sum[k] || { code: c.code || '', name: c.name, who: c.t.map(function (q) { return kru(tName(q)); }).join(' + '), n: 0 }).n += len;
         });
       });
       var nA = acts(cells, r), pl = planOf(r);
@@ -1469,7 +1472,7 @@
       var nA = acts(cells, ''), g = t.g || tGroup(t.k);
       var sm = sumOut(sum).map(function (o) { o.rooms.sort(function (a, b) { return a.localeCompare(b, 'th', { numeric: true }); }); return { code: o.code, name: o.name, who: o.rooms.join(' · '), n: o.n }; });
       var tn = String(t.n || '').replace(/\s*\(ไม่มีบัญชี\)$/, '');
-      return { id: t.k, name: tn, short: short(tn), title2: tn, sub: g ? 'กลุ่มสาระการเรียนรู้' + g.replace(/^กลุ่มสาระการเรียนรู้/, '') : '', cells: cells, sum: sm, tot: 'สอน ' + nT + ' คาบ' + (nA ? ' · กิจกรรม ' + nA + ' คาบ' : '') };
+      return { id: t.k, name: tn, short: kru(tn), title2: kru(tn), sub: g ? 'กลุ่มสาระการเรียนรู้' + g.replace(/^กลุ่มสาระการเรียนรู้/, '') : '', cells: cells, sum: sm, tot: 'สอน ' + nT + ' คาบ' + (nA ? ' · กิจกรรม ' + nA + ' คาบ' : '') };
     });
     var dd = META ? (dOf(META.id) || META) : null, effIn = document.getElementById('ttEff');
     return { term: D.term, year: D.year, school: 'โรงเรียนบุ่งคล้านคร', effDate: (dd && dd.effDate) || (effIn && effIn.value) || '', kind: kind, rooms: R, teachers: TL,
