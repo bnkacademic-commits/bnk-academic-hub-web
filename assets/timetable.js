@@ -139,7 +139,7 @@
   function lightGuess(name) { return /แนะแนว|ทุจริต/.test(name || ''); }
   function regular() { return D.courses.filter(function (c) { return !c.fx; }); }
   // 2.22.2: ครูสมมติ (กลุ่ม "ระบบ/อื่นๆ" ในเว็บเช็คชื่อ เช่น ซ่อมเสริมครูที่ปรึกษา) — ไม่ตรวจชนฝั่งครู · ห้องยังตรวจชน · วิชาที่มีแต่ครูสมมติ = วิชาเติมตาราง (จัดหลังสุด)
-  function isDummy(k) { return (D.dummy || []).indexOf(k) !== -1; }
+  function isDummy(k) { return ((D && D.dummy) || []).indexOf(k) !== -1; }
   function rt(c) { return c.t.filter(function (k) { return !isDummy(k); }); }
   function isFiller(c) { return c.t.length > 0 && !rt(c).length; }
   // ฉบับร่างเดิม (v1): เชื่อมวิชากิจกรรม · ติ๊กวิชาเบา · คาบ 8 เปลี่ยนความหมายจาก "วันที่ล็อก" เป็น "วันที่ให้ลงวิชาเบาได้"
@@ -797,7 +797,7 @@
     DAYS.forEach(function (d) { PER.forEach(function (p) {
       if (!hardOk(c, i, d, p)) return;
       var bl = blockersAt(S, c, i, d, p).filter(function (k) { return k !== st.sel; });
-      if (bl.length) { if (bl.length === 1 && cur && canSwap(S, st.sel, bl[0])) H[d + '|' + p] = 'sw'; return; }
+      if (bl.length) { H[d + '|' + p] = bl.length === 1 && cur && canSwap(S, st.sel, bl[0]) ? 'sw' : 'ov'; return; }
       var tmp = cur ? (take(S, c, i, cur.d, cur.p), softCost(S, c, i, d, p)) : softCost(S, c, i, d, p); if (cur) put(S, c, i, cur.d, cur.p);
       H[d + '|' + p] = tmp >= 20 || onSoft(c, i, d, p) ? 'soft' : 'ok';
     }); });
@@ -829,9 +829,10 @@
           var span = Math.max(1, Math.min(x.p + len - p, p <= 4 ? 5 - p : 9 - p)); skip = span - 1; // 2.39.0: บล็อก 1–3 คาบ (ไม่ข้ามช่องพักกลางวัน)
           var rtg = refTag(d, p, span, keys.map(function (k) { return k.split('#')[0]; }));
           var sub = st.view === 'room' ? c.t.map(tName).join(' + ') : roomName(c.room) + (st.view === 'comp' ? ' · ' + c.t.map(tName).join(' + ') : '');
+          var ovk = keys.length > 1 ? '<span class="tt-ovl">' + keys.slice(1).map(function (k) { var c2 = courseOf(k.split('#')[0]); return c2 ? '<button type="button" class="tt-ovk' + (st.sel === k ? ' on' : '') + '" data-ovseg="' + esc(k) + '" data-seg="' + esc(k) + '" title="แตะเพื่อเลือกวิชานี้">' + ic('fa-layer-group') + ' ' + esc((c2.code || c2.name) + ' ' + (st.view === 'room' ? c2.t.map(tName).join(' + ') : roomName(c2.room))) + '</button>' : ''; }).join('') + '</span>' : '';
           var isBad = keys.length > 1 || keys.some(function (k) { return bad[k]; }), sf = !isBad && onSoft(c, i, x.d, x.p), p8 = !isBad && hrAt(x.d, x.p + len - 1);
           if (sf) sub += ' · ทับ' + sf.n; else if (p8) sub += ' · คาบ 8';
-          h += '<td colspan="' + span + '" class="tt-c has' + (isBad ? ' bad' : sf ? ' soft' : '') + (st.sel && keys.indexOf(st.sel) !== -1 ? ' sel' : '') + (hint ? ' h-' + hint : '') + (rtg ? ' ref' : '') + '" data-cell="' + d + '|' + p + '" data-seg="' + esc(k0) + '"><div class="tt-in" style="background:' + colorOf(c) + '">' + (D.lock[k0] ? '<i class="fa-solid fa-lock tt-lk"></i>' : '') + '<b>' + esc(c.name) + (len > 1 ? ' <small>(' + len + ' คาบ)</small>' : '') + '</b><small>' + esc(sub) + '</small>' + (keys.length > 1 ? '<small class="tt-x">ชน ' + keys.length + ' วิชา</small>' : '') + rtg + '</div></td>';
+          h += '<td colspan="' + span + '" class="tt-c has' + (isBad ? ' bad' : sf ? ' soft' : '') + (st.sel && keys.indexOf(st.sel) !== -1 ? ' sel' : '') + (hint ? ' h-' + hint : '') + (rtg ? ' ref' : '') + '" data-cell="' + d + '|' + p + '" data-seg="' + esc(k0) + '"><div class="tt-in" style="background:' + colorOf(c) + '">' + (D.lock[k0] ? '<i class="fa-solid fa-lock tt-lk"></i>' : '') + '<b>' + esc(c.name) + (len > 1 ? ' <small>(' + len + ' คาบ)</small>' : '') + '</b><small>' + esc(sub) + '</small>' + (keys.length > 1 ? '<small class="tt-x">ชน ' + keys.length + ' วิชา</small>' : '') + rtg + '</div>' + ovk + '</td>';
         } else {
           var lab = f ? '<span>' + esc(f.n) + '</span>' : hrAt(d, p) ? '<span>โฮมรูม' + (D.hr.allow.indexOf(d) === -1 ? ' ' + ic('fa-lock') : '<br><small>ลงวิชาเบาได้</small>') + '</span>' : '';
           var rte = refTag(d, p, 1, []);
@@ -910,8 +911,9 @@
     if (!hardOk(c, i, d, p)) { showToast('ช่องนี้ลงไม่ได้ (คาบพิเศษ / กันเวลา / วันเดียวกับคาบอื่นของวิชานี้)', true); return; }
     var bl = blockersAt(S, c, i, d, p).filter(function (k) { return k !== st.sel; });
     if (bl.length === 1 && cur && canSwap(S, st.sel, bl[0])) { var b = bl[0].split('#'), c2 = courseOf(b[0]), x2 = D.place[c2.id][+b[1]]; D.place[c2.id][+b[1]] = { d: cur.d, p: cur.p, len: c2.split[+b[1]] }; D.place[c.id][i] = { d: x2.d, p: x2.p, len: c.split[i] }; }
-    else if (bl.length) { showToast('ช่องนี้ชนกับ ' + bl.map(function (k) { var cc = courseOf(k.split('#')[0]); return cc.name + ' ' + roomName(cc.room); }).join(', '), true); return; }
-    else { if (!D.place[c.id]) D.place[c.id] = []; D.place[c.id][i] = { d: d, p: p, len: c.split[i] }; }
+    else { if (!D.place[c.id]) D.place[c.id] = []; D.place[c.id][i] = { d: d, p: p, len: c.split[i] };
+      // 2.48.2: ฉบับร่างวางทับกันได้ (ขึ้นกรอบแดง) — ต้องแก้ให้ไม่ชนก่อนจึงประกาศใช้ได้
+      if (bl.length) showToast('วางทับไว้ก่อน — ชนกับ ' + bl.map(function (k) { var cc = courseOf(k.split('#')[0]); return cc.name + ' ' + roomName(cc.room); }).join(', ') + ' · ต้องแก้ก่อนประกาศใช้', true); }
     st.sel = null; setDirty(true); showGrid();
   }
   // ---------- 2.38.0: เลือกภาคเรียนต้นทาง ----------
@@ -1550,6 +1552,7 @@
       if (e.target.closest('[data-tt-lock]')) { if (D.lock[st.sel]) delete D.lock[st.sel]; else D.lock[st.sel] = 1; setDirty(true); showGrid(); return; }
       if (e.target.closest('[data-tt-unplace]')) { var aa = st.sel.split('#'); D.place[aa[0]][+aa[1]] = null; delete D.lock[st.sel]; st.sel = null; setDirty(true); showGrid(); return; }
       var cell = e.target.closest('[data-cell]'), seg = e.target.closest('[data-seg]');
+      if ((t = e.target.closest('[data-ovseg]'))) { var ok2 = t.getAttribute('data-ovseg'), inCell = cell && segAtCell(build(), +cell.getAttribute('data-cell').split('|')[0], +cell.getAttribute('data-cell').split('|')[1]); if (!st.sel || (inCell && inCell.indexOf(st.sel) !== -1)) { st.sel = st.sel === ok2 ? null : ok2; showGrid(); return; } }
       if (st.sel && cell) { var cp = cell.getAttribute('data-cell').split('|'), sk = cell.getAttribute('data-seg'); if (sk === st.sel) { st.sel = null; showGrid(); return; } if (D.lock[st.sel]) { showToast('คาบนี้ล็อกไว้ — ปลดล็อกก่อนย้าย', true); return; } moveSel(+cp[0], +cp[1]); return; }
       if (seg) { st.sel = seg.getAttribute('data-seg'); showGrid(); return; }
     }
