@@ -1348,7 +1348,8 @@
   // 2.37.0: สรุปการเปลี่ยนแปลง (จากเว็บเช็คชื่อ — ยังไม่บันทึก)
   function pubPreviewHtml(pv, term, year) {
     var li = function (x, extra) { return '<li><b>' + esc(roomName(x.room)) + '</b> ' + esc((x.code ? x.code + ' ' : '') + x.name) + (x.teacher ? ' <small>· ' + esc(x.teacher) + '</small>' : '') + (extra || '') + '</li>'; };
-    var sec = function (cls, icn, title, arr, fn, n) { if (!arr || !arr.length) return ''; n = n || arr.length; var more = n > 12 ? '<li class="cb-mut">และอีก ' + (n - 12) + ' รายการ</li>' : ''; return '<div class="tt-pv ' + cls + '"><div class="tt-pvh">' + ic(icn) + ' ' + title + ' ' + n + '</div><ul>' + arr.slice(0, 12).map(fn || function (x) { return li(x); }).join('') + more + '</ul></div>'; };
+    // 2.48.4: แต่ละหัวข้อย่อ/ขยายได้ (ปิดไว้ก่อน) · ป็อปอัปขนาดคงที่ เลื่อนดูด้านใน
+    var sec = function (cls, icn, title, arr, fn, n) { if (!arr || !arr.length) return ''; n = n || arr.length; var more = n > arr.length ? '<li class="cb-mut">และอีก ' + (n - arr.length) + ' รายการ</li>' : ''; return '<details class="tt-pv ' + cls + '"><summary class="tt-pvh">' + ic(icn) + ' ' + title + ' ' + n + '<i class="fa-solid fa-chevron-down tt-pvc"></i></summary><ul>' + arr.map(fn || function (x) { return li(x); }).join('') + more + '</ul></details>'; };
     var h = '<div class="tt-pvbox"><div class="tt-pvt">ประกาศตาราง <b>' + esc(META.name) + '</b> · ภาคเรียนที่ ' + esc(term) + '/' + esc(year) + '</div>';
     if (pv.mode !== 'dated') return h + '<p>ภาคเรียนนี้ยังไม่เริ่มเช็คชื่อ — ใช้ตารางนี้แทนตารางเดิมทั้งหมด (' + pv.total + ' รายวิชา)</p></div>';
     h += '<div class="tt-pvd">' + ic('fa-calendar-check') + ' เริ่มใช้ <b>' + esc(formatDateThai(pv.effDate)) + '</b> · ก่อนวันนั้นใช้ตารางเดิม</div>';
@@ -1380,7 +1381,7 @@
       '<p class="cb-mut" style="font-size:.86rem">ประกาศ = ส่งตารางทุกห้องให้เว็บเช็คชื่อ · กดแล้วจะสรุปให้ดูก่อนว่าเปลี่ยนอะไรบ้าง · ประกาศแล้วยกเลิกได้ก่อนเริ่มใช้ (ตั้งค่าระบบ เปิด/ปิด อยู่ที่ ตั้งค่า › ระบบ)</p>' +
       '<label class="tt-ck" style="margin-bottom:12px"><input type="checkbox" id="ttRc" /> อัปเดตจำนวนห้องในเว็บเช็คชื่อเป็น ' + rooms().length + ' ห้องด้วย (มีผลทันทีทุกภาคเรียน — ติ๊กเมื่อจำนวนห้องเปลี่ยนจริง)</label><br>' +
       '<button type="button" class="btn btn-success" data-tt-pub' + (ok && B.enabled && canPub ? '' : ' disabled') + '>' + ic('fa-paper-plane') + ' ประกาศใช้</button>' + (!canPub ? '<p class="cb-mut" style="font-size:.84rem">ประกาศใช้ได้เฉพาะผู้ดูแลระบบสูงสุด และผู้ดูแลการจัดตารางที่มีสิทธิ์จัดการ</p>' : '') + (META && META.publishedAt ? '<p class="cb-mut">ประกาศล่าสุด ' + esc(formatDateTimeThai(META.publishedAt)) + '</p>' : ''))) +
-      '<h3>' + ic('fa-print ui-icon') + ' พิมพ์</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-sm" data-tt-print="room">' + ic('fa-door-open') + ' ตารางเรียนทุกห้อง</button><button type="button" class="btn btn-secondary btn-sm" data-tt-print="teacher">' + ic('fa-chalkboard-user') + ' ตารางสอนครูทุกคน</button></div></div>';
+      '<h3>' + ic('fa-file-export ui-icon') + ' ส่งออก / พิมพ์</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-sm" data-tt-print="room">' + ic('fa-door-open') + ' ตารางเรียนทุกห้อง</button><button type="button" class="btn btn-secondary btn-sm" data-tt-print="teacher">' + ic('fa-chalkboard-user') + ' ตารางสอนครูทุกคน</button></div></div>';
     h += '</div>';
     body.innerHTML = h;
   }
@@ -1425,6 +1426,56 @@
     if (r.ok) { B.enabled = r.data.enabled; B.managers = r.data.managers; offEl.innerHTML = B.enabled ? '' : '<div class="sb-off">' + ic('fa-eye-slash') + ' ระบบจัดตารางเรียนปิดอยู่ — เห็นเฉพาะผู้ดูแลระบบ · ทำฉบับร่างได้ทุกอย่าง · ยังประกาศใช้ (ส่งไปเว็บเช็คชื่อ) ไม่ได้</div>'; show(); }
   }
   // ---------- พิมพ์ ----------
+  // 2.48.4: ข้อมูลสำหรับหน้าต่างส่งออก (assets/ttexport.js) — ตารางเรียนรายห้อง / ตารางสอนรายครู ตามฉบับที่เปิดอยู่
+  function exportModel(kind) {
+    var S = build(), short = function (n) { return String(n || '').replace(/^(นาย|นางสาว|นาง|ว่าที่ร้อยตรี|ว่าที่ ร\.ต\.|ดร\.)\s*/, ''); };
+    var CG = { 'ท': 'ภาษาไทย', 'ค': 'คณิตศาสตร์', 'ว': 'วิทยาศาสตร์และเทคโนโลยี', 'ส': 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'พ': 'สุขศึกษาและพลศึกษา', 'ศ': 'ศิลปะ', 'ง': 'การงานอาชีพ', 'อ': 'ภาษาต่างประเทศ', 'จ': 'ภาษาต่างประเทศ', 'ญ': 'ภาษาต่างประเทศ', 'ก': 'ภาษาต่างประเทศ', 'ฝ': 'ภาษาต่างประเทศ' };
+    var grp = function (c) { var m = /^([ก-ฮ])\d/.exec(String(c.code || '').trim()); return (m && CG[m[1]]) || cGroup(c); }; // รหัสวิชาบอกกลุ่มสาระ (มาตรฐานหลักสูตร) — ไม่มีรหัส = ตามกลุ่มสาระของครู
+    var first = function (n) { return short(n).split(' ')[0]; };
+    var coverAt = function (cells, d, p) { return cells.some(function (x) { return x.d === d && p >= x.p && p < x.p + x.len; }); };
+    var actName = function (room, d, p) {
+      if (room) { var fc = D.courses.filter(function (c) { return c.fx && c.fx !== 'hr' && c.room === room && (c.fxAt || []).some(function (x) { return x.d === d && x.p === p; }); })[0]; if (fc) return fc.name; }
+      var f = fixedAt(d, p); if (f && !(room && fxOwn(room, f.k))) return f.n;
+      if (room && hrAt(d, p)) return 'โฮมรูม';
+      return '';
+    };
+    var acts = function (cells, room) { var n = 0; DAYS.forEach(function (d) { PER.forEach(function (p) { if (coverAt(cells, d, p)) return; var a = actName(room, d, p); if (a) { cells.push({ d: d, p: p, len: 1, act: 1, name: a }); n++; } }); }); return n; };
+    var sumOut = function (o) { return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)) || a.name.localeCompare(b.name, 'th'); }); };
+    var R = rooms().map(function (r) {
+      var cells = [], sum = {}, nT = 0;
+      regular().forEach(function (c) {
+        if (c.room !== r) return;
+        (D.place[c.id] || []).forEach(function (x, i) {
+          if (!x || i >= c.split.length) return; var len = c.split[i], off = co2(c).length && t2Busy(S, c, x.d, x.p);
+          var T0 = off ? [c.t[0]] : c.t;
+          cells.push({ d: x.d, p: x.p, len: len, code: c.code || '', name: c.name, who: T0.map(tName).join(' + '), whoShort: T0.map(function (k) { return first(tName(k)); }).join('+'), group: grp(c) });
+          nT += len; var k = (c.code || '') + '|' + c.name; (sum[k] = sum[k] || { code: c.code || '', name: c.name, who: c.t.map(tName).join(' + '), n: 0 }).n += len;
+        });
+      });
+      var nA = acts(cells, r), pl = planOf(r);
+      return { id: r, name: roomName(r), short: roomName(r), title2: 'ชั้นมัธยมศึกษาปีที่ ' + roomName(r).replace('ม.', ''), sub: pl ? 'แผนการเรียน ' + pl.name : '', cells: cells, sum: sumOut(sum), tot: 'เรียน ' + nT + ' คาบ' + (nA ? ' · กิจกรรม ' + nA + ' คาบ' : '') };
+    });
+    var TL = teachersAll().filter(function (t) { return regular().some(function (c) { return c.t.indexOf(t.k) !== -1; }); }).map(function (t) {
+      var cells = [], sum = {}, nT = 0;
+      regular().forEach(function (c) {
+        var main = ct(c).indexOf(t.k) !== -1, sec = co2(c).indexOf(t.k) !== -1; if (!main && !sec) return;
+        (D.place[c.id] || []).forEach(function (x, i) {
+          if (!x || i >= c.split.length) return; if (!main && t2Busy(S, c, x.d, x.p)) return; // ครูร่วมไม่ว่างคาบนั้น = ไม่แสดงในตารางของครูร่วม
+          var len = c.split[i];
+          cells.push({ d: x.d, p: x.p, len: len, code: c.code || '', name: c.name, who: roomName(c.room), whoShort: roomName(c.room).replace('ม.', ''), group: grp(c) });
+          nT += len; var k = (c.code || '') + '|' + c.name, o = sum[k] = sum[k] || { code: c.code || '', name: c.name, rooms: [], n: 0 }; o.n += len; if (o.rooms.indexOf(roomName(c.room)) === -1) o.rooms.push(roomName(c.room));
+        });
+      });
+      var nA = acts(cells, ''), g = t.g || tGroup(t.k);
+      var sm = sumOut(sum).map(function (o) { o.rooms.sort(function (a, b) { return a.localeCompare(b, 'th', { numeric: true }); }); return { code: o.code, name: o.name, who: o.rooms.join(' · '), n: o.n }; });
+      var tn = String(t.n || '').replace(/\s*\(ไม่มีบัญชี\)$/, '');
+      return { id: t.k, name: tn, short: short(tn), title2: tn, sub: g ? 'กลุ่มสาระการเรียนรู้' + g.replace(/^กลุ่มสาระการเรียนรู้/, '') : '', cells: cells, sum: sm, tot: 'สอน ' + nT + ' คาบ' + (nA ? ' · กิจกรรม ' + nA + ' คาบ' : '') };
+    });
+    var dd = META ? (dOf(META.id) || META) : null, effIn = document.getElementById('ttEff');
+    return { term: D.term, year: D.year, school: 'โรงเรียนบุ่งคล้านคร', effDate: (dd && dd.effDate) || (effIn && effIn.value) || '', kind: kind, rooms: R, teachers: TL,
+      colors: B.colors || { preset: 'pastel', groups: {} }, canColor: !!(B.isAdm || B.canPub || B.isSuper),
+      saveColors: function (c) { apiCall('ttColorSave', { colors: c }).then(function (r) { if (r && r.colors) B.colors = r.colors; }).catch(function (e) { showToast(e.message || 'บันทึกสีไม่สำเร็จ', true); }); } };
+  }
   function printAll(kind) {
     var S = build(), pages = [];
     var list = kind === 'room' ? rooms().map(function (r) { return { title: 'ตารางเรียน ' + roomName(r), key: function (d, p) { return S.R[r + '|' + d + '|' + p]; }, sub: function (c) { return c.t.map(tName).join(' + '); } }; })
@@ -1565,7 +1616,7 @@
       if (seg) { st.sel = seg.getAttribute('data-seg'); showGrid(); return; }
     }
     if (st.tab === 'pub') {
-      if ((t = e.target.closest('[data-tt-print]'))) { printAll(t.getAttribute('data-tt-print')); return; }
+      if ((t = e.target.closest('[data-tt-print]'))) { if (window.TTX) window.TTX.open(exportModel(t.getAttribute('data-tt-print'))); else printAll(t.getAttribute('data-tt-print')); return; }
       if (e.target.closest('[data-tt-sckall]')) { structAll(); return; }
       if ((t = e.target.closest('[data-tt-rmm]'))) { var mid = t.getAttribute('data-tt-rmm'); cfgSave({ managers: B.managers.filter(function (m) { return m.id !== mid; }) }); return; }
       if (e.target.closest('[data-tt-pub]')) {
