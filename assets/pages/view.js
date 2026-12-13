@@ -114,7 +114,7 @@
             '<span class="tpl-frame"><span class="tpl-frame-corner tpl-frame-corner-tl"></span><span class="tpl-frame-corner tpl-frame-corner-tr"></span>' +
             '<span class="tpl-frame-corner tpl-frame-corner-bl"></span><span class="tpl-frame-corner tpl-frame-corner-br"></span>' +
             '<span class="tpl-frame-mat">' + thumbHtml(e && e.id, title) + '</span></span></button>' +
-          '<div class="vmf-t">' + escapeHtml(title) + '</div>' + (meta ? '<div class="vmf-m">' + escapeHtml(meta) + '</div>' : '') +
+          '<div class="vmf-t">' + escapeHtml(title) + '</div>' + (meta ? '<div class="vmf-m">' + escapeHtml(meta) + '</div>' : '') + (box.isCerts && it.tags && it.tags.length && window.CTAG ? '<div class="vmf-tags">' + CTAG.html(it.tags, true) + '</div>' : '') +
         '</div>';
       }).join('') + '</div>';
     }
@@ -206,7 +206,7 @@
       allCerts.forEach(function (c) {
         if (yearFilter && c.academicYear !== yearFilter) return;
         if (semFilter && c.semester !== semFilter) return;
-        if (q && (c.activity + ' ' + (c.competition || '') + ' ' + (c.award || '')).toLowerCase().indexOf(q) === -1) return;
+        if (q && (c.activity + ' ' + (c.competition || '') + ' ' + (c.award || '') + ' ' + (c.tags || []).join(' ')).toLowerCase().indexOf(q) === -1) return;
         termOf(c.academicYear, c.semester)[c.studentWork ? 'stu' : 'certs'].push(c); // 2.42.2: ผลงานนักเรียน (ครูผู้ฝึกสอน)
       });
       var list = Object.keys(terms).map(function (k) { return terms[k]; }).filter(function (t) { return t.items.length || t.certs.length || t.stu.length; });

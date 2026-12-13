@@ -1,11 +1,12 @@
 /* ย้ายมาจากสคริปต์ในหน้า certs.html — 2.34.3 (ให้เบราว์เซอร์แคชได้ · รองรับ CSP) */
     var session = requireLogin();
     var certDepts = [], certSubjs = [], myDept = '', respSel = []; // 2.06.0
+    var tagSug = [], fTags = []; // 2.48.9: แท็ก
     var allYears = [], pendingMine = [], selYear = null, shownN = LIST_PAGE, agencies = [], levels = [], certs = [], activities = [], people = [], me = null, canAdd = false, canMerge = false, schoolName = '', summerOn = true;
     (function () { try { var u = new URLSearchParams(location.search); if (/^\d{4}$/.test(u.get('y') || '')) selYear = u.get('y'); if (u.get('q')) $('certSearch').value = u.get('q').slice(0, 80); if (u.get('y') || u.get('q')) history.replaceState(null, '', location.pathname); } catch (e) { /* ข้าม */ } })(); // 2.14.0: มาจากช่องค้นหา (แถบด้านบน)
     var numbering = { format: 'บนค. {ปีการศึกษา}/{เลขที่}', digits: 4, counters: {} };
     var scope = 'internal', kindFilter = '', expanded = {}, curTerm = null, yearDefaulted = false;
-    var fltBar = initFilterBar('certFlt', { unit: 'รายการ', defaults: function () { return { certYear: curTerm ? String(curTerm.year || '') : '', certSem: '', certActivity: '', certMine: '' }; } });
+    var fltBar = initFilterBar('certFlt', { unit: 'รายการ', defaults: function () { return { certYear: curTerm ? String(curTerm.year || '') : '', certSem: '', certActivity: '', certTag: '', certMine: '' }; } });
     var TAB_KEY = 'bnkah_cert_tab';
     var AWARD_SUGG = ['เหรียญทอง', 'เหรียญเงิน', 'เหรียญทองแดง', 'เข้าร่วม']; // 2.42.0: อันดับย้ายไปช่องอันดับ
     // 2.42.0: อันดับ (ต่อรายการแข่งขัน) แยกจากรางวัล (เหรียญ) · บทบาทครู
@@ -72,6 +73,11 @@
       certs.filter(function (c) { return c.scope === scope && c.status !== 'cancelled'; }).forEach(function (c) { acts[c.activity] = (acts[c.activity] || 0) + 1; });
       a.innerHTML = '<option value="">ทุกกิจกรรม</option>' + Object.keys(acts).sort(function (p, q) { return acts[q] - acts[p] || p.localeCompare(q, 'th'); })
         .map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(k) + ' (' + acts[k] + ')</option>'; }).join('');
+      var tg = {}, tv = $('certTag').value; // 2.48.9
+      certs.filter(function (c) { return c.scope === scope && c.status !== 'cancelled'; }).forEach(function (c) { (c.tags || []).forEach(function (t) { tg[t] = (tg[t] || 0) + 1; }); });
+      $('certTag').innerHTML = '<option value="">ทุกแท็ก</option>' + Object.keys(tg).sort(function (p, q) { return tg[q] - tg[p] || p.localeCompare(q, 'th'); })
+        .map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(k) + ' (' + tg[k] + ')</option>'; }).join('');
+      if (tv && tg[tv]) $('certTag').value = tv;
       var years = {};
       allYears.forEach(function (x) { years[x] = 1; });
       if (curTerm && curTerm.year) years[curTerm.year] = 1;
@@ -210,18 +216,19 @@
       var hint = $('certYearHint');
       hint.hidden = !(q && selYear);
       if (!hint.hidden) hint.innerHTML = '<i class="fa-solid fa-circle-info"></i> ค้นหาเฉพาะปีการศึกษา ' + escapeHtml(selYear) + ' — <button type="button" id="certSearchAllYears">ค้นหาทุกปีการศึกษา</button>';
-      var fa = $('certActivity').value, fy = $('certYear').value, fsem = $('certSem').value, fm = $('certMine').value;
+      var ftag = $('certTag').value, fa = $('certActivity').value, fy = $('certYear').value, fsem = $('certSem').value, fm = $('certMine').value;
       var list = certs.filter(function (c) {
         if (c.scope !== scope) return false;
         if (fm === 'cancelled' ? c.status !== 'cancelled' : c.status === 'cancelled') return false;
         if (kindFilter && c.kind !== kindFilter) return false;
         if (fa && c.activity !== fa) return false;
+        if (ftag && (c.tags || []).indexOf(ftag) === -1) return false;
         if (fy && c.academicYear !== fy) return false;
         if (fsem && c.semester !== fsem) return false;
         if (fm === 'mine' && !c.isOwner) return false;
         if (fm === 'recv' && !iReceived(c)) return false;
         if (fm === 'pending' && !missingCount(c) && !activeItems(c).some(function (it) { return it.unnamed; })) return false;
-        if (q && (c.activity + ' ' + itemsText(c) + ' ' + KIND_LABEL[c.kind] + ' ' + (c.agency || '')).toLowerCase().indexOf(q) < 0) return false;
+        if (q && (c.activity + ' ' + itemsText(c) + ' ' + KIND_LABEL[c.kind] + ' ' + (c.agency || '') + ' ' + (c.tags || []).join(' ')).toLowerCase().indexOf(q) < 0) return false;
         return true;
       });
       var root = $('certRoot');
@@ -325,6 +332,25 @@
         load();
       });
     }
+    // 2.48.9: แท็ก — ชื่อเดียวกันได้สีเดียวกันทุกที่ (CTAG จาก ctag.js)
+    var TAG_PRESET = [['บทบาท', ['ครูผู้ฝึกสอน', 'กรรมการตัดสิน', 'ผู้ควบคุม', 'ผู้เข้าร่วม']], ['ระดับ', ['ระดับโรงเรียน', 'เขตพื้นที่', 'จังหวัด', 'ภาค', 'ประเทศ']]];
+    function ctagsHtml(tags) { return window.CTAG ? CTAG.html(tags) : ''; }
+    function cleanTag(t) { return String(t || '').replace(/[,|#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24); }
+    function addTag(t) { t = cleanTag(t); if (!t || fTags.indexOf(t) !== -1) return; if (fTags.length >= 5) { showToast('ใส่แท็กได้ไม่เกิน 5 แท็ก', true); return; } fTags.push(t); paintTags(); }
+    function addTagFromInput() { var i = $('certTagIn'); if (i && i.value.trim()) { addTag(i.value); i.value = ''; } }
+    function paintTags() {
+      $('certTagChips').innerHTML = fTags.map(function (t, i) { return '<span class="ctag ' + CTAG.cls(t) + '">' + escapeHtml(t) + '<button type="button" class="ctag-x" data-tag-del="' + i + '" aria-label="เอาแท็ก ' + escapeHtml(t) + ' ออก"><i class="fa-solid fa-xmark"></i></button></span>'; }).join('');
+      $('certTagIn').hidden = fTags.length >= 5;
+      var used = tagSug.map(function (x) { return x.name; }), pre = [];
+      TAG_PRESET.forEach(function (g) { pre = pre.concat(g[1]); });
+      var rows = TAG_PRESET.map(function (g) { return [g[0], g[1]]; });
+      var mine = used.filter(function (t) { return pre.indexOf(t) === -1; }).slice(0, 12);
+      if (mine.length) rows.push(['ใช้ในโรงเรียน', mine]);
+      $('certTagSug').innerHTML = rows.map(function (r) {
+        var ts = r[1].filter(function (t) { return fTags.indexOf(t) === -1; });
+        return ts.length ? '<div class="ctag-sr"><span class="ctag-sl">' + escapeHtml(r[0]) + '</span>' + ts.map(function (t) { return '<button type="button" class="ctag ctag-add ' + CTAG.cls(t) + '" data-tag-add="' + escapeHtml(t) + '"><i class="fa-solid fa-plus"></i> ' + escapeHtml(t) + '</button>'; }).join('') + '</div>' : '';
+      }).join('');
+    }
     function rowHtml(c) {
       var open = !!expanded[c.id], its = activeItems(c), cancelled = c.status === 'cancelled';
       var nameless = cancelled ? 0 : its.filter(function (it) { return it.unnamed; }).length;
@@ -352,7 +378,7 @@
           dateTile(c.certDate) +
           '<div class="ordc-body">' +
             '<div class="ordc-title" title="' + escapeHtml(c.activity + (titleComp ? ' · ' + titleComp : '')) + '">' + escapeHtml(c.activity) + (titleComp ? ' <span class="cert-comp">· ' + escapeHtml(titleComp) + '</span>' : '') + '</div>' +
-            '<div class="ordc-chips">' + termTagsHtml(c.semester, c.academicYear) +
+            '<div class="ordc-chips">' + ctagsHtml(c.tags) + termTagsHtml(c.semester, c.academicYear) +
               '<span class="ordc-chip cert-type ' + (c.certType || 'training') + '"><i class="fa-solid ' + (c.certType === 'award' ? 'fa-trophy' : 'fa-chalkboard') + '"></i> ' + (c.certType === 'award' ? 'ผลงาน/รางวัล' : 'อบรม/พัฒนาตนเอง') + '</span>' +
               '<span class="ordc-chip cert-kind ' + c.kind + '"><i class="fa-solid ' + KIND_ICON[c.kind] + '"></i> ' + KIND_LABEL[c.kind] + '</span>' +
               (c.scope === 'internal' && noRange(shown) ? '<span class="ordc-chip cert-nochip"><i class="fa-solid fa-hashtag"></i> ' + escapeHtml(noRange(shown)) + '</span>' : '') +
@@ -396,7 +422,7 @@
     function readCertSnap(y) { try { var v = sessionStorage.getItem(certSnapKey(y)); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
     function writeCertSnap(y, res) { try { var t = JSON.stringify(res); if (t.length < 1500000) sessionStorage.setItem(certSnapKey(y), t); } catch (e) { /* เต็ม/ปิดไว้ — ไม่เป็นไร */ } }
     function applyCertRes(res) {
-      certs = res.certs || []; activities = res.activities || []; agencies = res.agencies || []; levels = res.levels || []; people = res.people || []; me = res.me;
+      certs = res.certs || []; tagSug = res.tagSug || []; activities = res.activities || []; agencies = res.agencies || []; levels = res.levels || []; people = res.people || []; me = res.me;
       allYears = res.years || []; pendingMine = res.pendingMine || [];
       canAdd = !!res.canAdd; canMerge = !!res.canMergeActivities; schoolName = res.schoolName || ''; certDepts = res.departments || []; certSubjs = res.subjectGroups || []; myDept = res.myDepartment || ''; summerOn = res.summerEnabled !== false;
       if (res.numbering) numbering = res.numbering;
@@ -897,6 +923,7 @@
       mType = c ? (c.certType || 'training') : 'training';
       mMode = c ? (c.attendMode || 'onsite') : 'onsite';
       $('certFAgency').value = c ? (c.agency || '') : (internal ? (schoolName || '') : '');
+      fTags = c ? (c.tags || []).slice(0, 5) : []; $('certTagIn').value = ''; paintTags(); // 2.48.9
       // 2.06.0: กลุ่มบริหารงาน / กลุ่มสาระฯ / ผู้รับผิดชอบ (เฉพาะภายใน)
       $('certIntMeta').hidden = !internal;
       var dv = c ? (c.department || '') : (certDepts.indexOf(myDept) !== -1 ? myDept : '');
@@ -1017,7 +1044,7 @@
         if (miss) return showErr('เกียรติบัตรภายนอกต้องแนบไฟล์ให้ครบทุกคน — ยังขาด ' + miss + ' คน (กด "เลือกไฟล์" ท้ายชื่อ)');
       }
       if (checkSimilar()) { $('certSimilar').scrollIntoView({ block: 'nearest' }); return showErr('มีชื่อกิจกรรมคล้ายกันอยู่แล้ว — กรุณาเลือก "ใช้ชื่อนี้แทน" หรือ "ใช้ชื่อที่พิมพ์" ก่อนบันทึก'); }
-      var payload = Object.assign({ scope: mScope, kind: mKind, groups: pg.groups }, head);
+      addTagFromInput(); var payload = Object.assign({ scope: mScope, kind: mKind, groups: pg.groups, tags: fTags.slice() }, head);
       var nUp = pg.flat.filter(function (p) { return p.newFile; }).length;
       var wasEdit = !!editing, sc = mScope;
       var run = null; // 1.85: ส่งใหม่ — ใช้รายการที่บันทึกแล้ว ไม่สร้างเกียรติบัตรซ้ำ · อัปเฉพาะไฟล์ที่ยังไม่สำเร็จ
@@ -1219,7 +1246,7 @@
         var first = pendingMine[0];
         if (first && first.scope !== scope) scope = first.scope;
         var ys = pendingMine.map(function (x) { return x.academicYear; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-        $('certActivity').value = ''; $('certSem').value = ''; kindFilter = '';
+        $('certActivity').value = ''; $('certSem').value = ''; $('certTag').value = ''; kindFilter = '';
         loadYear(ys.length === 1 ? ys[0] : '');
       });
       $('certTabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-scope]'); if (!b) return; scope = b.getAttribute('data-scope'); try { localStorage.setItem(TAB_KEY, scope); } catch (x) { /* ไม่เป็นไร */ } fillFilters(); rerender(); });
@@ -1232,7 +1259,13 @@
       $('rgPdf').addEventListener('click', rgExportPdf);
       $('certKindSeg').addEventListener('click', function (e) { var b = e.target.closest('button[data-kind]'); if (!b) return; kindFilter = b.getAttribute('data-kind'); rerender(); });
       $('certSearch').addEventListener('input', debounce(rerender, 200));
-      ['certActivity', 'certSem', 'certMine'].forEach(function (id) { $(id).addEventListener('change', rerender); });
+      ['certActivity', 'certSem', 'certTag', 'certMine'].forEach(function (id) { $(id).addEventListener('change', rerender); });
+      // 2.48.9: แท็กในฟอร์ม
+      $('certTagIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTagFromInput(); } else if (e.key === 'Backspace' && !this.value && fTags.length) { fTags.pop(); paintTags(); } });
+      $('certTagIn').addEventListener('blur', addTagFromInput);
+      $('certTagBox').addEventListener('click', function (e) { var d = e.target.closest('[data-tag-del]'); if (d) { fTags.splice(+d.getAttribute('data-tag-del'), 1); paintTags(); return; } if (e.target === this || e.target.id === 'certTagChips') $('certTagIn').focus(); });
+      $('certTagSug').addEventListener('click', function (e) { var b = e.target.closest('[data-tag-add]'); if (b) addTag(b.getAttribute('data-tag-add')); });
+      $('certRoot').addEventListener('click', function (e) { var t = e.target.closest('[data-ctag]'); if (!t) return; e.stopPropagation(); var v = t.getAttribute('data-ctag'); var sel = $('certTag'); if (![].some.call(sel.options, function (o) { return o.value === v; })) return; sel.value = sel.value === v ? '' : v; rerender(); }, true);
       $('certYear').addEventListener('change', function () { loadYear(this.value); });
       $('certYearHint').addEventListener('click', function (e) { if (e.target.closest('#certSearchAllYears')) { $('certYear').value = ''; loadYear(''); } });
       // ----- ฟอร์ม -----

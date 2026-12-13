@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.48.8.131226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.48.9.131226"></script>
 <title>คลังเกียรติบัตร — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -28,11 +28,11 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.48.8.131226" />
-<link rel="stylesheet" href="assets/certtpl.css?v=2.48.8.131226" />
+<link rel="stylesheet" href="assets/style.css?v=2.48.9.131226" />
+<link rel="stylesheet" href="assets/certtpl.css?v=2.48.9.131226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.48.8.131226"></script>
-<link rel="stylesheet" href="assets/qrstudio.css?v=2.48.8.131226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.48.9.131226"></script>
+<link rel="stylesheet" href="assets/qrstudio.css?v=2.48.9.131226" />
 </head>
 <body>
   <!-- คลังเกียรติบัตร (1.59, ปรับเป็นรายใบใน 1.60): 2 แท็บ ภายใน/ภายนอก · ปุ่มเพิ่มแยกภายใน (รันเลขที่ + จองเลขก่อนอัปไฟล์ได้) / ภายนอก (ต้องมีไฟล์ครบ)
@@ -72,7 +72,7 @@
     </div>
     <!-- 1.79: แถบตัวกรองมาตรฐาน (ค้นหา → ปีการศึกษา → ภาคเรียน → กิจกรรม → ทั้งหมด/ของฉัน) -->
     <div class="flt" id="certFlt">
-      <input type="search" class="flt-q" id="certSearch" placeholder="ค้นหาชื่อกิจกรรม / ผู้ได้รับ / เลขที่ / รางวัล" aria-label="ค้นหา" />
+      <input type="search" class="flt-q" id="certSearch" placeholder="ค้นหาชื่อกิจกรรม / ผู้ได้รับ / เลขที่ / รางวัล / แท็ก" aria-label="ค้นหา" />
       <button type="button" class="flt-toggle" aria-haspopup="dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i> ตัวกรอง <span class="flt-n" hidden></span></button>
       <div class="flt-backdrop"></div>
       <div class="flt-panel" role="group" aria-label="ตัวกรอง">
@@ -80,6 +80,7 @@
         <label class="flt-f"><span>ปีการศึกษา</span><select id="certYear" aria-label="ปีการศึกษา"></select></label>
         <label class="flt-f"><span>ภาคเรียน</span><select id="certSem" aria-label="ภาคเรียน"></select></label>
         <label class="flt-f"><span>กิจกรรม</span><select id="certActivity" aria-label="กิจกรรม"></select></label>
+        <label class="flt-f"><span>แท็ก</span><select id="certTag" aria-label="แท็ก"></select></label>
         <label class="flt-f"><span>แสดง</span><select id="certMine" aria-label="แสดง"><option value="">ทั้งหมด</option><option value="mine">ที่ฉันเพิ่ม</option><option value="recv">ที่ฉันได้รับ</option><option value="pending">ยังไม่ครบ (ไฟล์/ชื่อ)</option><option value="cancelled">ที่ยกเลิกแล้ว</option></select></label>
         <div class="flt-acts"><button type="button" class="btn btn-close flt-clear" hidden><i class="fa-solid fa-xmark" aria-hidden="true"></i> ล้างตัวกรอง</button><button type="button" class="btn btn-success flt-done">แสดงผล</button></div>
       </div>
@@ -153,6 +154,11 @@
             <div class="cert-mode-seg" id="certFMode" role="radiogroup" aria-label="รูปแบบการเข้าร่วม">
               <button type="button" role="radio" data-mode="online"><i class="fa-solid fa-laptop"></i> Online</button><button type="button" role="radio" data-mode="onsite"><i class="fa-solid fa-location-dot"></i> On-site</button><button type="button" role="radio" data-mode="hybrid"><i class="fa-solid fa-shuffle"></i> Hybrid</button>
             </div></div>
+        </div>
+        <!-- 2.48.9: แท็กของชุด (ไม่เกิน 5) — ไม่พิมพ์ลงบนเกียรติบัตร -->
+        <div class="field cert-tags-f"><label for="certTagIn">แท็ก <span class="hint-inline">(ไม่บังคับ · ไม่เกิน 5 · ไม่พิมพ์ลงบนเกียรติบัตร)</span></label>
+          <div class="ctag-box" id="certTagBox"><span id="certTagChips"></span><input id="certTagIn" maxlength="24" placeholder="พิมพ์แล้วกด Enter" autocomplete="off" /></div>
+          <div class="ctag-sug" id="certTagSug"></div>
         </div>
         <!-- 2.06.0: เกียรติบัตรภายใน — กลุ่มบริหารงาน · กลุ่มสาระการเรียนรู้ (ถ้ามี) · ผู้รับผิดชอบ -->
         <div id="certIntMeta" hidden>
@@ -233,10 +239,10 @@
   <input id="certItemFile" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
 
   <div id="app-footer"></div>
-  <script src="assets/api.js?v=2.48.8.131226"></script>
+  <script src="assets/api.js?v=2.48.9.131226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/certtpl.js?v=2.48.8.131226"></script>
-  <script src="assets/qrstudio.js?v=2.48.8.131226"></script>
-  <script src="assets/pages/certs.js?v=2.48.8.131226"></script>
+  <script src="assets/certtpl.js?v=2.48.9.131226"></script>
+  <script src="assets/qrstudio.js?v=2.48.9.131226"></script>
+  <script src="assets/pages/certs.js?v=2.48.9.131226"></script>
 </body>
 </html>

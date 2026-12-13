@@ -6304,3 +6304,31 @@ body.login-page .login-wrap { justify-content: center; }
 .alb-mpick-l .th img { width: 100%; height: 100%; object-fit: cover; }
 .alb-mpick-l .t { flex: 1; min-width: 0; } .alb-mpick-l .t small { display: block; color: var(--text-muted); font-size: .76rem; }
 .alb-mpick-l > a > i { color: var(--text-muted); }
+
+/* 2.48.9: แท็กเกียรติบัตร */
+.ctag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .78rem; line-height: 1.5; font-weight: 600; border: 1px solid transparent; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ctag i { font-size: .7em; opacity: .8; }
+.ctag[data-ctag] { cursor: pointer; }
+.ctag.ct0 { background: #dbeafe; color: #1e40af; } .ctag.ct1 { background: #dcfce7; color: #166534; }
+.ctag.ct2 { background: #fef3c7; color: #92400e; } .ctag.ct3 { background: #fce7f3; color: #9d174d; }
+.ctag.ct4 { background: #ede9fe; color: #5b21b6; } .ctag.ct5 { background: #ccfbf1; color: #115e59; }
+.ctag.ct6 { background: #ffedd5; color: #9a3412; } .ctag.ct7 { background: #e0e7ff; color: #3730a3; }
+[data-theme="dark"] .ctag.ct0 { background: #1e3a8a; color: #dbeafe; } [data-theme="dark"] .ctag.ct1 { background: #14532d; color: #dcfce7; }
+[data-theme="dark"] .ctag.ct2 { background: #78350f; color: #fef3c7; } [data-theme="dark"] .ctag.ct3 { background: #831843; color: #fce7f3; }
+[data-theme="dark"] .ctag.ct4 { background: #4c1d95; color: #ede9fe; } [data-theme="dark"] .ctag.ct5 { background: #134e4a; color: #ccfbf1; }
+[data-theme="dark"] .ctag.ct6 { background: #7c2d12; color: #ffedd5; } [data-theme="dark"] .ctag.ct7 { background: #312e81; color: #e0e7ff; }
+.ordc-chips .ctag { font-size: .74rem; }
+.cert-tags-f { margin-top: 12px; }
+.cert-tags-f .hint-inline { font-weight: 400; color: var(--text-muted, #64748b); font-size: .82em; }
+.ctag-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 42px; padding: 6px 8px; border: 1px solid var(--border, #cbd5e1); border-radius: 12px; background: var(--surface-2, #f8fafc); cursor: text; }
+.ctag-box #certTagChips { display: contents; }
+.ctag-box input { flex: 1 1 140px; min-width: 120px; border: 0 !important; outline: 0; background: transparent; padding: 4px 2px !important; box-shadow: none !important; color: inherit; font: inherit; }
+.ctag-x { border: 0; background: transparent; color: inherit; padding: 0 0 0 2px; cursor: pointer; opacity: .75; font-size: .85em; }
+.ctag-x:hover { opacity: 1; }
+.ctag-sug { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ctag-sr { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ctag-sl { font-size: .78rem; color: var(--text-muted, #64748b); min-width: 86px; }
+.ctag-add { cursor: pointer; opacity: .85; border-style: dashed; border-color: currentColor; font-family: inherit; }
+.ctag-add:hover { opacity: 1; }
+.vmf-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+@media (max-width: 600px) { .ctag-sl { min-width: 100%; } }

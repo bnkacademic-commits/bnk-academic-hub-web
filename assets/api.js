@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.48.7';
-var APP_VERSION = '2.48.8.131226';
+var WORKER_MIN_VERSION = '2.48.9';
+var APP_VERSION = '2.48.9.131226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -1569,6 +1569,11 @@ async function currentTermLabel() {
   var semText = t.semester === 'summer' ? 'ภาคฤดูร้อน' : ('ภาคเรียนที่ ' + t.semester);
   return semText + ' ปีการศึกษา ' + t.year;
 }
+// 2.48.9: แท็กเกียรติบัตร — ชื่อเดียวกันได้สีเดียวกันทุกหน้า
+var CTAG = window.CTAG = {
+  cls: function (t) { var h = 0; t = String(t || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return 'ct' + (h % 8); },
+  html: function (tags, plain) { return (tags || []).map(function (t) { return '<span class="ctag ' + CTAG.cls(t) + '"' + (plain ? '' : ' data-ctag="' + escapeHtml(t) + '" role="button" title="กรองด้วยแท็กนี้"') + '><i class="fa-solid fa-tag"></i> ' + escapeHtml(t) + '</span>'; }).join(''); }
+};
 function showToast(msg, isError) {
   var el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
