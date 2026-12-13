@@ -10,7 +10,11 @@
       '.xp table{border-collapse:separate;border-spacing:0;width:100%;border-top:1px solid #cbd5e1;border-left:1px solid #cbd5e1;margin-bottom:10px;font-size:11px}.xp th,.xp td{border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;padding:3px 6px;font-size:11px!important;font-weight:400;text-align:left}.xp thead th{font-weight:700;text-align:center}.xp thead th{background:#eef2ff;color:#312e81}.xp tbody tr:nth-child(even) td{background-color:#f8fafc}' +
       '.xp .ft{display:inline-block;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc;border-radius:6px;padding:0 5px;font-size:9px;font-weight:800;margin-left:4px}.xp .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10px;color:#475569;margin-top:6px}.xp .lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}';
   var MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], DS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'], DL = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-  var C = { ok: ['#ecfdf5', '#10b981', 'เช็คแล้ว', '#047857'], no: ['#fef2f2', '#ef4444', 'ยังไม่เช็ค', '#b91c1c'], off: ['#f8fafc', '#cbd5e1', 'หยุดเรียน', '#64748b'], act: ['#f0f9ff', '#7dd3fc', 'กิจกรรม (ไม่นับ)', '#0369a1'], future: ['#f8fafc', '#cbd5e1', 'ยังไม่ถึง', '#94a3b8'], club: ['#fefce8', '#facc15', 'ชุมนุม (ไม่นับ)', '#a16207'], leave: ['#f1f5f9', '#94a3b8', 'ครูไปราชการ (ไม่นับ)', '#475569'], empty: ['#ffffff', '#e2e8f0', '', '#94a3b8'] };
+  var C = { ok: ['#ecfdf5', '#10b981', 'เช็คแล้ว', '#047857'], no: ['#fef2f2', '#ef4444', 'ยังไม่เช็ค', '#b91c1c'], off: ['#f8fafc', '#cbd5e1', 'หยุดเรียน', '#64748b'], act: ['#f0f9ff', '#7dd3fc', 'กิจกรรม (ไม่นับ)', '#0369a1'], future: ['#f8fafc', '#cbd5e1', 'ยังไม่ถึง', '#94a3b8'], club: ['#fefce8', '#facc15', 'ชุมนุม (ไม่นับ)', '#a16207'], leave: ['#f1f5f9', '#94a3b8', 'ครูไปราชการ (ไม่นับ)', '#475569'], empty: ['#ffffff', '#e2e8f0', '', '#94a3b8'], ex: ['#f8fafc', '#cbd5e1', 'ไม่นับ (ตัวกรอง)', '#94a3b8'] };
+  // 2.49.1: ตัวกรองไม่นับ (ไว้ดูคาบสอนจริง) — จำในเครื่อง
+  var EXF = [['foreign', 'ครูต่างชาติ'], ['homeroom', 'โฮมรูม (คาบ 8)'], ['morning', 'เข้าแถว (คาบ B)'], ['zone', 'เขตพื้นที่ (คาบ A)']];
+  function exLoad() { try { var a = JSON.parse(localStorage.getItem('xw_ex') || '[]'); return Array.isArray(a) ? a.filter(function (x) { return EXF.some(function (f) { return f[0] === x; }); }) : []; } catch (e) { return []; } }
+  function exSave(a) { try { localStorage.setItem('xw_ex', JSON.stringify(a)); } catch (e) { /* ข้าม */ } }
   function esc(s) { return escapeHtml(s == null ? '' : String(s)); }
   function dP(ds) { var p = String(ds).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -24,11 +28,11 @@
 
   window.mountExecWeekly = function (el) {
     if (!el) return;
-    var st = { monday: '', view: 'sum', grade: '', room: '', showAll: false, rng: 'wk', th: 120 }, D = null, tok = 0, RC = {}, RG = null, rgTok = 0; // 2.11.1: rng = ช่วงของแท็บครู (wk/4w/term) · th = ช้าในวันเดียวกันเกินกี่นาทีจึงนับ (0 = นับเฉพาะข้ามวัน)
+    var st = { monday: '', view: 'sum', grade: '', room: '', showAll: false, rng: 'wk', th: 120, ex: exLoad() }, D = null, tok = 0, RC = {}, RG = null, rgTok = 0; // 2.11.1: rng = ช่วงของแท็บครู (wk/4w/term) · th = ช้าในวันเดียวกันเกินกี่นาทีจึงนับ (0 = นับเฉพาะข้ามวัน)
     async function load(fresh) {
       var my = ++tok;
       if (!D) el.innerHTML = '<div class="xw-skel"><div class="loading">กำลังโหลดข้อมูลจากเว็บเช็คชื่อ...</div></div>';
-      var r; try { r = await apiCall('execWeekly', Object.assign({}, st.monday ? { monday: st.monday } : {}, fresh ? { fresh: 1 } : {})); } catch (e) { if (my === tok) el.innerHTML = '<div class="error-box">' + esc(e.message) + '</div>'; return; }
+      var r; try { r = await apiCall('execWeekly', Object.assign({}, st.monday ? { monday: st.monday } : {}, fresh ? { fresh: 1 } : {}, st.ex.length ? { ex: st.ex } : {})); } catch (e) { if (my === tok) el.innerHTML = '<div class="error-box">' + esc(e.message) + '</div>'; return; }
       if (my !== tok) return;
       if (!r.linked || !r.term) { el.innerHTML = '<div class="cb-mut" style="padding:8px 0">' + esc(r.reason || 'ยังไม่มีข้อมูล') + '</div>'; return; }
       D = r; st.monday = r.monday; if (!st.room || !D.rooms.some(function (x) { return x.roomId === st.room; })) st.room = D.rooms[0] ? D.rooms[0].roomId : '';
@@ -41,6 +45,12 @@
         '<div class="xw-wk"><button type="button" class="btn btn-ghost btn-sm" data-xw-wk="-1" aria-label="สัปดาห์ก่อน"' + (D.termStart && D.monday <= D.termStart ? ' disabled' : '') + '><i class="fa-solid fa-chevron-left"></i></button><b>' + esc(weekTxt(D)) + '</b><button type="button" class="btn btn-ghost btn-sm" data-xw-wk="1" aria-label="สัปดาห์ถัดไป"' + (D.monday >= D.maxMonday ? ' disabled' : '') + '><i class="fa-solid fa-chevron-right"></i></button></div></div>' +
         '<div class="xw-chips"><button type="button" class="xw-chip' + (st.view === 'sum' ? ' on' : '') + '" data-xw-view="sum">ทุกห้อง (สรุป)</button><button type="button" class="xw-chip' + (st.view === 'room' ? ' on' : '') + '" data-xw-view="room">รายห้อง</button><button type="button" class="xw-chip' + (st.view === 'tch' ? ' on' : '') + '" data-xw-view="tch">ครูที่ไม่เช็ค</button><button type="button" class="xw-chip' + (st.view === 'late' ? ' on' : '') + '" data-xw-view="late">ครูที่เช็คย้อนหลัง</button><span class="xw-sep"></span>' +
         '<button type="button" class="xw-chip sm' + (!st.grade ? ' on' : '') + '" data-xw-g="">ทุกระดับ</button>' + grades.map(function (g) { return '<button type="button" class="xw-chip sm' + (st.grade === g ? ' on' : '') + '" data-xw-g="' + g + '">ม.' + g + '</button>'; }).join('') + '</div>';
+    }
+    function exTxt() { return st.ex.length ? 'ไม่นับ: ' + EXF.filter(function (f) { return st.ex.indexOf(f[0]) !== -1; }).map(function (f) { return f[1]; }).join(' · ') : ''; }
+    function exBar() {
+      return '<div class="xw-chips xw-ex"><span class="cb-mut" style="font-weight:700"><i class="fa-solid fa-filter" aria-hidden="true"></i> ไม่นับ:</span>' + EXF.map(function (f) { var on = st.ex.indexOf(f[0]) !== -1; return '<button type="button" class="xw-chip sm' + (on ? ' on' : '') + '" data-xw-ex="' + f[0] + '" aria-pressed="' + on + '">' + (on ? '<i class="fa-solid fa-check" aria-hidden="true"></i> ' : '') + f[1] + '</button>'; }).join('') +
+        '<button type="button" class="xw-chip sm" data-xw-ex="teach" title="ไม่นับ โฮมรูม · เข้าแถว · เขตพื้นที่">เฉพาะคาบสอน</button>' + (st.ex.length ? '<button type="button" class="xw-chip sm" data-xw-ex="none">นับทั้งหมด</button>' : '') + '</div>' +
+        (st.ex.length && D && !D.exOk ? '<div class="xw-exw"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> เว็บเช็คชื่อยังไม่รองรับตัวกรอง — อัปเดตเว็บเช็คชื่อเป็น 2.16.6 ก่อน (ตอนนี้ยังนับทุกคาบ)</div>' : '');
     }
     // 2.09.0: เวลาบันทึกครั้งแรก (วันเดียวกับคาบ = "บันทึก HH:MM" · วันถัดไป = "ย้อนหลัง วันที่ เวลา")
     function atTxt(x) {
@@ -84,7 +94,7 @@
       var chips = '<div class="xw-chips rooms">' + list.map(function (x) { return '<button type="button" class="xw-chip sm' + (x.roomId === st.room ? ' on' : '') + '" data-xw-room="' + esc(x.roomId) + '">' + esc(x.room) + ' <b style="color:' + pc(x.pct) + '">' + (x.pct == null ? '-' : x.pct + '%') + '</b></button>'; }).join('') + '</div>';
       if (!r) return chips + '<div class="cb-mut">ไม่มีห้อง</div>';
       return chips + '<div class="xw-rh"><b>' + esc(r.room) + ' · ครูที่ปรึกษา: ' + esc((r.advisors || []).join(', ') || '-') + '</b><b style="color:' + pc(r.pct) + ';font-size:1.2rem">' + (r.pct == null ? '-' : r.pct + '%') + ' <small class="cb-mut">(' + r.ok + '/' + r.tot + ' คาบ)</small></b></div><div class="cb-tbl-wrap">' + roomGrid(r) + '</div>' +
-        '<div class="xw-lg">' + ['ok', 'no', 'off', 'club', 'act', 'leave'].map(function (k) { return '<span><i style="background:' + C[k][1] + '"></i>' + C[k][2] + '</span>'; }).join('') + '<span><i style="background:#0ea5e9"></i>ขอบฟ้า = คาบของครูต่างชาติ</span></div>';
+        '<div class="xw-lg">' + ['ok', 'no', 'off', 'club', 'act', 'leave'].concat(st.ex.length ? ['ex'] : []).map(function (k) { return '<span><i style="background:' + C[k][1] + '"></i>' + C[k][2] + '</span>'; }).join('') + '<span><i style="background:#0ea5e9"></i>ขอบฟ้า = คาบของครูต่างชาติ</span></div>';
     }
     // ---------- 2.11.1: ช่วงเวลาของแท็บครู (สัปดาห์นี้ / 4 สัปดาห์ / ทั้งภาคเรียน) — ดึงทีละสัปดาห์แบบย่อ (lite) · จำไว้ในหน้า ----------
     function rngWeeks() {
@@ -101,7 +111,7 @@
       if (need.length) {
         var done = 0, prog = function () { var b = el.querySelector('.xw-body'); if (b && my === rgTok) b.innerHTML = rngBar() + '<div class="loading">กำลังรวมข้อมูล ' + done + ' / ' + need.length + ' สัปดาห์...</div>'; };
         prog();
-        var q = need.slice(), worker = async function () { while (q.length) { var m = q.shift(); try { var r = await apiCall('execWeekly', { monday: m, lite: 1 }); RC[m] = { at: Date.now(), d: r }; } catch (e) { RC[m] = { at: 0, d: { missing: [], late: [], tcount: {}, err: e.message } }; } done++; prog(); } };
+        var q = need.slice(), worker = async function () { while (q.length) { var m = q.shift(); try { var r = await apiCall('execWeekly', Object.assign({ monday: m, lite: 1 }, st.ex.length ? { ex: st.ex } : {})); RC[m] = { at: Date.now(), d: r }; } catch (e) { RC[m] = { at: 0, d: { missing: [], late: [], tcount: {}, err: e.message } }; } done++; prog(); } };
         await Promise.all([worker(), worker(), worker()]);
       }
       if (my !== rgTok) return;
@@ -155,13 +165,14 @@
     }
     function render() {
       var tv = st.view === 'tch' || st.view === 'late';
-      el.innerHTML = head() + '<div class="xw-body">' + (st.view === 'room' ? renderRoom() : st.view === 'tch' ? renderTch() : st.view === 'late' ? renderLate() : renderSum()) + '</div><div class="xw-act">' +
+      el.innerHTML = head() + exBar() + '<div class="xw-body">' + (st.view === 'room' ? renderRoom() : st.view === 'tch' ? renderTch() : st.view === 'late' ? renderLate() : renderSum()) + '</div><div class="xw-act">' +
         (tv ? '<button type="button" class="btn btn-success btn-sm" data-xw-xls' + (src() ? '' : ' disabled') + '><i class="fa-solid fa-file-excel"></i> ส่งออก Excel</button>' : '<button type="button" class="btn btn-success btn-sm" data-xw-pdf><i class="fa-solid fa-file-pdf"></i> ส่งออก PDF' + (st.grade ? ' (ม.' + st.grade + ')' : '') + '</button>') + '</div>';
       if (tv && st.rng !== 'wk' && !RG) loadRange();
     }
     el.addEventListener('click', function (e) {
       var b;
       if ((b = e.target.closest('[data-xw-wk]'))) { st.monday = add(st.monday, Number(b.getAttribute('data-xw-wk')) * 7); RG = null; rgTok++; load(); return; }
+      if ((b = e.target.closest('[data-xw-ex]'))) { var xk = b.getAttribute('data-xw-ex'); if (xk === 'none') st.ex = []; else if (xk === 'teach') st.ex = (st.ex.indexOf('foreign') !== -1 ? ['foreign'] : []).concat(['homeroom', 'morning', 'zone']); else if (st.ex.indexOf(xk) !== -1) st.ex = st.ex.filter(function (x) { return x !== xk; }); else st.ex = st.ex.concat([xk]); exSave(st.ex); RC = {}; RG = null; rgTok++; render(); var bd = el.querySelector('.xw-body'); if (bd) bd.style.opacity = '.45'; load(); return; }
       if ((b = e.target.closest('[data-xw-view]'))) { st.view = b.getAttribute('data-xw-view'); render(); return; }
       if ((b = e.target.closest('[data-xw-rng]'))) { st.rng = b.getAttribute('data-xw-rng'); RG = null; rgTok++; render(); return; }
       if ((b = e.target.closest('[data-xw-th]'))) { st.th = Number(b.getAttribute('data-xw-th')); render(); return; }
@@ -178,10 +189,10 @@
       var S = src(); if (!S) return;
       var rows = [], head, w, title;
       if (st.view === 'late') {
-        title = 'ครูที่เช็คย้อนหลัง ' + rngTxt(); head = ['ครูที่บันทึก', 'วันที่', 'คาบ', 'ห้อง', 'วิชา', 'ครูประจำวิชา', 'บันทึกเมื่อ', 'ช้า (นาที)', 'ประเภท']; w = [24, 12, 6, 8, 30, 24, 18, 10, 18];
+        title = 'ครูที่เช็คย้อนหลัง ' + rngTxt() + (st.ex.length ? ' (' + exTxt() + ')' : ''); head = ['ครูที่บันทึก', 'วันที่', 'คาบ', 'ห้อง', 'วิชา', 'ครูประจำวิชา', 'บันทึกเมื่อ', 'ช้า (นาที)', 'ประเภท']; w = [24, 12, 6, 8, 30, 24, 18, 10, 18];
         lateRows().forEach(function (t) { t.list.forEach(function (l) { rows.push([t.name, l.ds, plab(l.p), l.room, (l.code ? l.code + ' ' : '') + l.name, (l.teachers || []).join(', '), l.at, l.lm, l.bd ? 'ย้อนหลัง (ข้ามวัน)' : 'ช้าในวันเดียวกัน']); }); });
       } else {
-        title = 'ครูที่ไม่เช็คชื่อ ' + rngTxt(); head = ['ครู', 'วันที่', 'คาบ', 'ห้อง', 'วิชา', 'หมายเหตุ']; w = [24, 12, 6, 8, 30, 34];
+        title = 'ครูที่ไม่เช็คชื่อ ' + rngTxt() + (st.ex.length ? ' (' + exTxt() + ')' : ''); head = ['ครู', 'วันที่', 'คาบ', 'ห้อง', 'วิชา', 'หมายเหตุ']; w = [24, 12, 6, 8, 30, 34];
         (S.missing || []).filter(function (m) { return !st.grade || gradeOf(m.roomId) === st.grade; }).forEach(function (m) { (m.teachers && m.teachers.length ? m.teachers : ['(ไม่ระบุครู)']).forEach(function (t) { rows.push([t, m.ds, plab(m.p), m.room, (m.code ? m.code + ' ' : '') + m.name, m.leave ? 'ครูไม่อยู่: ' + (m.lvNote || 'ลา/ไปราชการ') : m.lvNote || 'ไม่ได้เช็ค']); }); });
         rows.sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'th') || String(a[1]).localeCompare(String(b[1])); });
       }
@@ -190,7 +201,7 @@
     }
     // ---------- PDF (หน้าตาเดียวกับรายงานประจำสัปดาห์ของเว็บเช็คชื่อ) ----------
     var PCSS = window.XW_PCSS;
-    function pHead(t, sub, right) { return '<div class="hd"><div><h1>' + t + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>' + (right ? '<div style="text-align:right">' + right + '</div>' : '') + '</div>'; }
+    function pHead(t, sub, right) { if (st.ex.length && sub) sub += ' · ' + exTxt(); return '<div class="hd"><div><h1>' + t + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>' + (right ? '<div style="text-align:right">' + right + '</div>' : '') + '</div>'; }
     function pKp(list) { var ok = 0, tot = 0; list.forEach(function (r) { ok += r.ok; tot += r.tot; }); var p = tot ? Math.round(ok / tot * 1000) / 10 : null; return '<div class="kp">' + [['คาบที่ต้องเช็ค', tot, '#0f172a', '#f8fafc', '#e2e8f0'], ['เช็คแล้ว', ok, '#16a34a', '#f0fdf4', '#bbf7d0'], ['ยังไม่เช็ค', tot - ok, '#dc2626', '#fef2f2', '#fecaca'], ['ภาพรวม', p == null ? '-' : p + '%', pc(p), '#eef2ff', '#c7d2fe']].map(function (x) { return '<div class="k" style="background:' + x[3] + ';border-color:' + x[4] + '"><span>' + x[0] + '</span><b style="color:' + x[2] + '">' + x[1] + '</b></div>'; }).join('') + '</div>'; }
     function cellBg(ok, tot) { if (!tot) return ''; var p = ok / tot * 100; return p >= 100 ? '#dcfce7' : p >= 75 ? '#fef9c3' : '#fee2e2'; }
     function sumPages(list) {
@@ -221,7 +232,7 @@
         body += '<tr><td style="background:#eef2ff;color:#3730a3;font-weight:800;text-align:center">' + plab(sl.p) + '</td>' + r.days.map(function (d, di) { if (d.off) { if (off[di]) return ''; off[di] = 1; return offTd(d, j); } return td((d.slots || []).filter(function (z) { return z.p === sl.p; })[0] || { p: sl.p, st: 'empty' }); }).join('') + '</tr>';
       });
       var hrow = '<tr><th style="width:42px">คาบ</th>' + r.days.map(function (d) { var p = pctOf(d.ok, d.tot); return '<th>' + DL[dP(d.ds).getDay()] + ' ' + th(d.ds) + '<div style="font-weight:600;color:' + (d.off ? '#94a3b8' : pc(p)) + ';font-size:10px">' + (d.off ? 'วันหยุด' : d.tot ? d.ok + '/' + d.tot + ' · ' + p + '%' : 'ไม่นับ') + (d.makeup ? ' · ' + esc(d.makeup) : '') + '</div></th>'; }).join('') + '</tr>';
-      var lg = '<div class="lg">' + ['ok', 'no', 'off', 'club', 'act', 'leave'].map(function (k) { return '<span><i style="background:' + C[k][1] + '"></i>' + C[k][2] + '</span>'; }).join('') + '<span><i style="background:#0ea5e9"></i>ขอบฟ้า = คาบของครูต่างชาติ</span></div>';
+      var lg = '<div class="lg">' + ['ok', 'no', 'off', 'club', 'act', 'leave'].concat(st.ex.length ? ['ex'] : []).map(function (k) { return '<span><i style="background:' + C[k][1] + '"></i>' + C[k][2] + '</span>'; }).join('') + '<span><i style="background:#0ea5e9"></i>ขอบฟ้า = คาบของครูต่างชาติ</span></div>';
       return pHead(esc(r.room) + ' · รายงานการเช็คชื่อประจำสัปดาห์', 'ครูที่ปรึกษา: ' + esc((r.advisors || []).join(', ') || '-'), '<span class="pill">สัปดาห์ ' + esc(weekTxt(D)) + '</span><div style="font-size:20px;font-weight:800;color:' + pc(r.pct) + ';margin-top:4px">' + (r.pct == null ? '-' : r.pct + '%') + ' <span style="font-size:11px;color:#64748b">(' + r.ok + '/' + r.tot + ' คาบ)</span></div>') + '<table style="table-layout:fixed"><thead>' + hrow + '</thead><tbody>' + body + '</tbody></table>' + lg;
     }
     async function exportPdf() {
