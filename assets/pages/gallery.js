@@ -76,15 +76,78 @@
         catch (err) { showToast(err.message, true); }
       }
     });
-    function checkUrl() {
-      var v = $('galUrl').value.trim(), el = $('galUrlCheck');
-      if (!v) { el.innerHTML = ''; return; }
-      var ok = /^https:\/\/drive\.google\.com\/(drive\/(u\/\d+\/)?folders\/|open\?id=)[A-Za-z0-9_-]{10,}/.test(v) || /^https:\/\/(photos\.app\.goo\.gl|photos\.google\.com|goo\.gl\/photos)\//.test(v);
-      el.className = 'gal-check ' + (ok ? 'ok' : 'bad');
-      el.innerHTML = ok ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ' + (/photos/.test(v) ? 'ลิงก์ Google Photos ถูกต้อง (ใส่ลิงก์รูปปกเองได้)' : 'ลิงก์โฟลเดอร์ Google Drive ถูกต้อง')
-        : '<i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> ต้องเป็นลิงก์โฟลเดอร์ Google Drive หรือ Google Photos';
+    // ---------- 2.48.5: ลิงก์อัลบั้มหลายแถว (แต่ละลิงก์ = หมวดย่อย) ----------
+    var LK = [], lkSeq = 0;
+    var DRIVE_RE = /^https:\/\/drive\.google\.com\/(drive\/(u\/\d+\/)?folders\/|open\?id=)[A-Za-z0-9_-]{10,}/, PHOTO_RE = /^https:\/\/(photos\.app\.goo\.gl|photos\.google\.com|goo\.gl\/photos)\//;
+    function lkKind(u) { return DRIVE_RE.test(u) ? 'drive' : PHOTO_RE.test(u) ? 'photos' : ''; }
+    function lkKey(u) { var m = /folders\/([A-Za-z0-9_-]{10,})|[?&]id=([A-Za-z0-9_-]{10,})/.exec(u); return m ? 'd:' + (m[1] || m[2]) : 'p:' + u; }
+    function lkStatus(x) {
+      var k = lkKind(x.url);
+      if (!x.url) return '';
+      if (!k) return '<span class="bad"><i class="fa-solid fa-circle-exclamation"></i> ไม่ใช่ลิงก์โฟลเดอร์ Drive / Google Photos</span>';
+      if (x.busy) return '<span><i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจ</span>';
+      if (k === 'photos') return '<span class="ok"><i class="fa-solid fa-images"></i> Google Photos' + (x.info && x.info.image ? ' · ดึงปกได้' : '') + '</span>';
+      if (!x.info) return '<span class="ok"><i class="fa-brands fa-google-drive"></i> Google Drive</span>';
+      if (x.info.err) return '<span class="bad"><i class="fa-solid fa-circle-exclamation"></i> เปิดโฟลเดอร์ไม่ได้ — ตรวจลิงก์ / การแชร์</span>';
+      return '<span class="' + (x.info.pub != null && !x.info.pub ? 'warn' : 'ok') + '"><i class="fa-brands fa-google-drive"></i> ' + (x.info.count >= 0 ? x.info.count + ' รูป' : 'Google Drive') + (x.info.pub != null && !x.info.pub ? ' · <b>ยังไม่ได้แชร์แบบ "ทุกคนที่มีลิงก์"</b> คนอื่นจะไม่เห็นรูป' : '') + '</span>';
     }
-    $('galUrl').addEventListener('input', checkUrl);
+    function lkRow(x, i) {
+      return '<div class="gal-lk" data-lk="' + x.id + '"><div class="gal-lk-n">' + (i + 1) + '</div><div class="gal-lk-f">' +
+        '<input type="url" class="gal-lk-u" value="' + escapeHtml(x.url) + '" placeholder="https://drive.google.com/drive/folders/..." aria-label="ลิงก์ที่ ' + (i + 1) + '" />' +
+        (LK.length > 1 || x.name ? '<input type="text" class="gal-lk-t" value="' + escapeHtml(x.name) + '" maxlength="120" placeholder="ชื่อหมวด (ดึงจากชื่อโฟลเดอร์ให้)" aria-label="ชื่อหมวดที่ ' + (i + 1) + '" />' : '') +
+        '<div class="gal-lk-s">' + lkStatus(x) + '</div></div><div class="gal-lk-b">' +
+        (LK.length > 1 ? '<button type="button" class="icon-btn" data-lk-up title="เลื่อนขึ้น"' + (i ? '' : ' disabled') + '><i class="fa-solid fa-arrow-up"></i></button><button type="button" class="icon-btn" data-lk-dn title="เลื่อนลง"' + (i < LK.length - 1 ? '' : ' disabled') + '><i class="fa-solid fa-arrow-down"></i></button>' : '') +
+        (LK.length > 1 ? '<button type="button" class="icon-btn del" data-lk-rm title="ลบลิงก์นี้"><i class="fa-solid fa-xmark"></i></button>' : '') + '</div></div>';
+    }
+    var lkT = 0;
+    function lkPaintNow() { clearTimeout(lkT); var f = document.activeElement, fr = f && f.closest && f.closest('[data-lk]'), fk = fr ? fr.getAttribute('data-lk') + (f.classList.contains('gal-lk-t') ? 't' : 'u') : '', pos = fk && f.selectionStart; $('galLinks').innerHTML = LK.map(lkRow).join(''); $('galUrlCheck').innerHTML = ''; if (fk) { var el = $('galLinks').querySelector('[data-lk="' + fk.slice(0, -1) + '"] .gal-lk-' + fk.slice(-1)); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* ข้าม */ } } } }
+    function lkPaint() { clearTimeout(lkT); lkT = setTimeout(lkPaintNow, 0); } // เลื่อนไปวาดหลัง event (กันวาดทับระหว่าง blur/change)
+    function lkAdd(url, name, info) { var x = { id: 'k' + (++lkSeq), url: url || '', name: name || '', info: info || null }; LK.push(x); return x; }
+    async function lkCheck(x) {
+      if (!lkKind(x.url) || x.checked === x.url) return;
+      x.checked = x.url; x.busy = true; lkPaint();
+      try {
+        var r = await apiCall('albumLinkInfo', { url: x.url });
+        x.info = r; if (!x.name && r.name) x.name = r.name;
+        if (r.kind === 'photos') { // Google Photos: เติมชื่อ / วันที่ / เครดิต ให้ (ช่องที่ยังว่าง)
+          if (r.title && !$('galTitle').value.trim()) $('galTitle').value = r.title;
+          if (r.date && !editId && !galDateTouched) { $('galDate').value = r.date; $('galEndDate').min = r.date; }
+          if (r.credit && !$('galCredit').value.trim()) $('galCredit').value = r.credit;
+        }
+      } catch (e) { x.info = { err: 1 }; }
+      x.busy = false; lkPaint();
+    }
+    var galDateTouched = false;
+    $('galDate').addEventListener('input', function () { galDateTouched = true; });
+    $('galLinks').addEventListener('change', function (e) {
+      var row = e.target.closest('[data-lk]'); if (!row) return; var x = LK.filter(function (y) { return y.id === row.getAttribute('data-lk'); })[0]; if (!x) return;
+      if (e.target.classList.contains('gal-lk-u')) { x.url = e.target.value.trim(); x.info = null; x.checked = ''; if (LK.length > 1 && !x.name) { /* ชื่อจะเติมหลังตรวจ */ } lkCheck(x); lkPaint(); }
+      if (e.target.classList.contains('gal-lk-t')) x.name = e.target.value.trim();
+    });
+    $('galLinks').addEventListener('input', function (e) {
+      var row = e.target.closest('[data-lk]'); if (!row) return; var x = LK.filter(function (y) { return y.id === row.getAttribute('data-lk'); })[0]; if (!x) return;
+      if (e.target.classList.contains('gal-lk-u')) { x.url = e.target.value.trim(); var st = row.querySelector('.gal-lk-s'); if (st) st.innerHTML = lkStatus(x); }
+      if (e.target.classList.contains('gal-lk-t')) x.name = e.target.value;
+    });
+    $('galLinks').addEventListener('click', function (e) {
+      var row = e.target.closest('[data-lk]'); if (!row) return; var i = LK.findIndex(function (y) { return y.id === row.getAttribute('data-lk'); }); if (i < 0) return;
+      if (e.target.closest('[data-lk-rm]')) { LK.splice(i, 1); lkPaint(); }
+      else if (e.target.closest('[data-lk-up]') && i > 0) { LK.splice(i - 1, 0, LK.splice(i, 1)[0]); lkPaint(); }
+      else if (e.target.closest('[data-lk-dn]') && i < LK.length - 1) { LK.splice(i + 1, 0, LK.splice(i, 1)[0]); lkPaint(); }
+    });
+    $('galLinkAdd').addEventListener('click', function () { lkAdd(); lkPaintNow(); var ins = $('galLinks').querySelectorAll('.gal-lk-u'); if (ins.length) ins[ins.length - 1].focus(); });
+    $('galLinkPaste').addEventListener('click', function () { $('galPasteBox').hidden = false; $('galPasteText').value = ''; $('galPasteText').focus(); });
+    $('galPasteCancel').addEventListener('click', function () { $('galPasteBox').hidden = true; });
+    $('galPasteGo').addEventListener('click', async function () {
+      var urls = ($('galPasteText').value.match(/https:\/\/[^\s<>"']+/g) || []).map(function (u) { return u.replace(/[)\].,;]+$/, ''); }).filter(lkKind);
+      var have = {}; LK.forEach(function (x) { if (x.url) have[lkKey(x.url)] = 1; });
+      var add = []; urls.forEach(function (u) { var k = lkKey(u); if (have[k]) return; have[k] = 1; add.push(u); });
+      if (!add.length) { showToast(urls.length ? 'ลิงก์เหล่านี้มีอยู่แล้ว' : 'ไม่พบลิงก์ Google Drive / Google Photos ในข้อความ', true); return; }
+      LK = LK.filter(function (x) { return x.url; });
+      var rows = add.map(function (u) { return lkAdd(u); });
+      $('galPasteBox').hidden = true; lkPaint(); showToast('เพิ่ม ' + add.length + ' ลิงก์ — กำลังดึงชื่อโฟลเดอร์');
+      for (var i = 0; i < rows.length; i += 3) await Promise.all(rows.slice(i, i + 3).map(lkCheck)); // ทีละ 3 ลิงก์
+    });
     $('galDate').addEventListener('change', function () { $('galEndDate').min = $('galDate').value; if ($('galEndDate').value && $('galEndDate').value < $('galDate').value) $('galEndDate').value = ''; });
     async function openForm(a) {
       editId = a ? a.id : '';
@@ -100,13 +163,17 @@
       $('galEndDate').min = $('galDate').value;
       $('galSubjectIn').innerHTML = '<option value="">ไม่มี</option>' + subjectGroups.map(function (g) { return '<option value="' + escapeHtml(g) + '">' + escapeHtml(g) + '</option>'; }).join('');
       $('galSubjectIn').value = a ? (a.subjectGroup || '') : '';
-      $('galUrl').value = a ? a.url : '';
+      LK = []; lkSeq = 0; galDateTouched = !!a; $('galPasteBox').hidden = true;
+      if (a && a.links && a.links.length) a.links.forEach(function (x) { var r = lkAdd(x.url, x.name, { kind: x.kind, count: x.count, pub: x.pub, image: x.kind === 'photos' ? x.cover : '' }); r.checked = x.url; });
+      else if (a && a.url) { var r0 = lkAdd(a.url, ''); r0.checked = a.url; }
+      if (!LK.length) lkAdd();
+      lkPaintNow();
+      $('galCredit').value = a ? (a.credit || '') : '';
       $('galCover').value = a ? a.coverUrl : '';
       $('galPublic').checked = a ? a.isPublic : false;
       // 1.82: เก็บรูปที่ไหน (เพิ่มใหม่เท่านั้น — แก้ไขแล้วเปลี่ยนไม่ได้) · ยังไม่ได้รัน SQL ชุดที่ยี่สิบสอง = แบบลิงก์อย่างเดียว
       $('galStore').hidden = !!a || !galInfo.managedReady;
       setStore(a ? (isManagedAlbum(a) ? 'managed' : 'link') : (galInfo.managedReady ? 'managed' : 'link'));
-      checkUrl();
       showModalEl($('galModal'));
       setTimeout(function () { $('galTitle').focus(); }, 60);
     }
@@ -114,10 +181,12 @@
     ['galCloseX', 'galCancel'].forEach(function (id) { $(id).addEventListener('click', function () { hideModalEl($('galModal')); if (albReturn) { var rid = albReturn; albReturn = ''; openAlbum(rid); } }); });
     $('galForm').addEventListener('submit', async function (e) {
       e.preventDefault();
-      var p = { title: $('galTitle').value, eventDate: $('galDate').value, endDate: $('galEndDate').value, subjectGroup: $('galSubjectIn').value, department: $('galDeptIn').value, semester: $('galSemIn').value, academicYear: $('galYearIn').value, url: $('galUrl').value.trim(), coverUrl: $('galCover').value.trim(), isPublic: $('galPublic').checked };
+      var p = { title: $('galTitle').value, eventDate: $('galDate').value, endDate: $('galEndDate').value, subjectGroup: $('galSubjectIn').value, department: $('galDeptIn').value, semester: $('galSemIn').value, academicYear: $('galYearIn').value, coverUrl: $('galCover').value.trim(), isPublic: $('galPublic').checked, credit: $('galCredit').value.trim() };
+      var lks = LK.filter(function (x) { return x.url; }); p.links = lks.map(function (x) { return { url: x.url, name: (x.name || '').trim() }; }); p.url = lks.length ? lks[0].url : '';
+      var badLk = lks.filter(function (x) { return !lkKind(x.url); })[0];
       var managed = galStoreMode === 'managed';
-      if (managed) { p.storage = 'managed'; delete p.url; delete p.coverUrl; }
-      var err = !p.title.trim() ? 'กรุณากรอกชื่อกิจกรรม' : !p.eventDate ? 'กรุณาเลือกวันที่จัดกิจกรรม' : (p.endDate && p.endDate < p.eventDate) ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่ม' : (!managed && !p.url) ? 'กรุณาใส่ลิงก์อัลบั้ม' : '';
+      if (managed) { p.storage = 'managed'; delete p.url; delete p.coverUrl; delete p.links; }
+      var err = !p.title.trim() ? 'กรุณากรอกชื่อกิจกรรม' : !p.eventDate ? 'กรุณาเลือกวันที่จัดกิจกรรม' : (p.endDate && p.endDate < p.eventDate) ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่ม' : (!managed && !p.url) ? 'กรุณาใส่ลิงก์อัลบั้ม' : (!managed && badLk) ? 'ลิงก์ที่ ' + (LK.indexOf(badLk) + 1) + ' ไม่ใช่ลิงก์โฟลเดอร์ Google Drive หรือ Google Photos' : (!managed && lks.length > 20) ? 'ใส่ลิงก์ได้ไม่เกิน 20 ลิงก์' : '';
       if (err) { $('galError').textContent = err; $('galError').hidden = false; return; }
       if (editId) p.id = editId;
       var r = await withProgress(editId ? 'กำลังบันทึก' : (managed ? 'กำลังสร้างอัลบั้มและโฟลเดอร์ใน Google Drive' : 'กำลังเพิ่มอัลบั้ม'), function () { return apiCall(editId ? 'albumUpdate' : 'albumCreate', p); }, { successLabel: editId ? 'บันทึกแล้ว' : 'เพิ่มอัลบั้มแล้ว' });
@@ -239,7 +308,7 @@
     // ---------- หน้าอัลบั้ม (ป็อปอัป) ----------
     var albPage = { id: '', data: null }, albReturn = '';
     async function openAlbum(id) {
-      albPage.id = id;
+      albPage.id = id; if (albPage.lastId !== id) { albPage.li = 0; albPage.lastId = id; }
       var la = albums.filter(function (x) { return x.id === id; })[0];
       if (la && !isManagedAlbum(la)) { albPage.data = { album: la, photos: [], link: true }; renderAlbumPage(); if ($('albModal').hidden) showModalEl($('albModal')); return; } // 1.84: อัลบั้มแบบลิงก์ — ไม่ต้องเรียก API
       $('albBody').innerHTML = '<div class="loading">กำลังโหลด</div>';
@@ -249,6 +318,76 @@
       renderAlbumPage();
     }
     // 1.84: หน้าอัลบั้มแนวตั้ง — ข้อมูล → รูปปก 16:9 → ปุ่มหลักเต็มความกว้าง → ปุ่มรองกว้างเท่ากัน (มือถือ 2×2) · ใช้กับทั้งสองแบบ
+    // ---------- 2.48.5: อัลบั้มแบบลิงก์ — ดูรูปในเว็บ (หลายลิงก์ = แถบหมวด) ----------
+    function lvLinks(a) { return a.links && a.links.length ? a.links : [{ url: a.url, kind: /photos/.test(a.url || '') ? 'photos' : 'drive', name: '', count: a.photoCount, cover: '' }]; }
+    function driveThumb(id, w) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 400); }
+    function lvHead(a) {
+      var L = lvLinks(a), cur = albPage.li || 0;
+      var chips = L.length > 1 ? '<div class="alb-lv-chips" role="tablist">' + L.map(function (x, i) {
+        var cv = x.kind === 'drive' && x.cover ? driveThumb(x.cover, 240) : (x.cover || '');
+        return '<button type="button" role="tab" class="alb-lv-chip' + (i === cur ? ' on' : '') + '" data-lv="' + i + '"><span class="th"' + (cv ? '' : ' data-ic="1"') + '>' + (cv ? '<img src="' + escapeHtml(cv) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />' : '<i class="fa-solid ' + (x.kind === 'photos' ? 'fa-images' : 'fa-folder') + '"></i>') + '</span><span class="t"><span class="nm">' + escapeHtml(x.name || ('หมวดที่ ' + (i + 1))) + '</span><small>' + (x.kind === 'photos' ? 'Google Photos' : x.count >= 0 ? x.count + ' รูป' : 'Google Drive') + '</small></span></button>';
+      }).join('') + '</div>' : '';
+      return chips + '<div class="alb-lv" id="albLv"></div>';
+    }
+    async function lvShow(a, i) {
+      var L = lvLinks(a), x = L[i] || L[0], box = $('albLv'); if (!box) return;
+      albPage.li = L.indexOf(x);
+      $('albBody').querySelectorAll('[data-lv]').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-lv') === albPage.li); });
+      var head = function (n) { return '<div class="alb-lv-h"><b>' + escapeHtml(x.name || (L.length > 1 ? 'หมวดที่ ' + (albPage.li + 1) : 'รูปทั้งหมด')) + '</b>' + (n != null ? '<span>' + n + '</span>' : '') + '<span class="sp"></span>' +
+        (x.kind === 'drive' && a.canEdit ? '<button type="button" class="btn btn-ghost btn-sm" data-lv-fresh title="นับรูปใหม่ (ครูอัปเพิ่มใน Drive)"><i class="fa-solid fa-rotate"></i> อัปเดตจาก Drive</button>' : '') +
+        '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener"><i class="fa-solid ' + (x.kind === 'photos' ? 'fa-images' : 'fa-folder-open') + '"></i> เปิดใน ' + (x.kind === 'photos' ? 'Google Photos' : 'Drive') + '</a></div>'; };
+      if (x.kind === 'photos') {
+        var cv = x.cover || a.coverExt || '';
+        box.innerHTML = (L.length > 1 ? head(null) : '') + '<a class="alb-pg2-cover' + (cv ? '' : ' no-cover') + '" style="--ac:' + albumColor(a) + '" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' + (cv ? '<img src="' + escapeHtml(cv) + '" alt="" referrerpolicy="no-referrer" />' : '<i class="fa-solid fa-images"></i>') + '</a>' +
+          '<a class="btn btn-primary alb-pg2-drive" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-images"></i> ดูรูปทั้งหมดใน Google Photos</a><div class="hint alb-pg-hint"><i class="fa-solid fa-circle-info"></i> อัลบั้ม Google Photos ของหน่วยงานอื่น — เปิดดูใน Google Photos (ไม่ต้องล็อกอิน)</div>';
+        return;
+      }
+      albPage.lc = albPage.lc || {}; var ck = a.id + ':' + albPage.li, d = albPage.lc[ck];
+      if (!d) {
+        box.innerHTML = head(null) + '<div class="loading">กำลังโหลดรูป</div>';
+        try { d = await apiCall('albumLinkPhotos', { id: a.id, i: albPage.li }); albPage.lc[ck] = d; } catch (e) { d = { files: null, error: e.message }; }
+        if (albPage.id !== a.id || albPage.li !== L.indexOf(x)) return;
+      }
+      if (!d.files) { box.innerHTML = head(null) + '<div class="alb-lv-empty"><i class="fa-solid fa-folder-open"></i><p>' + (d.error === 'relay' ? 'ยังดูรูปในเว็บไม่ได้ (ตัวช่วยใน Google Drive ยังไม่ได้อัปเดต)' : 'เปิดโฟลเดอร์นี้ไม่ได้ — อาจถูกลบ หรือยังไม่ได้แชร์') + '</p><a class="btn btn-primary btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">เปิดใน Google Drive</a></div>'; return; }
+      var F = d.files, nImg = F.filter(function (f) { return !f[1]; }).length, nVid = F.length - nImg;
+      if (x.count !== nImg) { x.count = nImg; var ch = $('albBody').querySelector('[data-lv="' + albPage.li + '"] small'); if (ch) ch.textContent = nImg + ' รูป'; }
+      albPage.lf = F; albPage.ls = Math.min(F.length, 60);
+      var tiles = function () { return F.slice(0, albPage.ls).map(function (f, k) { return '<button type="button" class="alb-th' + (f[1] ? ' vid' : '') + '" data-lv-i="' + k + '"><img src="' + driveThumb(f[0], 400) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />' + (f[1] ? '<i class="fa-solid fa-play"></i>' : '') + '</button>'; }).join(''); };
+      box.innerHTML = head(nImg + ' รูป' + (nVid ? ' · ' + nVid + ' วิดีโอ' : '')) + (F.length ? '<div class="alb-grid-th">' + tiles() + '</div>' + (F.length > albPage.ls ? '<div class="list-more"><button type="button" class="btn btn-secondary btn-sm" data-lv-more>แสดงเพิ่ม (' + (F.length - albPage.ls) + ')</button></div>' : '') : '<div class="alb-lv-empty"><i class="fa-solid fa-image"></i><p>ยังไม่มีรูปในโฟลเดอร์นี้</p></div>');
+      box.querySelectorAll('.alb-th img').forEach(function (im) { im.addEventListener('error', function () { im.parentNode.classList.add('err'); im.remove(); }, { once: true }); });
+    }
+    function lvLightbox(k) {
+      var F = albPage.lf || [], x = lvLinks(albPage.data.album)[albPage.li || 0]; if (!F.length) return;
+      var lb = document.createElement('div'); lb.className = 'alb-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'ดูรูป');
+      document.body.appendChild(lb);
+      var paint = function () {
+        var f = F[k], view = 'https://drive.google.com/file/d/' + encodeURIComponent(f[0]) + '/view';
+        lb.innerHTML = '<button type="button" class="alb-lb-x" data-lb="x" aria-label="ปิด"><i class="fa-solid fa-xmark"></i></button><div class="alb-lb-top"><span>' + (k + 1) + ' / ' + F.length + '</span><a href="' + view + '" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square"></i> ' + (f[1] ? 'เล่นวิดีโอใน Drive' : 'เปิดไฟล์ต้นฉบับ') + '</a></div>' +
+          '<div class="alb-lb-im">' + (f[1] ? '<a href="' + view + '" target="_blank" rel="noopener" class="alb-lb-vid"><img src="' + driveThumb(f[0], 1600) + '" alt="" referrerpolicy="no-referrer" /><i class="fa-solid fa-circle-play"></i></a>' : '<img src="' + driveThumb(f[0], 2000) + '" alt="" referrerpolicy="no-referrer" />') + '</div>' +
+          (k > 0 ? '<button type="button" class="alb-lb-nav p" data-lb="p" aria-label="รูปก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button>' : '') + (k < F.length - 1 ? '<button type="button" class="alb-lb-nav n" data-lb="n" aria-label="รูปถัดไป"><i class="fa-solid fa-chevron-right"></i></button>' : '');
+        if (k + 1 < F.length) { var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.src = driveThumb(F[k + 1][0], 2000); }
+      };
+      var close = function () { document.removeEventListener('keydown', key); lb.remove(); };
+      var go = function (dlt) { var n = k + dlt; if (n < 0 || n >= F.length) return; k = n; paint(); };
+      var key = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
+      document.addEventListener('keydown', key);
+      lb.addEventListener('click', function (e) { var b = e.target.closest('[data-lb]'); if (b) { var t = b.getAttribute('data-lb'); if (t === 'x') close(); else go(t === 'p' ? -1 : 1); return; } if (e.target === lb || e.target.classList.contains('alb-lb-im')) close(); });
+      var sx = null; lb.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+      lb.addEventListener('touchend', function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); });
+      paint(); void x;
+    }
+    $('albBody').addEventListener('click', async function (e) {
+      if (!albPage.data || isManagedAlbum(albPage.data.album)) return;
+      var a = albPage.data.album, b;
+      if ((b = e.target.closest('[data-lv]'))) { lvShow(a, +b.getAttribute('data-lv')); return; }
+      if ((b = e.target.closest('[data-lv-i]'))) { lvLightbox(+b.getAttribute('data-lv-i')); return; }
+      if (e.target.closest('[data-lv-more]')) { albPage.ls = Math.min((albPage.lf || []).length, (albPage.ls || 60) + 120); var g = $('albBody').querySelector('.alb-grid-th'), F = albPage.lf; g.innerHTML = F.slice(0, albPage.ls).map(function (f, k) { return '<button type="button" class="alb-th' + (f[1] ? ' vid' : '') + '" data-lv-i="' + k + '"><img src="' + driveThumb(f[0], 400) + '" alt="" loading="lazy" referrerpolicy="no-referrer" />' + (f[1] ? '<i class="fa-solid fa-play"></i>' : '') + '</button>'; }).join(''); var mb = e.target.closest('.list-more'); if (F.length <= albPage.ls) mb.remove(); else mb.querySelector('button').textContent = 'แสดงเพิ่ม (' + (F.length - albPage.ls) + ')'; return; }
+      if ((b = e.target.closest('[data-lv-fresh]'))) {
+        b.disabled = true; b.querySelector('i').classList.add('fa-spin');
+        try { var d = await apiCall('albumLinkPhotos', { id: a.id, i: albPage.li || 0, fresh: 1 }); albPage.lc[a.id + ':' + (albPage.li || 0)] = d; showToast('อัปเดตแล้ว'); load(true); } catch (x) { showToast(x.message, true); }
+        lvShow(a, albPage.li || 0); return;
+      }
+    });
     function renderAlbumPage() {
       var a = albPage.data.album, managed = isManagedAlbum(a), cover = albumCoverUrl(a, 1280) || '';
       if (managed) { var listA = albums.filter(function (x) { return x.id === a.id; })[0]; if (listA) Object.assign(listA, a); }
@@ -262,16 +401,19 @@
         '<div class="alb-pg-meta"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ' + escapeHtml(albumDateLabel(a)) + ' · ' + escapeHtml(albumSemLabel(a)) + ' ปีการศึกษา ' + escapeHtml(a.academicYear) + '</div>' +
         '<div class="alb-pg-meta">' + (a.department ? '<span class="tr-tag in">' + escapeHtml(groupLabel(a.department)) + '</span>' : '') + (a.subjectGroup ? '<span class="tr-tag sub">' + escapeHtml(sgShort(a.subjectGroup)) + '</span>' : '') +
           '<span class="tr-tag ' + (a.isPublic ? 'pub' : 'link') + '"><i class="fa-solid ' + albumPubIcon(a) + '" aria-hidden="true"></i> ' + (a.isPublic ? 'แสดงในหน้าสาธารณะ' : 'เฉพาะในระบบ') + '</span>' +
-          (managed ? '' : '<span class="tr-tag link"><i class="fa-solid fa-link" aria-hidden="true"></i> ลิงก์โฟลเดอร์ของครู</span>') + '</div>' +
+          (managed ? '' : '<span class="tr-tag link"><i class="fa-solid fa-link" aria-hidden="true"></i> ' + (lvLinks(a).every(function (x) { return x.kind === 'photos'; }) ? 'อัลบั้ม Google Photos' : lvLinks(a).length > 1 ? 'ลิงก์ ' + lvLinks(a).length + ' หมวด' : 'ลิงก์โฟลเดอร์ของครู') + '</span>') + '</div>' +
+        (a.credit ? '<div class="alb-pg-meta"><i class="fa-solid fa-camera" aria-hidden="true"></i> ภาพโดย ' + escapeHtml(a.credit) + '</div>' : '') +
         '<div class="alb-pg-meta"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> สร้างโดย ' + escapeHtml(a.createdByName || '-') + (managed ? ' · อัปโดย ' + (a.uploaderCount || 0) + ' คน · ' + escapeHtml(formatBytes(a.totalBytes || 0)) : '') + '</div>' +
+        (managed ? '' + 
         '<a class="alb-pg2-cover' + (cover ? '' : ' no-cover') + '" style="--ac:' + albumColor(a) + '" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener" aria-label="ดูรูปทั้งหมด">' + (cover ? '<img src="' + cover + '" alt="" referrerpolicy="no-referrer" />' : '<i class="fa-solid fa-images" aria-hidden="true"></i>') +
           (a.photoCount > 0 || a.videoCount > 0 ? '<span class="alb-pg-n">' + albumCountTxt(a) + '</span>' : '') + '</a>' +
-        '<a class="btn btn-primary alb-pg2-drive" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener"><i class="fa-solid ' + (isPhotos ? 'fa-images' : 'fa-folder-open') + '" aria-hidden="true"></i> ดูรูปทั้งหมดใน ' + (isPhotos ? 'Google Photos' : 'Google Drive') + '</a>' +
+        '<a class="btn btn-primary alb-pg2-drive" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener"><i class="fa-solid ' + (isPhotos ? 'fa-images' : 'fa-folder-open') + '" aria-hidden="true"></i> ดูรูปทั้งหมดใน ' + (isPhotos ? 'Google Photos' : 'Google Drive') + '</a>' : lvHead(a)) +
         (managed && a.canEdit ? '<label class="alb-sw"><input type="checkbox" data-ap-sw' + (a.allowUpload !== false ? ' checked' : '') + ' /><span class="alb-sw-t"></span><b>เปิดให้ครูอัปรูปเพิ่ม</b><small>ปิดแล้วครูทั่วไปดูได้อย่างเดียว · ผู้สร้างและผู้ดูแลยังอัปได้</small></label>' : '') + // 2.01.0
         (managed && a.canUpload === false ? '<div class="hint"><i class="fa-solid fa-lock" aria-hidden="true"></i> อัลบั้มนี้ปิดรับรูปจากครูแล้ว</div>' : '') +
         (acts.length ? '<div class="alb-pg2-acts n' + acts.length + '">' + acts.map(function (x) { return '<button type="button" data-ap="' + x[0] + '"><i class="fa-solid ' + x[1] + '" aria-hidden="true"></i><span>' + x[2] + '</span></button>'; }).join('') + '</div>' : '') +
         '<div class="hint alb-pg-hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ' + (managed ? 'เปิดดูใน Google Drive ได้ทุกคนที่มีลิงก์ · ไม่ต้องล็อกอิน Google' : 'โฟลเดอร์นี้เป็นของครูผู้สร้าง — เพิ่ม/ลบรูปใน Google Drive โดยตรง · เปิดดูได้ตามสิทธิ์ที่ครูตั้งไว้ในโฟลเดอร์') + '</div>' +
         '</div>';
+      if (!managed) lvShow(a, albPage.li || 0);
       var img = $('albBody').querySelector('.alb-pg2-cover img');
       if (img) img.addEventListener('error', function () { var c = img.parentNode; c.classList.add('no-cover'); img.remove(); c.insertAdjacentHTML('afterbegin', '<i class="fa-solid fa-images" aria-hidden="true"></i>'); });
       if (managed && !cover && a.coverFileId) loadManagedCovers(document, [a], false).then(function () { if (ALBUM_COVERS[a.id] && albPage.id === a.id && !$('albModal').hidden) renderAlbumPage(); });
