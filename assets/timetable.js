@@ -141,6 +141,10 @@
   // 2.22.2: ครูสมมติ (กลุ่ม "ระบบ/อื่นๆ" ในเว็บเช็คชื่อ เช่น ซ่อมเสริมครูที่ปรึกษา) — ไม่ตรวจชนฝั่งครู · ห้องยังตรวจชน · วิชาที่มีแต่ครูสมมติ = วิชาเติมตาราง (จัดหลังสุด)
   function isDummy(k) { return ((D && D.dummy) || []).indexOf(k) !== -1; }
   function rt(c) { return c.t.filter(function (k) { return !isDummy(k); }); }
+  // 2.48.3: ครูที่ใช้ตรวจชน — วิชาที่ติ๊ก "ครูร่วมไม่นับชน" นับเฉพาะครูหลัก (คนแรก) · คาบที่ครูร่วมติดสอนวิชาอื่น = ครูหลักสอนคนเดียว
+  function ct(c) { var r = rt(c); return c.t2f && c.t.length > 1 ? r.filter(function (k) { return k === c.t[0]; }) : r; }
+  function co2(c) { return c.t2f && c.t.length > 1 ? c.t.slice(1).filter(function (k) { return !isDummy(k); }) : []; }
+  function t2Busy(S, c, d, q) { return co2(c).some(function (k) { return (S.T[k + '|' + d + '|' + q] || []).length > 0 || blockedFor(k, d, q); }); }
   function isFiller(c) { return c.t.length > 0 && !rt(c).length; }
   // ฉบับร่างเดิม (v1): เชื่อมวิชากิจกรรม · ติ๊กวิชาเบา · คาบ 8 เปลี่ยนความหมายจาก "วันที่ล็อก" เป็น "วันที่ให้ลงวิชาเบาได้"
   function migrate(d) {
@@ -279,6 +283,7 @@
       var segs = splitFromSched(s.schedules || []), n = segs.reduce(function (a, x) { return a + x.len; }, 0);
       var c = { id: uid(), src: s.id, room: s.roomId, code: s.code, name: s.name, n: n || 1, split: segs.length ? segs.map(function (x) { return x.len; }) : [1], t: [key(s.teacher), key(s.teacher2)].filter(Boolean), comp: '', calc: false, group: '', cr: s.credits };
       c.fx = fxGuess(s.name);
+      if (!c.fx && c.t.length > 1 && (s.t2off || []).length) c.t2f = true; // 2.48.3
       c.calc = !c.fx && cGroup(c) === 'คณิตศาสตร์';
       if (!c.fx && /คอมพิวเตอร์|วิทยาการคำนวณ|computer/i.test(s.name)) c.comp = 'any';
       if (!c.fx && lightGuess(s.name) && d.light.indexOf(lightKey(c)) === -1) d.light.push(lightKey(c));
@@ -459,7 +464,7 @@
       '<div class="sb-tw"><table class="sb-tb tt-load"><thead><tr>' + (AL ? '<th>ห้อง</th>' : '') + '<th>รหัส</th><th>ชื่อวิชา</th><th class="c">คาบ/สัปดาห์</th><th>รูปแบบบล็อก</th><th>ครูผู้สอน</th><th>ครูร่วม</th>' + (D.rules.compOn ? '<th>ห้องคอม</th>' : '') + '<th class="c">คำนวณ</th><th>คาบพิเศษ</th><th></th></tr></thead><tbody>' +
       cs.map(function (c) {
         return '<tr data-c="' + c.id + '"' + (c.fx ? ' class="tt-fxrow"' : '') + '>' + (AL ? '<td class="tt-rmc">' + esc(roomName(c.room)) + '</td>' : '') + '<td><input class="sb-in tt-code" data-f="code" value="' + esc(c.code) + '" maxlength="20" /></td><td><input class="sb-in tt-nm" data-f="name" value="' + esc(c.name) + '" maxlength="80" />' + (c.part ? '<span class="tt-part ' + c.part + '">' + (c.part === 'f' ? 'ส่วนครูต่างชาติ' : 'ส่วนครูไทย') + '</span>' : '') + '</td><td class="c"><input type="number" class="sb-num" data-f="n" min="1" max="10" value="' + c.n + '" /></td>' +
-          '<td>' + (c.fx ? '<span class="cb-mut" style="font-size:.8rem">ตามคาบพิเศษ</span>' : blkChips(c)) + '</td><td>' + tSel('data-f="t0"', c.t[0] || '') + '</td><td>' + tSel('data-f="t1"', c.t[1] || '', true) + '</td>' +
+          '<td>' + (c.fx ? '<span class="cb-mut" style="font-size:.8rem">ตามคาบพิเศษ</span>' : blkChips(c)) + '</td><td>' + tSel('data-f="t0"', c.t[0] || '') + '</td><td>' + tSel('data-f="t1"', c.t[1] || '', true) + '<label class="tt-t2f"' + (c.t[1] && !c.fx ? '' : ' hidden') + ' title="ครูร่วมติดสอนวิชาอื่นได้ — คาบนั้นครูหลักสอนคนเดียว (ตารางของครูร่วมไม่แสดงคาบนั้น)"><input type="checkbox" data-f="t2f"' + (c.t2f ? ' checked' : '') + ' /> ครูร่วมไม่นับชน</label></td>' +
           (!D.rules.compOn ? '' : '<td><select class="sb-in" data-f="comp"><option value="">ไม่ใช้</option><option value="any"' + (c.comp === 'any' ? ' selected' : '') + '>ห้องคอม (ห้องหลักของครู)</option>' + [1, 2, 3].slice(0, D.comp.n).map(function (i) { return '<option value="' + i + '"' + (c.comp === String(i) ? ' selected' : '') + '>ห้องคอม ' + i + '</option>'; }).join('') + '</select></td>') +
           '<td class="c"><input type="checkbox" data-f="calc"' + (c.calc ? ' checked' : '') + ' title="วิชาคำนวณ (ควรอยู่ช่วงเช้า)" /></td><td><select class="sb-in" data-f="fx" title="วิชากิจกรรม = ตัวคาบพิเศษเอง (ไม่จัด · ไม่นับชน)"><option value="">ไม่ใช่</option>' + Object.keys(FXN).map(function (k) { return '<option value="' + k + '"' + (c.fx === k ? ' selected' : '') + '>' + FXN[k] + '</option>'; }).join('') + '</select></td><td class="tt-ract">' + coBtn(c) + '<button type="button" class="sb-x" data-tt-rmc="' + c.id + '" aria-label="ลบวิชา">' + ic('fa-trash') + '</button></td></tr>';
       }).join('') + (cs.length ? '' : '<tr><td colspan="11" class="cb-mut">' + (st.lgrp ? 'ไม่มีวิชาของกลุ่มสาระนี้' : AL ? 'ยังไม่มีวิชา' : 'ยังไม่มีวิชาในห้องนี้ — กด "ใส่วิชาตามแผนการเรียน" หรือ "เพิ่มจากคลังรายวิชา"') + '</td></tr>') + '</tbody></table></div>' +
@@ -542,7 +547,8 @@
     else if (f === 'n') { c.n = Math.max(1, Math.min(10, +v || 1)); c.split = defSplit(c.n); delete D.place[c.id]; c.split.forEach(function (x, i) { delete D.lock[c.id + '#' + i]; }); setDirty(true); showLoad(); return; }
     else if (f === 'split') { var a = String(v).split(/[+,\s]+/).map(Number).filter(function (x) { return x === 1 || x === 2; }); if (a.length) { c.split = a.sort(function (x, y) { return y - x; }); delete D.place[c.id]; } t.classList.toggle('bad', c.split.reduce(function (s, x) { return s + x; }, 0) !== +c.n); }
     else if (f === 't0') { c.t[0] = v; c.t = c.t.filter(Boolean); }
-    else if (f === 't1') { c.t = [c.t[0] || '', v].filter(Boolean); }
+    else if (f === 't1') { c.t = [c.t[0] || '', v].filter(Boolean); var lb = tr.querySelector('.tt-t2f'); if (lb) lb.hidden = !v || !!c.fx; if (!v) delete c.t2f; }
+    else if (f === 't2f') { if (v) c.t2f = true; else delete c.t2f; }
     else if (f === 'comp') c.comp = v;
     else if (f === 'calc') c.calc = !!v;
     else if (f === 'fx') { c.fx = v; delete c.fxAt; FXV++; if (v && v !== 'hr') delete D.place[c.id]; c.split.forEach(function (x, i) { delete D.lock[c.id + '#' + i]; }); tr.classList.toggle('tt-fxrow', !!v); }
@@ -633,7 +639,7 @@
   }
   // สถานะตาราง (occupancy) จาก D.place
   function build() {
-    var S = { R: {}, T: {}, C: {}, segAt: {} };
+    var S = { R: {}, T: {}, T2: {}, C: {}, segAt: {} };
     regular().forEach(function (c) { var pl = D.place[c.id] || []; pl.forEach(function (x, i) { if (x && i < c.split.length) put(S, c, i, x.d, x.p); }); });
     return S;
   }
@@ -642,13 +648,14 @@
     var cw = compWant(c);
     cells(c, i, d, p).forEach(function (q) {
       var rk = c.room + '|' + d + '|' + q; (S.R[rk] = S.R[rk] || []).push(c.id + '#' + i);
-      rt(c).forEach(function (k) { var tk = k + '|' + d + '|' + q; (S.T[tk] = S.T[tk] || []).push(c.id + '#' + i); });
+      ct(c).forEach(function (k) { var tk = k + '|' + d + '|' + q; (S.T[tk] = S.T[tk] || []).push(c.id + '#' + i); });
+      co2(c).forEach(function (k) { var tk = k + '|' + d + '|' + q; (S.T2[tk] = S.T2[tk] || []).push(c.id + '#' + i); });
       if (cw) { var ck = cw + '|' + d + '|' + q; (S.C[ck] = S.C[ck] || []).push(c.id + '#' + i); }
     });
   }
   function take(S, c, i, d, p) {
     var key = c.id + '#' + i, cw = compWant(c), rm = function (m, k) { if (!m[k]) return; m[k] = m[k].filter(function (x) { return x !== key; }); if (!m[k].length) delete m[k]; };
-    cells(c, i, d, p).forEach(function (q) { rm(S.R, c.room + '|' + d + '|' + q); rt(c).forEach(function (k) { rm(S.T, k + '|' + d + '|' + q); }); if (cw) rm(S.C, cw + '|' + d + '|' + q); });
+    cells(c, i, d, p).forEach(function (q) { rm(S.R, c.room + '|' + d + '|' + q); ct(c).forEach(function (k) { rm(S.T, k + '|' + d + '|' + q); }); co2(c).forEach(function (k) { rm(S.T2, k + '|' + d + '|' + q); }); if (cw) rm(S.C, cw + '|' + d + '|' + q); });
   }
   // ตรวจช่อง: ข้อห้ามแข็ง (คืน null = วางไม่ได้) · ไม่สนใจคาบที่ชนกับวิชาอื่น (ส่ง blockers กลับ)
   function hardOk(c, i, d, p) {
@@ -660,7 +667,7 @@
       if (f && f.hard && !fxOwn(c.room, f.k)) return false;
       if (fxRoomAt(c.room, d, q)) return false; // 2.38.7: คาบกิจกรรมเฉพาะของห้องนี้
       if (hrAt(d, q) && (D.hr.allow.indexOf(d) === -1 || !isLight(c))) return false; // คาบ 8 = เฉพาะวิชาเบา ในวันที่เปิดให้
-      for (var j = 0; j < c.t.length; j++) if (blockedFor(c.t[j], d, q)) return false;
+      var tb = c.t2f && c.t.length > 1 ? [c.t[0]] : c.t; for (var j = 0; j < tb.length; j++) if (blockedFor(tb[j], d, q)) return false;
     }
     if (R.noSameDay) { var pl = D.place[c.id] || []; for (var m = 0; m < pl.length; m++) if (m !== i && pl[m] && pl[m].d === d) return false; }
     return true;
@@ -669,7 +676,7 @@
     var out = {}, key = c.id + '#' + i, cw = compWant(c);
     cells(c, i, d, p).forEach(function (q) {
       (S.R[c.room + '|' + d + '|' + q] || []).forEach(function (x) { if (x !== key) out[x] = 1; });
-      rt(c).forEach(function (k) { (S.T[k + '|' + d + '|' + q] || []).forEach(function (x) { if (x !== key) out[x] = 1; }); });
+      ct(c).forEach(function (k) { (S.T[k + '|' + d + '|' + q] || []).forEach(function (x) { if (x !== key) out[x] = 1; }); });
       if (cw) (S.C[cw + '|' + d + '|' + q] || []).forEach(function (x) { if (x !== key) out[x] = 1; });
     });
     return Object.keys(out);
@@ -678,7 +685,7 @@
   function softCost(S, c, i, d, p, AM) {
     var len = c.split[i], cost = 0, R = D.rules, ga = AM ? AM[cGroup(c)] : null, full = !!(ga && ga.total && ga.am / ga.total * 100 >= R.amCap); // กลุ่มสาระได้คาบเช้าเต็มเพดานแล้ว = ไม่ดันวิชาคำนวณไปเช้าอีก
     for (var k = 0; k < len; k++) { var q = p + k, f = fixedAt(d, q); if (f) cost += 25; if (hrAt(d, q)) cost -= 3; /* วิชาเบาลงคาบ 8 ก่อน */ if (R.calcAm && c.calc && q >= 5 && !full) cost += 4; if (q === 5) cost += 0.5; }
-    rt(c).forEach(function (tk) {
+    ct(c).forEach(function (tk) {
       var ld = dayLoad(S, tk, d); if (ld + len > R.maxDay) cost += 1000;
       // ติดกันเกิน
       var run = len, q = p - 1; while (q >= 1 && S.T[tk + '|' + d + '|' + q]) { run++; q--; } q = p + len; while (q <= 8 && S.T[tk + '|' + d + '|' + q]) { run++; q++; }
@@ -787,7 +794,7 @@
     st.sel = null; setDirty(true); showGrid(); showToast('ล้างแล้ว ' + n + ' บล็อก — กด "จัดอัตโนมัติ" หรือลากวางเอง');
   }
   function segAtCell(S, d, p) {
-    var keys = st.view === 'room' ? S.R[st.room + '|' + d + '|' + p] : st.view === 'teacher' ? S.T[st.teacher + '|' + d + '|' + p] : S.C[st.comp + '|' + d + '|' + p];
+    var keys = st.view === 'room' ? S.R[st.room + '|' + d + '|' + p] : st.view === 'teacher' ? (S.T[st.teacher + '|' + d + '|' + p] || S.T2[st.teacher + '|' + d + '|' + p]) : S.C[st.comp + '|' + d + '|' + p];
     return keys || [];
   }
   function moveHints() {
@@ -828,7 +835,7 @@
           var k0 = keys[0], a = k0.split('#'), c = courseOf(a[0]), i = +a[1], x = D.place[c.id][i], len = c.split[i];
           var span = Math.max(1, Math.min(x.p + len - p, p <= 4 ? 5 - p : 9 - p)); skip = span - 1; // 2.39.0: บล็อก 1–3 คาบ (ไม่ข้ามช่องพักกลางวัน)
           var rtg = refTag(d, p, span, keys.map(function (k) { return k.split('#')[0]; }));
-          var sub = st.view === 'room' ? c.t.map(tName).join(' + ') : roomName(c.room) + (st.view === 'comp' ? ' · ' + c.t.map(tName).join(' + ') : '');
+          var off2 = co2(c).length && t2Busy(S, c, x.d, p), sub = st.view === 'room' ? (off2 ? tName(c.t[0]) + ' (ครูร่วมไม่ว่าง)' : c.t.map(tName).join(' + ')) : roomName(c.room) + (st.view === 'comp' ? ' · ' + c.t.map(tName).join(' + ') : '');
           var ovk = keys.length > 1 ? '<span class="tt-ovl">' + keys.slice(1).map(function (k) { var c2 = courseOf(k.split('#')[0]); return c2 ? '<button type="button" class="tt-ovk' + (st.sel === k ? ' on' : '') + '" data-ovseg="' + esc(k) + '" data-seg="' + esc(k) + '" title="แตะเพื่อเลือกวิชานี้">' + ic('fa-layer-group') + ' ' + esc((c2.code || c2.name) + ' ' + (st.view === 'room' ? c2.t.map(tName).join(' + ') : roomName(c2.room))) + '</button>' : ''; }).join('') + '</span>' : '';
           var isBad = keys.length > 1 || keys.some(function (k) { return bad[k]; }), sf = !isBad && onSoft(c, i, x.d, x.p), p8 = !isBad && hrAt(x.d, x.p + len - 1);
           if (sf) sub += ' · ทับ' + sf.n; else if (p8) sub += ' · คาบ 8';
@@ -873,12 +880,12 @@
       var q = x.p + k, f = fixedAt(d, q);
       if (f && f.hard) o['ลงทับคาบ' + f.n + ' (ตั้งไว้ห้ามชน)'] = 1;
       if (hrAt(d, q)) { if (!isLight(c)) o['คาบ ' + q + ' เป็นโฮมรูม — ลงได้เฉพาะวิชาเบา'] = 1; else if (D.hr.allow.indexOf(d) === -1) o['คาบ ' + q + ' วัน' + DN[d] + ' เป็นโฮมรูมอย่างเดียว (ไม่ได้เปิดให้ลงวิชาเบา)'] = 1; }
-      c.t.forEach(function (tk) { if (blockedFor(tk, d, q)) o[tName(tk) + ' กันเวลาไว้ (' + DN[d] + ' คาบ ' + q + ')'] = 1; });
+      (c.t2f && c.t.length > 1 ? [c.t[0]] : c.t).forEach(function (tk) { if (blockedFor(tk, d, q)) o[tName(tk) + ' กันเวลาไว้ (' + DN[d] + ' คาบ ' + q + ')'] = 1; });
     }
     var cw = compWant(c);
     cells(c, i, d, x.p).forEach(function (q) {
       (S.R[c.room + '|' + d + '|' + q] || []).forEach(function (k2) { if (k2 !== key) o['ห้องนี้มี ' + segName(k2) + ' คาบ ' + q + ' อยู่แล้ว'] = 1; });
-      rt(c).forEach(function (tk) { (S.T[tk + '|' + d + '|' + q] || []).forEach(function (k2) { if (k2 !== key) o[tName(tk) + ' สอน ' + segName(k2) + ' พร้อมกัน (คาบ ' + q + ')'] = 1; }); });
+      ct(c).forEach(function (tk) { (S.T[tk + '|' + d + '|' + q] || []).forEach(function (k2) { if (k2 !== key) o[tName(tk) + ' สอน ' + segName(k2) + ' พร้อมกัน (คาบ ' + q + ')'] = 1; }); });
       if (cw) (S.C[cw + '|' + d + '|' + q] || []).forEach(function (k2) { if (k2 !== key) o['ห้องคอม ' + cw + ' ถูกใช้โดย ' + segName(k2) + ' (คาบ ' + q + ')'] = 1; });
     });
     return Object.keys(o);
@@ -1320,12 +1327,13 @@
   // ---------- แท็บ ประกาศใช้ ----------
   function bName(k) { if (!k) return ''; if (k.indexOf('x:') === 0) return k.slice(2); return PMAP[k] ? PMAP[k].name : (D.bnames[k] || tName(k)); } // 2.39.2: ชื่อตามบัญชีปัจจุบัน (เว็บเช็คชื่อชื่อเดียวกันแล้ว)
   function pubSubjects() {
+    var S2 = build();
     return D.courses.map(function (c) {
       var sch = [];
       if (c.fx && c.fx !== 'hr' && c.fxAt && c.fxAt.length) c.fxAt.forEach(function (x) { sch.push({ day: x.d, period: x.p }); }); // 2.38.7: คาบกิจกรรมของห้องนี้ตามตารางเดิม
       else if (c.fx && c.fx !== 'hr') { var f = D.fixed.filter(function (z) { return z.k === c.fx; })[0]; if (f) sch.push({ day: f.d, period: f.p }); } // วิชากิจกรรม = ตามคาบพิเศษ
       else if (c.fx === 'hr') { var hd = {}; (D.place[c.id] || []).forEach(function (x) { if (x) hd[x.d] = 1; }); if (!Object.keys(hd).length) DAYS.filter(function (d) { return D.hr.allow.indexOf(d) === -1; }).slice(0, +c.n || 1).forEach(function (d) { hd[d] = 1; }); Object.keys(hd).forEach(function (d) { sch.push({ day: +d, period: D.hr.p }); }); }
-      else (D.place[c.id] || []).forEach(function (x, i) { if (x) for (var k = 0; k < c.split[i]; k++) sch.push({ day: x.d, period: x.p + k }); }); return { id: c.src || '', code: c.code, name: c.name, roomId: c.room, teacher: bName(c.t[0]), teacher2: bName(c.t[1]), credits: c.cr === undefined ? '' : c.cr, schedules: sch }; });
+      else (D.place[c.id] || []).forEach(function (x, i) { if (x) for (var k = 0; k < c.split[i]; k++) sch.push({ day: x.d, period: x.p + k }); }); return { id: c.src || '', code: c.code, name: c.name, roomId: c.room, teacher: bName(c.t[0]), teacher2: bName(c.t[1]), credits: c.cr === undefined ? '' : c.cr, schedules: sch, t2off: !c.fx && co2(c).length ? sch.filter(function (x) { return t2Busy(S2, c, x.day, x.period); }).map(function (x) { return x.day + '-' + x.period; }) : [] }; });
   }
   // 2.37.0: หน้าต่างยืนยันประกาศ (แสดงสรุปการเปลี่ยนแปลง)
   function pubConfirm(html) {
