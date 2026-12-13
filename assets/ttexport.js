@@ -95,6 +95,9 @@
         if (!covered(cells, d, p)) {
           var x = cellAt(cells, d, p), cs = x ? x.len : 1, base = 'height:' + H + 'px;border-radius:' + (small ? 4 : 8) + 'px;text-align:center;vertical-align:middle;overflow:hidden;padding:' + (small ? '0 1px' : '2px 4px') + ';';
           if (!x) h += '<td style="' + base + (bw ? 'border:1px dashed #bdbdbd' : 'background:#ffffff;border:1px solid #eef2f7') + '"></td>';
+          else if (x.hr) { // 2.48.8: คาบโฮมรูมของครูที่ปรึกษา
+            h += '<td style="' + base + (bw ? 'border:' + (small ? 1.3 : 2) + 'px solid #000;background:#fff;color:#000' : 'border:1px solid #6ee7b7;background:#d1fae5;color:#065f46') + ';line-height:1.15"><div style="font-size:' + (small ? 7 : 13) + 'px;font-weight:700">โฮมรูม</div><div style="font-size:' + (small ? 6.5 : 12) + 'px;font-weight:700">' + esc(small ? x.whoShort : x.who) + '</div></td>';
+          }
           else if (x.act) { var al = actLines(x.name); h += '<td colspan="' + cs + '" style="' + base + 'background:url(' + stripe(bw) + ');' + (bw ? 'border:1px solid #888;color:#000' : 'color:#475569') + ';font-size:' + (small ? fitFs(al[0], CW * cs, [6.5, 6, 5.5], 1) : 12) + 'px;line-height:1.2;font-weight:600;word-break:break-word">' + (small ? al.map(esc).join('<br>') : 'กิจกรรม<br>' + al.map(esc).join(al.length > 1 && cs > 1 ? '' : '<br>')) + '</td>'; }
           else {
             var bg = bw ? '#ffffff' : colorOf(o.colors, x.group), dark = !bw && lum(bg) < 0.4, fg = dark ? '#ffffff' : (bw ? '#000000' : '#0f172a'), fg2 = dark ? 'rgba(255,255,255,.85)' : (bw ? '#222' : '#475569');
@@ -250,7 +253,7 @@
     function paintOpts() {
       var presetSeg = '<div class="ttx-seg">' + Object.keys(PRESETS).map(function (k) { return '<button type="button" data-k="preset" data-v="' + k + '" class="' + (o.colors.preset === k ? 'on' : '') + '"' + (m.canColor ? '' : ' disabled') + '>' + PRESETS[k].n + '</button>'; }).join('') + '</div>';
       OP.innerHTML = '<div class="ttx-row"><span class="ttx-lb">ตาราง</span>' + seg('kind', [['room', 'ตารางเรียน', 'fa-door-open'], ['teacher', 'ตารางสอน', 'fa-chalkboard-user']]) + '</div>' +
-        pickHtml() +
+        pickHtml() + (o.kind === 'teacher' && m.noAdv && m.noAdv.length ? '<p class="ttx-note ttx-warn" style="padding-left:0;margin-top:-4px"><i class="fa-solid fa-circle-info"></i> ' + m.noAdv.length + ' ห้องยังไม่มีครูที่ปรึกษาในเว็บเช็คชื่อ (' + esc(m.noAdv.slice(0, 8).join(', ') + (m.noAdv.length > 8 ? ' …' : '')) + ') — ตารางสอนจะไม่มีคาบโฮมรูมของห้องเหล่านี้</p>' : '') +
         '<div class="ttx-row"><span class="ttx-lb">ขนาด</span>' + seg('size', [['page', 'เต็มหน้า A4'], ['card', 'การ์ด (10 ใบ/หน้า)']]) + '</div>' +
         '<div class="ttx-row"><span class="ttx-lb">พิมพ์</span>' + seg('bw', [[false, 'สี'], [true, 'ขาวดำ']]) + '</div>' +
         '<div class="ttx-row"><span class="ttx-lb">ลายน้ำ</span>' + seg('wm', [['b', 'ตราวงกลม'], ['a', 'ตรายางเอียง'], ['n', 'ไม่ใส่']]) + '</div>' +
