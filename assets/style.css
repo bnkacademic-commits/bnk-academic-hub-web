@@ -6332,3 +6332,19 @@ body.login-page .login-wrap { justify-content: center; }
 .ctag-add:hover { opacity: 1; }
 .vmf-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 @media (max-width: 600px) { .ctag-sl { min-width: 100%; } }
+
+/* 2.49.0: อุปกรณ์ของเว็บในเครือ (เว็บส่งงาน / เว็บเช็คชื่อ / Care) */
+.dvs-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.dvs-t { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; color: var(--text); font: inherit; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.dvs-t:hover { border-color: var(--primary); }
+.dvs-t img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 2px 6px rgba(15,23,42,.15); flex: none; background: var(--surface-2); }
+.dvs-t b { display: block; font-size: .92rem; } .dvs-t small { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: .78rem; margin-top: 2px; }
+.dvs-t.on { border-color: var(--primary); background: var(--primary-light); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent); }
+.dvs-dots { display: inline-flex; gap: 3px; } .dvs-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); display: block; } .dvs-dots i.f { background: var(--accent, #16a34a); }
+.dvs-dots.full i.f { background: #f59e0b; }
+.dvs-full { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: .85rem; margin: 4px 0 6px; }
+.dvs-full i { margin-top: 3px; }
+[data-theme="dark"] .dvs-full { background: #3a2a0b; border-color: #6b4f12; color: #fde68a; }
+.dvs-all { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dvs-all .hint { flex: 1; min-width: 200px; }
+@media (max-width: 640px) { .dvs-tabs { gap: 6px; } .dvs-t { flex-direction: column; text-align: center; padding: 9px 4px; gap: 5px; } .dvs-t b { font-size: .8rem; } .dvs-t small { justify-content: center; font-size: .7rem; flex-wrap: wrap; } .dvs-all .btn { flex: 1 1 100%; justify-content: center; } }

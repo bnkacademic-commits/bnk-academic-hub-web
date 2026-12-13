@@ -351,32 +351,61 @@
     // ---------- 2.02.0: อุปกรณ์ที่เข้าสู่ระบบ ----------
     var DV_IC = { mobile: 'fa-mobile-screen', tablet: 'fa-tablet-screen-button', desktop: 'fa-desktop' };
     var DV_KIND = { mobile: 'มือถือ', tablet: 'แท็บเล็ต', desktop: 'คอมพิวเตอร์' };
+    // 2.49.0: อุปกรณ์ของทุกเว็บในเครือ — เว็บส่งงาน / เว็บเช็คชื่อ / Care Center (เว็บละไม่เกิน 3 เครื่อง)
+    var DV_SITES = [
+      { k: 'hub', n: 'เว็บส่งงาน', ic: 'icons/icon-192.png' },
+      { k: 'att', n: 'เว็บเช็คชื่อ', ic: 'https://bnkacademic.github.io/bnksa-attendance/icons/icon-192.png' },
+      { k: 'care', n: 'Care', full: 'Care Center', ic: 'https://bnkacademic-commits.github.io/bnk-care-center/icons/icon-192.png' }
+    ];
+    var DV_SEL = 'hub', DV_R = null;
+    function dvDots(n, max) { var h = ''; for (var i = 0; i < max; i++) h += '<i class="' + (i < n ? 'f' : '') + '"></i>'; return '<span class="dvs-dots' + (n >= max ? ' full' : '') + '" aria-hidden="true">' + h + '</span>'; }
+    function dvItem(d, app, keepTxt) {
+      return '<div class="dv-item"><span class="dv-ic"><i class="fa-solid ' + (DV_IC[d.kind] || 'fa-desktop') + '" aria-hidden="true"></i></span><div class="dv-b"><div class="dv-n">' + escapeHtml(d.label) + (d.current ? ' <span class="badge badge-active">เครื่องนี้</span>' : '') + '</div>' +
+        '<div class="hint">' + (DV_KIND[d.kind] || '') + ' · ใช้ล่าสุด ' + escapeHtml(formatDateTimeThai(d.last)) + ' · เข้าครั้งแรก ' + escapeHtml(formatDateTimeThai(d.first)) + '</div>' +
+        '<div class="hint">' + (d.keep ? '<i class="fa-solid fa-circle-check" style="color:var(--accent)" aria-hidden="true"></i> ' + keepTxt : '<i class="fa-solid fa-clock" aria-hidden="true"></i> ไม่ได้จดจำ — หมดอายุเองเมื่อไม่ได้ใช้งาน') + '</div></div>' +
+        (d.current ? '' : '<button type="button" class="btn btn-secondary btn-sm dv-out" data-dv-app="' + app + '" data-dv-out="' + escapeHtml(d.id) + '" data-dv-name="' + escapeHtml(d.label) + '"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> ออกจากเครื่องนี้</button>') + '</div>';
+    }
+    function dvPaint() {
+      var r = DV_R, sum = document.getElementById('dvSum'), list = document.getElementById('dvList'), acts = document.getElementById('dvActs');
+      var ext = r.ext || { att: [], care: [] }, emax = r.extMax || 3;
+      var cnt = { hub: r.items.length, att: (ext.att || []).length, care: (ext.care || []).length }, mx = { hub: r.max, att: emax, care: emax };
+      document.getElementById('dvSites').innerHTML = '<div class="dvs-tabs" role="tablist">' + DV_SITES.map(function (x) {
+        return '<button type="button" role="tab" aria-selected="' + (x.k === DV_SEL) + '" class="dvs-t' + (x.k === DV_SEL ? ' on' : '') + '" data-dv-site="' + x.k + '"><img src="' + x.ic + '" alt="" loading="lazy"><span><b>' + x.n + '</b><small>' + dvDots(cnt[x.k], mx[x.k]) + ' ' + cnt[x.k] + '/' + mx[x.k] + ' เครื่อง</small></span></button>';
+      }).join('') + '</div>';
+      var site = DV_SITES.filter(function (x) { return x.k === DV_SEL; })[0], sn = site.full || site.n, hub = DV_SEL === 'hub';
+      var items = hub ? r.items : (ext[DV_SEL] || []), max = mx[DV_SEL];
+      sum.innerHTML = '<span class="dv-ic dv-ic-p"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><b>' + escapeHtml(sn) + ' · เข้าอยู่ ' + items.length + ' จาก ' + max + ' เครื่อง</b><div class="hint">' +
+        (hub && r.superAdmin ? 'บัญชีผู้ดูแลระบบสูงสุดเข้าได้ทีละ 1 เครื่อง และไม่มีเข้าสู่ระบบอัตโนมัติ' : 'เข้าเครื่องที่ ' + (max + 1) + ' = เครื่องที่ไม่ได้ใช้นานที่สุดในเว็บนี้ออกจากระบบอัตโนมัติ') +
+        (hub && r.legacy ? '<br>เครื่องนี้เข้าสู่ระบบก่อนอัปเดต — ออกแล้วเข้าใหม่ 1 ครั้งเพื่อให้ขึ้นในรายการ' : '') +
+        (!hub ? '<br>เครื่องที่ล็อกอินค้างไว้ก่อนอัปเดตจะยังไม่ขึ้นในรายการ จนกว่าจะเข้าสู่ระบบใหม่ 1 ครั้ง' : '') + '</div></div>';
+      var full = document.getElementById('dvFull'), old = items.filter(function (d) { return !d.current; }).slice(-1)[0];
+      full.innerHTML = items.length >= max && max > 1 && old ? '<div class="dvs-full"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div>เต็ม ' + max + ' เครื่องแล้ว — ถ้าเข้าจากเครื่องใหม่ เครื่อง <b>' + escapeHtml(old.label) + '</b> (ใช้ล่าสุด ' + escapeHtml(formatDateTimeThai(old.last)) + ') จะถูกออกจากระบบ</div></div>' : '';
+      var keepTxt = hub ? 'จดจำเครื่อง (เข้าสู่ระบบอัตโนมัติ 7 วัน)' : null;
+      list.innerHTML = items.map(function (d) { return dvItem(d, DV_SEL, keepTxt || ('จดจำการเข้าสู่ระบบ ' + (d.keepDays || '') + ' วัน')); }).join('') || '<div class="empty-state">ยังไม่มีเครื่องในรายการ</div>';
+      if (hub) acts.innerHTML = (r.items.filter(function (d) { return !d.current; }).length ? '<button type="button" class="btn btn-secondary" data-dv-app="hub" data-dv-out="others"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> ออกจากเครื่องอื่นทั้งหมด</button> ' : '') +
+        '<button type="button" class="btn btn-secondary dv-all" data-dv-app="hub" data-dv-out="all"><i class="fa-solid fa-power-off" aria-hidden="true"></i> ออกจากระบบทุกเครื่อง</button>';
+      else acts.innerHTML = items.length ? '<button type="button" class="btn btn-secondary" data-dv-app="' + DV_SEL + '" data-dv-out="all" data-dv-name="' + escapeHtml(sn) + '"><i class="fa-solid fa-power-off" aria-hidden="true"></i> ออกจากทุกเครื่องใน' + (/^[A-Za-z]/.test(sn) ? ' ' : '') + escapeHtml(sn) + '</button>' : '';
+      document.getElementById('dvAll').innerHTML = '<div class="dvs-all"><div class="hint"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ออกจากเครื่องในเว็บเช็คชื่อ / Care มีผลเมื่อเครื่องนั้นเปิดเว็บหรือบันทึกครั้งถัดไป · เปลี่ยนรหัสผ่าน = ทุกเว็บทุกเครื่องต้องเข้าใหม่</div><button type="button" class="btn btn-danger" data-dv-app="hub" data-dv-out="everything"><i class="fa-solid fa-power-off" aria-hidden="true"></i> ออกจากทุกเว็บ ทุกเครื่อง</button></div>';
+    }
     async function loadDevices() {
       var sum = document.getElementById('dvSum'), list = document.getElementById('dvList'), acts = document.getElementById('dvActs');
       try {
         var r = await apiCall('mySessions', {});
         if (!r.sqlReady) { sum.innerHTML = '<div class="hint">ยังใช้ไม่ได้ — ผู้ดูแลระบบต้องรัน SQL ชุดที่สามสิบแปดก่อน</div>'; list.innerHTML = ''; acts.innerHTML = ''; return; }
-        sum.innerHTML = '<span class="dv-ic dv-ic-p"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><b>เข้าอยู่ ' + r.items.length + ' จาก ' + r.max + ' เครื่อง</b><div class="hint">' +
-          (r.superAdmin ? 'บัญชีผู้ดูแลระบบสูงสุดเข้าได้ทีละ 1 เครื่อง และไม่มีเข้าสู่ระบบอัตโนมัติ' : 'เข้าเครื่องที่ ' + (r.max + 1) + ' แล้ว เครื่องที่ไม่ได้ใช้นานที่สุดจะออกจากระบบเอง') +
-          (r.legacy ? '<br>เครื่องนี้เข้าสู่ระบบก่อนอัปเดต — ออกแล้วเข้าใหม่ 1 ครั้งเพื่อให้ขึ้นในรายการ' : '') + '</div></div>';
-        list.innerHTML = r.items.map(function (d) {
-          return '<div class="dv-item"><span class="dv-ic"><i class="fa-solid ' + (DV_IC[d.kind] || 'fa-desktop') + '" aria-hidden="true"></i></span><div class="dv-b"><div class="dv-n">' + escapeHtml(d.label) + (d.current ? ' <span class="badge badge-active">เครื่องนี้</span>' : '') + '</div>' +
-            '<div class="hint">' + (DV_KIND[d.kind] || '') + ' · ใช้ล่าสุด ' + escapeHtml(formatDateTimeThai(d.last)) + ' · เข้าครั้งแรก ' + escapeHtml(formatDateTimeThai(d.first)) + '</div>' +
-            '<div class="hint">' + (d.keep ? '<i class="fa-solid fa-circle-check" style="color:var(--accent)" aria-hidden="true"></i> จดจำเครื่อง (เข้าสู่ระบบอัตโนมัติ 7 วัน)' : '<i class="fa-solid fa-clock" aria-hidden="true"></i> ไม่ได้จดจำ — หมดอายุเองเมื่อไม่ได้ใช้งาน') + '</div></div>' +
-            (d.current ? '' : '<button type="button" class="btn btn-secondary btn-sm dv-out" data-dv-out="' + escapeHtml(d.id) + '" data-dv-name="' + escapeHtml(d.label) + '"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> ออกจากเครื่องนี้</button>') + '</div>';
-        }).join('') || '<div class="empty-state">ยังไม่มีเครื่องในรายการ</div>';
-        acts.innerHTML = (r.items.filter(function (d) { return !d.current; }).length ? '<button type="button" class="btn btn-secondary" data-dv-out="others"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> ออกจากเครื่องอื่นทั้งหมด</button> ' : '') +
-          '<button type="button" class="btn btn-secondary dv-all" data-dv-out="all"><i class="fa-solid fa-power-off" aria-hidden="true"></i> ออกจากระบบทุกเครื่อง</button>';
+        DV_R = r; dvPaint();
       } catch (err) { sum.innerHTML = '<div class="error-box">' + escapeHtml(err.message) + '</div>'; }
     }
     document.getElementById('tab-devices').addEventListener('click', async function (e) {
+      var t = e.target.closest('[data-dv-site]'); if (t) { DV_SEL = t.getAttribute('data-dv-site'); if (DV_R) dvPaint(); return; }
       var b = e.target.closest('[data-dv-out]'); if (!b) return;
-      var id = b.getAttribute('data-dv-out');
-      var msg = id === 'all' ? 'ออกจากระบบทุกเครื่อง รวมเครื่องนี้? ทุกเครื่องต้องเข้าสู่ระบบใหม่' : id === 'others' ? 'ออกจากเครื่องอื่นทั้งหมด? เครื่องนี้ใช้งานต่อได้' : 'ออกจาก "' + b.getAttribute('data-dv-name') + '"? เครื่องนั้นต้องเข้าสู่ระบบใหม่';
+      var id = b.getAttribute('data-dv-out'), app = b.getAttribute('data-dv-app') || 'hub';
+      var msg = id === 'everything' ? 'ออกจากทุกเว็บ (เว็บส่งงาน · เว็บเช็คชื่อ · Care) ทุกเครื่อง รวมเครื่องนี้? ทุกเครื่องต้องเข้าสู่ระบบใหม่'
+        : app !== 'hub' ? (id === 'all' ? 'ออกจากทุกเครื่องใน' + (/^[A-Za-z]/.test(b.getAttribute('data-dv-name')) ? ' ' : '') + b.getAttribute('data-dv-name') + '? ทุกเครื่องต้องเข้าสู่ระบบใหม่' : 'ออกจาก "' + b.getAttribute('data-dv-name') + '"? เครื่องนั้นต้องเข้าสู่ระบบใหม่')
+        : id === 'all' ? 'ออกจากระบบทุกเครื่อง รวมเครื่องนี้? ทุกเครื่องต้องเข้าสู่ระบบใหม่' : id === 'others' ? 'ออกจากเครื่องอื่นทั้งหมด? เครื่องนี้ใช้งานต่อได้' : 'ออกจาก "' + b.getAttribute('data-dv-name') + '"? เครื่องนั้นต้องเข้าสู่ระบบใหม่';
       if (!(await askConfirm(msg, 'ออกจากระบบ'))) return;
-      var r = await withProgress('กำลังออกจากระบบ', function () { return apiCall('sessionRevoke', { id: id }); }, { successLabel: 'เรียบร้อยแล้ว' });
+      var r = await withProgress('กำลังออกจากระบบ', function () { return apiCall('sessionRevoke', app === 'hub' ? { id: id } : { app: app, id: id }); }, { successLabel: 'เรียบร้อยแล้ว' });
       if (!r.ok) return;
-      if (id === 'all') { clearSession(); location.href = 'index.html?_=' + Date.now(); return; }
+      if (app === 'hub' && (id === 'all' || id === 'everything')) { clearSession(); location.href = 'index.html?_=' + Date.now(); return; }
       loadDevices();
     });
     function loadTabIfNeeded(tabKey) {
