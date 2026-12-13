@@ -86,7 +86,7 @@
       if (!x.url) return '';
       if (!k) return '<span class="bad"><i class="fa-solid fa-circle-exclamation"></i> ไม่ใช่ลิงก์โฟลเดอร์ Drive / Google Photos</span>';
       if (x.busy) return '<span><i class="fa-solid fa-spinner fa-spin"></i> กำลังตรวจ</span>';
-      if (k === 'photos') return '<span class="ok"><i class="fa-solid fa-images"></i> Google Photos' + (x.info && x.info.image ? ' · ดึงปกได้' : '') + '</span>';
+      if (k === 'photos') return x.info && !x.info.image && x.checked === x.url && x.info.kind ? '<span class="warn"><i class="fa-solid fa-images"></i> Google Photos · ดึงรูปปกไม่ได้ — เปิดอัลบั้ม คลิกขวาที่รูป → "คัดลอกที่อยู่รูปภาพ" แล้ววางที่ช่อง "ลิงก์รูปหน้าปก"</span>' : '<span class="ok"><i class="fa-solid fa-images"></i> Google Photos' + (x.info && x.info.image ? ' · ดึงปกได้' : '') + '</span>';
       if (!x.info) return '<span class="ok"><i class="fa-brands fa-google-drive"></i> Google Drive</span>';
       if (x.info.err) return '<span class="bad"><i class="fa-solid fa-circle-exclamation"></i> เปิดโฟลเดอร์ไม่ได้ — ตรวจลิงก์ / การแชร์</span>';
       return '<span class="' + (x.info.pub != null && !x.info.pub ? 'warn' : 'ok') + '"><i class="fa-brands fa-google-drive"></i> ' + (x.info.count >= 0 ? x.info.count + ' รูป' : 'Google Drive') + (x.info.pub != null && !x.info.pub ? ' · <b>ยังไม่ได้แชร์แบบ "ทุกคนที่มีลิงก์"</b> คนอื่นจะไม่เห็นรูป' : '') + '</span>';
@@ -337,7 +337,7 @@
         (x.kind === 'drive' && a.canEdit ? '<button type="button" class="btn btn-ghost btn-sm" data-lv-fresh title="นับรูปใหม่ (ครูอัปเพิ่มใน Drive)"><i class="fa-solid fa-rotate"></i> อัปเดตจาก Drive</button>' : '') +
         '<a class="btn btn-secondary btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener"><i class="fa-solid ' + (x.kind === 'photos' ? 'fa-images' : 'fa-folder-open') + '"></i> เปิดใน ' + (x.kind === 'photos' ? 'Google Photos' : 'Drive') + '</a></div>'; };
       if (x.kind === 'photos') {
-        var cv = x.cover || a.coverExt || '';
+        var cv = (a.coverUrl && a.coverExt) ? a.coverExt : (x.cover || a.coverExt || ''); // ปกที่ใส่เองมาก่อน
         box.innerHTML = (L.length > 1 ? head(null) : '') + '<a class="alb-pg2-cover' + (cv ? '' : ' no-cover') + '" style="--ac:' + albumColor(a) + '" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' + (cv ? '<img src="' + escapeHtml(cv) + '" alt="" referrerpolicy="no-referrer" />' : '<i class="fa-solid fa-images"></i>') + '</a>' +
           '<a class="btn btn-primary alb-pg2-drive" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-images"></i> ดูรูปทั้งหมดใน Google Photos</a><div class="hint alb-pg-hint"><i class="fa-solid fa-circle-info"></i> อัลบั้ม Google Photos ของหน่วยงานอื่น — เปิดดูใน Google Photos (ไม่ต้องล็อกอิน)</div>';
         return;

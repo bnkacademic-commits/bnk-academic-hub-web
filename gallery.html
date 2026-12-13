@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.48.6.131226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.48.7.131226"></script>
 <title>คลังรูปภาพ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -28,9 +28,9 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.48.6.131226" />
-<script src="assets/pages/common-2ec322a4.js?v=2.48.6.131226"></script>
-<link rel="stylesheet" href="assets/qrstudio.css?v=2.48.6.131226" />
+<link rel="stylesheet" href="assets/style.css?v=2.48.7.131226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.48.7.131226"></script>
+<link rel="stylesheet" href="assets/qrstudio.css?v=2.48.7.131226" />
 </head>
 <body>
   <!-- คลังรูปภาพ (ตั้งแต่ 1.76): ครูทุกคนเพิ่ม "อัลบั้ม" = ลิงก์โฟลเดอร์ Google Drive / Google Photos ของกิจกรรม
@@ -109,8 +109,8 @@
             <div class="gal-lk-acts"><button type="button" class="btn btn-ghost btn-sm" id="galLinkAdd"><i class="fa-solid fa-plus" aria-hidden="true"></i> เพิ่มลิงก์</button><button type="button" class="btn btn-ghost btn-sm" id="galLinkPaste"><i class="fa-solid fa-paste" aria-hidden="true"></i> วางหลายลิงก์</button></div>
             <div class="gal-paste" id="galPasteBox" hidden><textarea id="galPasteText" rows="4" placeholder="วางข้อความที่มีลิงก์ได้ทั้งก้อน (เช่น ข้อความจาก LINE) — ระบบดึงเฉพาะลิงก์ Drive / Google Photos ให้"></textarea><div class="gal-paste-acts"><button type="button" class="btn btn-ghost btn-sm" id="galPasteCancel">ยกเลิก</button><button type="button" class="btn btn-success btn-sm" id="galPasteGo"><i class="fa-solid fa-check" aria-hidden="true"></i> ดึงลิงก์</button></div></div>
             <div class="gal-check" id="galUrlCheck"></div></div>
-          <div class="field full gal-link-only"><label for="galCover">ลิงก์รูปหน้าปก <span class="hint-inline">(ไม่บังคับ)</span></label><input type="url" id="galCover" placeholder="https://drive.google.com/file/d/.../view" />
-            <div class="hint">ไม่ใส่ = ระบบดึงรูปแรกในโฟลเดอร์ให้อัตโนมัติ (โฟลเดอร์ต้องแชร์แบบ "ทุกคนที่มีลิงก์") · ดึงไม่ได้จะแสดงเป็นไอคอน</div>
+          <div class="field full gal-link-only"><label for="galCover">ลิงก์รูปหน้าปก <span class="hint-inline">(ไม่บังคับ)</span></label><input type="url" id="galCover" placeholder="ลิงก์ไฟล์รูปใน Drive หรือที่อยู่รูปภาพจาก Google Photos" />
+            <div class="hint">ไม่ใส่ = ระบบดึงรูปแรกในโฟลเดอร์ให้อัตโนมัติ (โฟลเดอร์ต้องแชร์แบบ "ทุกคนที่มีลิงก์") · ดึงไม่ได้จะแสดงเป็นไอคอน · Google Photos: ระบบดึงปกให้เอง ถ้าไม่ขึ้นให้เปิดอัลบั้ม คลิกขวาที่รูป → "คัดลอกที่อยู่รูปภาพ" มาวาง</div>
           <div class="field full"><label for="galCredit">ภาพโดย <span class="hint-inline">(ไม่บังคับ — ช่างภาพ / หน่วยงานที่ถ่าย)</span></label><input type="text" id="galCredit" maxlength="120" placeholder="ชื่อช่างภาพ หรือหน่วยงาน" /></div></div>
           <label class="gal-toggle full"><input type="checkbox" id="galPublic" /><span class="gal-sw" aria-hidden="true"></span>
             <span><b>แสดงในหน้าสาธารณะ</b><small>คนนอกระบบดูได้ที่หน้า "คลังรูปภาพ (สาธารณะ)" · ปิด = เห็นเฉพาะคนในระบบ</small></span></label>
@@ -202,10 +202,10 @@
     </div>
   </div>
 
-  <script src="assets/api.js?v=2.48.6.131226"></script>
-  <script src="assets/gallery.js?v=2.48.6.131226"></script>
+  <script src="assets/api.js?v=2.48.7.131226"></script>
+  <script src="assets/gallery.js?v=2.48.7.131226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/qrstudio.js?v=2.48.6.131226"></script>
-  <script src="assets/pages/gallery.js?v=2.48.6.131226"></script>
+  <script src="assets/qrstudio.js?v=2.48.7.131226"></script>
+  <script src="assets/pages/gallery.js?v=2.48.7.131226"></script>
 </body>
 </html>
