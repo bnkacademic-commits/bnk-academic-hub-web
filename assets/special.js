@@ -1,7 +1,8 @@
 /* ห้องเรียนพิเศษ (2.50.0) — หน้า special.html
  * รายการโครงการ (ตัวกรอง ม.ต้น / ม.ปลาย / ที่ฉันดูแล) → รายละเอียด 7 แท็บ:
  *   ภาพรวม · ข้อมูลโครงการ (แก้ไข) · ห้องและนักเรียน · ครูผู้สอน · ตารางเรียน · กิจกรรมและผลงาน · ผู้ปกครอง
- * สิทธิ์: สร้าง/ลบ/ตั้งหัวหน้า = ผู้ดูแลระบบ เจ้าหน้าที่ ผู้บริหาร · หัวหน้า = แก้ทุกอย่างยกเว้นหัวหน้า · ผู้ช่วย = แก้เนื้อหา */
+ * สิทธิ์ (2.50.1 — ตั้งค่าระบบ › จัดการผู้ดูแล): จัดการ = สร้าง/ลบ/ตั้งหัวหน้า/แก้ทุกโครงการ · ดูผล = ดูทุกโครงการ
+ *   หัวหน้า = แก้ทุกอย่างยกเว้นหัวหน้า · ผู้ช่วย = แก้เนื้อหา (เห็นเฉพาะโครงการตัวเอง) · ไม่มีสิทธิ์ = ไม่เห็นเมนู */
 (function () {
   var session = requireLogin();
   if (!session) return;
@@ -164,12 +165,12 @@
 
   // ---------- ข้อมูลโครงการ (แก้ไข) ----------
   async function tabInfo(el) {
-    var p = G.prog, can = !!G.role, adm = G.role === 'admin', head = adm || G.role === 'head', y = G.year;
+    var p = G.prog, can = !!G.canEdit, adm = G.role === 'admin', head = adm || G.role === 'head', y = G.year;
     if (!ED) ED = JSON.parse(JSON.stringify(p));
     if ((ED.albums || []).some(function (id) { return !ALB[id]; })) { try { (await part('works')).albums.forEach(function (a) { ALB[a.id] = a.title; }); } catch (e) { /* ข้าม */ } }
     var rs = (ED.rooms || {})[y] || [];
     var dis = function (ok) { return ok ? '' : ' disabled'; };
-    var h = '<div class="card sp-form">' + (can ? '' : '<div class="sp-warn">' + ic('eye') + ' ดูอย่างเดียว — แก้ไขได้เฉพาะหัวหน้าโครงการ ผู้ช่วย และผู้ดูแลระบบ</div>') +
+    var h = '<div class="card sp-form">' + (can ? '' : '<div class="sp-warn">' + ic('eye') + ' ดูอย่างเดียว — แก้ไขได้เฉพาะหัวหน้าโครงการ ผู้ช่วย และผู้ดูแลห้องเรียนพิเศษ</div>') +
       '<h3 class="sp-h">' + ic('circle-info') + ' ข้อมูลหลัก</h3><div class="sp-fg">' +
       '<label>ชื่อโครงการ<input data-e="name" maxlength="80" value="' + esc(ED.name) + '"' + dis(head) + '></label>' +
       '<label>ชื่อย่อ (ใช้เป็นแท็กเกียรติบัตรด้วย)<input data-e="short" maxlength="24" value="' + esc(ED.short) + '"' + dis(can) + '></label>' +
@@ -179,7 +180,7 @@
       '<div class="sp-fl">สีการ์ด</div><div class="sp-colors">' + G.colors.map(function (c) { return '<button type="button" class="g-' + c + (ED.color === c ? ' on' : '') + '" data-col="' + c + '"' + dis(can) + ' aria-label="สี ' + c + '"></button>'; }).join('') + '</div>' +
       '<div class="sp-fl">ไอคอน</div><div class="sp-icons">' + G.icons.map(function (c) { return '<button type="button" class="' + (ED.icon === c ? 'on' : '') + '" data-icn="' + c + '"' + dis(can) + '>' + ic(c) + '</button>'; }).join('') + '</div>' +
       '<h3 class="sp-h">' + ic('users') + ' ผู้ดูแลโครงการ</h3><div class="sp-fg">' +
-      '<label>หัวหน้าโครงการ' + (adm ? '' : ' (ตั้งโดยผู้ดูแลระบบ)') + '<select data-e="head"' + dis(adm) + '><option value="">— ยังไม่ตั้ง —</option>' + userOpts(ED.head) + '</select></label>' +
+      '<label>หัวหน้าโครงการ' + (adm ? '' : ' (ตั้งโดยผู้ดูแลห้องเรียนพิเศษ)') + '<select data-e="head"' + dis(adm) + '><option value="">— ยังไม่ตั้ง —</option>' + userOpts(ED.head) + '</select></label>' +
       '<div><span class="sp-fl">ผู้ช่วย (สูงสุด 8 คน)</span><div class="sp-chips">' + (ED.assistants || []).map(function (id) { return '<span class="sp-chip">' + esc(uName(id)) + (head ? ' <button type="button" data-asst-del="' + esc(id) + '" aria-label="เอาออก">' + ic('xmark') + '</button>' : '') + '</span>'; }).join('') +
       (head && (ED.assistants || []).length < 8 ? '<select id="spAsstAdd" class="sp-sel"><option value="">+ เพิ่มผู้ช่วย</option>' + userOpts('') + '</select>' : '') + '</div></div></div>' +
       '<h3 class="sp-h">' + ic('door-open') + ' ห้องเรียน ปีการศึกษา ' + esc(y) + '</h3><p class="sp-mut">ปีการศึกษาอื่นเก็บไว้ (ใช้ดูศิษย์เก่า ม.6) · ขึ้นปีใหม่ให้เลือกห้องใหม่</p><div class="sp-rooms">' +

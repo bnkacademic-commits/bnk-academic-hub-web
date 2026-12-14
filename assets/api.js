@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.50.0';
-var APP_VERSION = '2.50.0.141226';
+var WORKER_MIN_VERSION = '2.50.1';
+var APP_VERSION = '2.50.1.141226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -2119,7 +2119,7 @@ function navLinksFor(session) {
   if (session && session.ev) links.push({ href: 'events.html', label: 'กิจกรรมโรงเรียน', key: 'events', icon: 'events' }); // 2.43.0
   if (session && session.evj) links.push({ href: 'judge.html', label: 'งานตัดสินของฉัน', key: 'judge', icon: 'judge' }); // 2.47.0: กรรมการตัดสิน
   if (session && session.plan) links.push({ href: 'plan.html', label: 'โครงการและงบประมาณ', key: 'plan', icon: 'plan' }); // 2.41.0 // 2.38.0: ผู้ดูแลข้อมูลนักเรียน (แยกจากผู้จัดตาราง)
-  if (session && session.role !== 'intern') links.push({ href: 'special.html', label: 'ห้องเรียนพิเศษ', key: 'special', icon: 'special' }); // 2.50.0
+  if (session && session.special) links.push({ href: 'special.html', label: 'ห้องเรียนพิเศษ', key: 'special', icon: 'special' }); // 2.50.0 · 2.50.1: เฉพาะผู้มีสิทธิ์ (ตั้งค่าระบบ › จัดการผู้ดูแล) + หัวหน้า/ผู้ช่วยโครงการ
   if (session && session.guide) links.push({ href: 'guidance.html', label: 'แนะแนว', key: 'guide', icon: 'guide' }); // 2.09.0
   if (session && session.interns) links.push({ href: 'interns.html', label: 'นักศึกษาฝึกสอน', key: 'interns', icon: 'interns' }); // 2.11.0
   if (session && (session.care || (isAdmin && !session.hasHub))) links.push({ href: 'care.html', label: 'กิจการนักเรียน', key: 'care', icon: 'care' }); // 2.03.0: ผู้ดูแลกิจการนักเรียน (BNK Care Center)

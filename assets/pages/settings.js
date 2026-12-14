@@ -94,8 +94,8 @@
     }
 
     // ---------- 2.02.4: จัดการผู้ดูแล (ชุมนุม / คลังรูปภาพ / การแจ้งลา-ไปราชการ) — งานนิเทศใช้ส่วน supPerm ด้านล่าง ----------
-    var MG = { people: [], nm: {}, dep: {}, data: { club: [], gallery: [], leave: [], care: [], guide: [], att: [], reqtime: [], stu: [], tt: [], sub: [] }, dirty: {} };
-    var MG_TWO = { club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1, plan: 1, ev: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
+    var MG = { people: [], nm: {}, dep: {}, data: { club: [], gallery: [], leave: [], care: [], guide: [], sp: [], att: [], reqtime: [], stu: [], tt: [], sub: [] }, dirty: {} };
+    var MG_TWO = { sp: 1, club: 1, leave: 1, care: 1, guide: 1, reqtime: 1, stu: 1, plan: 1, ev: 1 }; // มี จัดการ / ดูผล · คลังรูปภาพ = เป็นผู้ดูแลหรือไม่
     async function loadMgrAll() {
       try {
         var d = await apiCall('managersGet', {});
@@ -105,6 +105,7 @@
         MG.data.gallery = (d.gallery || []).map(function (id) { return { id: id, manage: true, view: true }; });
         MG.data.care = (d.care || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.03.0
         MG.data.guide = (d.guide || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.09.0
+        MG.data.sp = (d.sp || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.50.1: ห้องเรียนพิเศษ
         MG.data.att = (d.att || []).map(function (id) { return { id: id, manage: true, view: true }; }); // 2.11.1
         MG.data.reqtime = (d.reqtime || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.17.0
         MG.data.tt = (d.tt || []).map(function (id) { return { id: id, manage: true, view: true }; }); // 2.38.8
@@ -114,7 +115,7 @@
         MG.data.ev = (d.ev || []).map(function (m) { return { id: m.id, manage: !!m.manage, view: !!m.view || !!m.manage }; }); // 2.43.0: กิจกรรมโรงเรียน
         var lvSw = document.getElementById('lvOnSwitch'); if (lvSw) { lvSw.checked = !!d.leaveOn; lvOnPaint(); } // 2.16.0
         var rtSel = document.getElementById('rtModeSel'); if (rtSel) { rtSel.value = d.rtMode || (d.rtOn ? 'approve' : 'off'); rtSel.dataset.cur = rtSel.value; rtModePaint(); } // 2.18.0 · 2.34.0 โหมด
-        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'att', 'reqtime', 'stu', 'tt', 'sub', 'plan', 'ev'].forEach(renderMgr);
+        MG.dirty = {}; ['club', 'gallery', 'leave', 'care', 'guide', 'sp', 'att', 'reqtime', 'stu', 'tt', 'sub', 'plan', 'ev'].forEach(renderMgr);
       } catch (e) { document.querySelectorAll('.mg-card .mg-wrap').forEach(function (w) { w.innerHTML = '<div class="error-box">' + escapeHtml(e.message) + '</div>'; }); }
     }
     function renderMgr(k) {
@@ -190,6 +191,7 @@
         : k === 'club' ? function () { return apiCall('clubCfgSave', { managers: list }); }
         : k === 'care' ? function () { return apiCall('careManagersSave', { managers: list }); }
         : k === 'guide' ? function () { return apiCall('guideCfgSave', { managers: list }); }
+        : k === 'sp' ? function () { return apiCall('spCfgSave', { managers: list }); } // 2.50.1
         : k === 'att' ? function () { return apiCall('attViewersSave', { managers: list.map(function (m) { return m.id; }) }); }
         : k === 'reqtime' ? function () { return apiCall('rtCfgSave', { managers: list }); }
         : k === 'stu' ? function () { return apiCall('stuMgrSave', { managers: list }); }
