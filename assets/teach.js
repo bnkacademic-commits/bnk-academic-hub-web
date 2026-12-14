@@ -254,9 +254,13 @@
     var W = S.window || { from: S.termStart }, list = buildOccs(S.subject, function (k) { return rows[k] || null; }, S.holidays, S.blocks, W.from, lastDay(W, S.today), allowed, S.leaves);
     _occ = { s: S, list: list }; return list;
   }
+  // 2.49.2: ประวัติจริง — ข้อมูลเก่าจากเว็บเช็คชื่อ (ก่อน 2.16.7) บันทึก "เช็คครั้งแรก" ของครูที่ล็อกอินไว้เป็นรายการแก้ไข · ตัดออกแล้วใช้เป็นชื่อผู้เช็คแทน
+  function firstLog(r) { var l = r && r.editLog && r.editLog[0]; if (!l || l.kind || l.via !== 'teacher') return null; var a = Date.parse(l.at), c = Date.parse(r.createdAt || r.checkedAt || ''); return !isNaN(a) && !isNaN(c) && Math.abs(a - c) < 180000 ? l : null; }
+  function realLog(r) { var L = r && r.editLog ? r.editLog : [], f = firstLog(r); return f ? L.slice(1) : L; }
+  function firstBy(r) { var f = firstLog(r); return r.substituteTeacher || r.checkedBy || (f ? f.by : '') || 'เว็บเช็คชื่อ'; }
   function render() {
     var O = occs(), need = O.filter(function (o) { return !o.off && !o.act; }), done = need.filter(function (o) { return o.rec; }), miss = need.filter(function (o) { return !o.rec; });
-    var edited = O.filter(function (o) { return o.rec && o.rec.editLog && o.rec.editLog.length; }).length;
+    var edited = O.filter(function (o) { return o.rec && realLog(o.rec).length; }).length;
     var pct = need.length ? Math.round(done.length / need.length * 100) : null;
     var h = '<div class="cb-kp"><div><span>คาบที่ต้องเช็ค (ในช่วงที่ตั้ง)</span><b>' + need.length + '</b></div><div><span>เช็คแล้ว</span><b class="g">' + done.length + '</b></div><div><span>ยังไม่เช็ค</span><b class="r">' + miss.length + '</b></div><div><span>ภาพรวม</span><b>' + (pct == null ? '-' : pct + '%') + '</b></div></div>' +
       '<div class="card"><div class="cb-toolbar"><h3 style="margin:0">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name) + ' · ' + esc(S.subject.room) + '</h3><span class="cb-sp"></span>' + [['slots', 'รายคาบ'], ['miss', 'ยังไม่เช็ค (' + miss.length + ')'], ['stu', 'สรุปรายคน']].map(function (x) { return '<button type="button" class="cb-seg' + (st.view === x[0] ? ' on' : '') + '" data-view="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -267,9 +271,9 @@
   function occTable(L) {
     return '<div class="cb-tbl-wrap"><table class="cb-tbl"><thead><tr><th>วันที่</th><th>คาบ</th><th>สถานะ</th><th>มา / ทั้งหมด</th><th>บันทึกโดย</th><th></th></tr></thead><tbody>' + L.map(function (o) {
       var r = o.rec, n = r ? Object.keys(r.records || {}).length : 0, pres = r ? Object.values(r.records || {}).filter(function (v) { return v === 'มา' || v === 'สาย' || v === 'ร่วมกิจกรรม'; }).length : 0;
-      var last = r && r.editLog && r.editLog.length ? r.editLog[r.editLog.length - 1] : null;
+      var rl = r ? realLog(r) : [], last = rl.length ? rl[rl.length - 1] : null;
       var stH = o.off ? '<span class="cb-tag gr">' + (o.leave ? '<i class="fa-solid fa-user-clock"></i> ครู' : '') + esc(o.label) + ' (ไม่นับ)</span>' : r ? '<span class="cb-tag ok">เช็คแล้ว</span>' + (last ? ' <span class="cb-tag wt">' + (last.kind === 'late' ? 'บันทึกย้อนหลัง' : 'แก้ไข') + '</span>' : '') : o.act ? '<span class="cb-tag gr">' + esc(o.label) + '</span>' : '<span class="cb-tag no">ยังไม่เช็ค</span>';
-      return '<tr><td class="nw"><b>' + thD(o.date) + '</b></td><td>' + plabel(o.period) + ' <span class="cb-mut">' + (TIMES[String(o.period)] || '') + '</span></td><td>' + stH + '</td><td>' + (r ? pres + ' / ' + n : '-') + '</td><td class="cb-mut">' + (r ? esc(last ? last.by : r.substituteTeacher || r.checkedBy || 'เว็บเช็คชื่อ') : '') + '</td><td class="r">' + (o.off ? '' : '<button type="button" class="btn btn-' + (r ? 'secondary' : 'primary') + ' btn-sm" data-occ="' + o.date + '|' + o.period + '"><i class="fa-solid fa-' + (r ? 'pen' : 'plus') + '"></i> ' + (r ? 'แก้ไข' : 'บันทึกย้อนหลัง') + '</button>') + '</td></tr>';
+      return '<tr><td class="nw"><b>' + thD(o.date) + '</b></td><td>' + plabel(o.period) + ' <span class="cb-mut">' + (TIMES[String(o.period)] || '') + '</span></td><td>' + stH + '</td><td>' + (r ? pres + ' / ' + n : '-') + '</td><td class="cb-mut">' + (r ? esc(last ? last.by : firstBy(r)) : '') + '</td><td class="r">' + (o.off ? '' : '<button type="button" class="btn btn-' + (r ? 'secondary' : 'primary') + ' btn-sm" data-occ="' + o.date + '|' + o.period + '"><i class="fa-solid fa-' + (r ? 'pen' : 'plus') + '"></i> ' + (r ? 'แก้ไข' : 'บันทึกย้อนหลัง') + '</button>') + '</td></tr>';
     }).join('') + (L.length ? '' : '<tr><td colspan="6" class="cb-mut">ไม่มีรายการ</td></tr>') + '</tbody></table></div>';
   }
   // 2.00.4: สรุปรายคน — สีเดียวกับเว็บเช็คชื่อ · หลอดสัดส่วนรวม 100% (มา / สาย / ลา / ขาด / โดด) + แจกแจง %
@@ -322,11 +326,11 @@
   }
   function openOcc(o) {
     var r = o.rec, recs = r ? r.records || {} : {}, list = STATUS.slice(); if (o.act) list.unshift('ร่วมกิจกรรม');
-    var hist = r && r.editLog && r.editLog.length ? '<div class="cb-log" style="margin-bottom:8px"><i class="fa-solid fa-clock-rotate-left"></i> ' + r.editLog.slice().reverse().slice(0, 5).map(function (l) { return esc(l.by || '-') + ' · ' + (l.kind === 'late' ? 'บันทึกย้อนหลัง' : 'แก้ไข') + (l.via === 'att-admin' ? ' (Super Admin เว็บเช็คชื่อ)' : '') + ' · ' + esc(formatDateTimeThai(l.at)); }).join('<br>') + '</div>' : '';
+    var hist = r && realLog(r).length ? '<div class="cb-log" style="margin-bottom:8px"><i class="fa-solid fa-clock-rotate-left"></i> ' + realLog(r).slice().reverse().slice(0, 5).map(function (l) { return esc(l.by || '-') + ' · ' + (l.kind === 'late' ? 'บันทึกย้อนหลัง' : 'แก้ไข') + (l.via === 'att-admin' ? ' (Super Admin เว็บเช็คชื่อ)' : '') + ' · ' + esc(formatDateTimeThai(l.at)); }).join('<br>') + '</div>' : '';
     var lg = S.recKind ? (S.logs || []).filter(function (l) { return l.date === o.date; })[0] || null : null;
     var ph = {}; // รูปใหม่ของแต่ละส่วน (data URL)
     modal((r ? 'แก้ไขการเช็คชื่อ' : 'บันทึกย้อนหลัง') + ' · ' + thD(o.date) + ' คาบ ' + plabel(o.period),
-      '<p class="cb-mut" style="margin-top:-4px">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name + ' · ' + S.subject.room) + (r ? ' · เช็คครั้งแรกโดย ' + esc(r.substituteTeacher || r.checkedBy || 'เว็บเช็คชื่อ') : '') + '</p>' + hist +
+      '<p class="cb-mut" style="margin-top:-4px">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name + ' · ' + S.subject.room) + (r ? ' · เช็คครั้งแรกโดย ' + esc(firstBy(r)) : '') + '</p>' + hist +
       '<div class="cb-toolbar"><button type="button" class="btn btn-secondary btn-sm" data-allp><i class="fa-solid fa-check-double"></i> มาทั้งหมด</button><span class="cb-mut" id="tcCnt"></span></div><div class="cb-pick tall"><table class="cb-tbl"><tbody id="tcRows">' +
       (S.students || []).map(function (s) {
         // 2.33.0: ป้ายขอเวลาเรียน — ผู้อนุมัติตามหนังสือ · กดดูรายละเอียดในหน้าขอเวลาเรียน (ถ้ามีสิทธิ์ดู)
