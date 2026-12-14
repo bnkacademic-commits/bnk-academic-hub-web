@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<!-- 2.34.3: CSP — สคริปต์โหลดได้เฉพาะไฟล์ของเว็บเอง (กัน XSS) · ส่งข้อมูลได้เฉพาะ Worker / Google · ถ้าย้าย Worker ไปโดเมนอื่น ต้องเพิ่มใน connect-src -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.workers.dev https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://drive.google.com https://*.googleusercontent.com; frame-src 'self' blob: https://drive.google.com https://docs.google.com https://*.google.com; media-src 'self' blob: https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- 1.80: PWA — ติดตั้งลงหน้าจอหลัก/คอมได้ (manifest + ไอคอน · sw.js ลงทะเบียนใน api.js) -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0b6fcc" />
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2.04.1" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2.04.1" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<title>ห้องเรียนพิเศษ — โรงเรียนบุ่งคล้านคร</title>
+<!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
+<meta name="description" content="โครงการห้องเรียนพิเศษ โรงเรียนบุ่งคล้านคร — จุดเด่น ผลงาน ครูผู้สอน และการรับสมัคร" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="BNKAcademicHub" />
+<meta property="og:title" content="ห้องเรียนพิเศษ — โรงเรียนบุ่งคล้านคร" />
+<meta property="og:description" content="โครงการห้องเรียนพิเศษ โรงเรียนบุ่งคล้านคร — จุดเด่น ผลงาน ครูผู้สอน และการรับสมัคร" />
+<meta property="og:url" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/sp.html" />
+<meta property="og:image" content="https://bnkacademic-commits.github.io/bnk-academic-hub-web/assets/og.jpg?v=2.31.1" />
+<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
+<link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
+<link rel="stylesheet" href="assets/style.css?v=2.50.0.141226" />
+<script src="assets/pages/common-ac11be51.js?v=2.50.0.141226"></script>
+<link rel="stylesheet" href="assets/sp.css?v=2.50.0.141226" />
+</head>
+<body class="spp-body">
+  <!-- 2.50.0: หน้าสาธารณะห้องเรียนพิเศษ (โค้ด assets/pages/sp.js · sp.css) · ?p=<id> = โครงการ · ไม่มี = รายการทั้งหมด -->
+  <div id="spPub"><div class="spp-load"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> กำลังโหลด...</div></div>
+  <div class="modal-backdrop" id="sppModal" hidden>
+    <div class="modal-box">
+      <button type="button" class="modal-close-x" data-spp-close aria-label="ปิด">✕</button>
+      <div id="sppModalBody" style="text-align:left"></div>
+    </div>
+  </div>
+  <div id="app-footer"></div>
+  <script src="assets/api.js?v=2.50.0.141226"></script>
+  <script src="assets/gallery.js?v=2.50.0.141226"></script>
+  <script src="assets/pages/sp.js?v=2.50.0.141226"></script>
+</body>
+</html>

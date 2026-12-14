@@ -58,7 +58,7 @@
   function detail(x) {
     return '<div class="gd-ab">' + (x.photo ? '<div class="gd-ph">' + av(x, true) + '</div>' : '') + '<div class="gd-abm">' + (x.status === 'study' || (x.entries || []).length ? (x.entries.length ? x.entries.map(entHtml).join('') : '<p class="gd-mut">ยังไม่มีข้อมูลที่สอบติด</p>') : '<p>' + lineOf(x) + '</p>') +
       (M() ? phReqHtml(x) : '') + (x.review === 'back' && x.reviewNote ? '<p class="gd-backnote">' + ic('fa-rotate-left') + ' ส่งกลับ: ' + esc(x.reviewNote) + '</p>' : '') +
-      '<p class="gd-mut gd-meta">' + (x.consent ? 'ยินยอมเผยแพร่ ✓' : 'ไม่ยินยอมเผยแพร่') + (x.submittedAt ? ' · ส่งเมื่อ ' + thD(x.submittedAt) : '') + (x.reviewedBy ? ' · ตรวจโดย ' + esc(x.reviewedBy) : '') + '</p>' +
+      '<p class="gd-mut gd-meta">' + (x.consent ? 'ยินยอมเผยแพร่ ✓' : B.consentOn === false ? 'ช่องยินยอมปิดอยู่' : 'ไม่ยินยอมเผยแพร่') + (x.submittedAt ? ' · ส่งเมื่อ ' + thD(x.submittedAt) : '') + (x.reviewedBy ? ' · ตรวจโดย ' + esc(x.reviewedBy) : '') + '</p>' +
       (M() ? '<div class="gd-acts">' + (x.review !== 'ok' && x.status ? '<button type="button" class="btn btn-success btn-sm" data-gd-ok="' + esc(x.id) + '">' + ic('fa-check') + ' ผ่าน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-gd-edit="' + esc(x.studentId) + '">' + ic('fa-pen') + ' แก้ไข</button>' + (x.status ? '<button type="button" class="btn btn-ghost btn-sm gd-red" data-gd-back="' + esc(x.id) + '">' + ic('fa-rotate-left') + ' ส่งกลับให้แก้</button>' : '') + (x.photo ? '<button type="button" class="btn btn-ghost btn-sm" data-gd-delph="' + esc(x.id) + '">' + ic('fa-image') + ' ลบรูป (ให้อัปใหม่)</button>' : '') + (x.status || x.review ? '<button type="button" class="btn btn-ghost btn-sm gd-red" data-gd-del="' + esc(x.id) + '" data-n="' + esc(x.name) + '">' + ic('fa-trash') + ' ลบข้อมูลของนักเรียนคนนี้</button>' : '') + '</div>' : '') + '</div></div>';
   }
   function rooms() { var s = {}; B.list.forEach(function (x) { s[x.roomId] = x.room; }); return Object.keys(s).sort(function (a, b) { return (+a.split('_')[1] || 0) - (+b.split('_')[1] || 0); }).map(function (k) { return [k, s[k]]; }); }
@@ -106,7 +106,7 @@
   function renderReview() {
     var P = pending().sort(function (a, b) { return String(a.submittedAt).localeCompare(String(b.submittedAt)); }), Bk = B.list.filter(function (x) { return x.review === 'back'; });
     body.innerHTML = '<div class="card"><h3 class="gd-h">' + ic('fa-inbox') + ' รอตรวจ ' + P.length + ' คน</h3><p class="gd-mut">รายการใหม่/ที่นักเรียนแก้ไข เรียงตามเวลาส่ง · ' + (B.cfg && B.cfg.review ? 'คำแนะนำชื่อมหาวิทยาลัย/คณะ/สาขาใช้เฉพาะรายการที่ผ่านแล้ว' : 'ตั้งค่าไว้ไม่ต้องรอตรวจ — รายการใหม่ผ่านอัตโนมัติ') + '</p>' +
-      (P.length ? P.map(function (x) { return '<div class="gd-rv">' + av(x) + '<div class="gd-rvm"><b>' + esc(x.name) + '</b> <small class="gd-mut">' + esc(x.room) + ' เลขที่ ' + esc(x.no) + ' · ส่ง ' + thD(x.submittedAt) + '</small>' + phReqHtml(x) + (x.status === 'study' ? x.entries.map(entHtml).join('') : '<p>' + lineOf(x) + '</p>') + '<p class="gd-mut gd-meta">' + (x.consent ? 'ยินยอมเผยแพร่ ✓' : 'ไม่ยินยอมเผยแพร่') + (x.photo ? '' : ' · ยังไม่มีรูป') + '</p></div><div class="gd-rva">' + (x.review === 'pending' ? '<button type="button" class="btn btn-success btn-sm" data-gd-ok="' + esc(x.id) + '">' + ic('fa-check') + ' ผ่าน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-gd-edit="' + esc(x.studentId) + '">' + ic('fa-pen') + ' แก้</button><button type="button" class="btn btn-ghost btn-sm gd-red" data-gd-back="' + esc(x.id) + '">' + ic('fa-rotate-left') + ' ส่งกลับ</button></div></div>'; }).join('') : '<p class="gd-mut" style="text-align:center;padding:16px">ไม่มีรายการรอตรวจ 👍</p>') +
+      (P.length ? P.map(function (x) { return '<div class="gd-rv">' + av(x) + '<div class="gd-rvm"><b>' + esc(x.name) + '</b> <small class="gd-mut">' + esc(x.room) + ' เลขที่ ' + esc(x.no) + ' · ส่ง ' + thD(x.submittedAt) + '</small>' + phReqHtml(x) + (x.status === 'study' ? x.entries.map(entHtml).join('') : '<p>' + lineOf(x) + '</p>') + '<p class="gd-mut gd-meta">' + (x.consent ? 'ยินยอมเผยแพร่ ✓' : B.consentOn === false ? 'ช่องยินยอมปิดอยู่' : 'ไม่ยินยอมเผยแพร่') + (x.photo ? '' : ' · ยังไม่มีรูป') + '</p></div><div class="gd-rva">' + (x.review === 'pending' ? '<button type="button" class="btn btn-success btn-sm" data-gd-ok="' + esc(x.id) + '">' + ic('fa-check') + ' ผ่าน</button>' : '') + '<button type="button" class="btn btn-secondary btn-sm" data-gd-edit="' + esc(x.studentId) + '">' + ic('fa-pen') + ' แก้</button><button type="button" class="btn btn-ghost btn-sm gd-red" data-gd-back="' + esc(x.id) + '">' + ic('fa-rotate-left') + ' ส่งกลับ</button></div></div>'; }).join('') : '<p class="gd-mut" style="text-align:center;padding:16px">ไม่มีรายการรอตรวจ 👍</p>') +
       (Bk.length ? '<h3 class="gd-h" style="margin-top:18px">' + ic('fa-rotate-left') + ' ส่งกลับให้แก้ — รอนักเรียนแก้ ' + Bk.length + ' คน</h3>' + Bk.map(function (x) { return '<div class="gd-rv">' + av(x) + '<div class="gd-rvm"><b>' + esc(x.name) + '</b> <small class="gd-mut">' + esc(x.room) + '</small><p class="gd-backnote">' + esc(x.reviewNote) + '</p></div></div>'; }).join('') : '') + '</div>';
   }
 
@@ -142,6 +142,17 @@
 
   // ---------- แท็บ: ตั้งค่า ----------
   function formUrl() { return location.href.replace(/[^/]*$/, '') + 'guidance-form.html'; }
+  // 2.50.0: สวิตช์ช่องยินยอมเผยแพร่ (ค่าแนะนำ = เปิด) + ประวัติเปิด/ปิดทุกครั้ง
+  function thDT(iso) { var d = new Date(iso); if (isNaN(d)) return esc(iso || ''); return thD(iso) + ' เวลา ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' น.'; }
+  function consentCard(c) {
+    var on = c.consentOn !== false, L = (c.consentLog || []).slice().reverse(), last = L[0];
+    var box = on ? '<div class="gd-con"><b>' + ic('fa-circle-check') + ' เปิดอยู่</b><small>ระบบแนะนำให้เปิด — นักเรียนเลือกเองได้ว่ายินยอมให้โรงเรียนเผยแพร่ชื่อและรูปหรือไม่</small></div>'
+      : '<div class="gd-con off"><b>' + ic('fa-circle-xmark') + ' ซ่อนช่องยินยอมจากนักเรียน <span class="gd-tagoff">ปิดอยู่</span></b><small>ระบบแนะนำให้เปิด ปิดก็ต่อเมื่อคณะบริหารต้องการเท่านั้น</small>' +
+        (last && !last.on ? '<div class="gd-rec">ปิดเมื่อ ' + thDT(last.at) + ' โดย ' + esc(last.by) + (last.note ? '<br>ผู้สั่งการ / เหตุผล: ' + esc(last.note) : '') + '</div>' : '') + '</div>';
+    return '<div class="card"><h3 class="gd-h">' + ic('fa-user-shield') + ' ช่องยินยอมเผยแพร่ชื่อและรูป</h3>' +
+      '<label class="gd-sw"><span><b>แสดงช่องยินยอมในฟอร์มนักเรียน</b><small>ปิด = ซ่อนช่องนี้จากนักเรียนและหน้าแก้ไข ค่าที่นักเรียนเลือกไว้เดิมยังเก็บไว้ครบ</small></span><input type="checkbox" data-gd-con' + (on ? ' checked' : '') + '></label>' + box +
+      (L.length ? '<details class="gd-clog"><summary>ประวัติการเปิด/ปิด (' + L.length + ')</summary>' + L.map(function (x) { return '<div><span class="' + (x.on ? 'on' : 'off') + '">' + (x.on ? 'เปิด' : 'ปิด') + '</span> ' + thDT(x.at) + ' · ' + esc(x.by) + (x.note ? ' · ' + esc(x.note) : '') + '</div>'; }).join('') + '</details>' : '') + '</div>';
+  }
   function renderCfg() {
     var c = B.cfg || {}, sw = function (k, label, hint) { return '<label class="gd-sw"><span><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</span><input type="checkbox" data-gd-cfg="' + k + '"' + (c[k] ? ' checked' : '') + '></label>'; };
     body.innerHTML = '<div class="gd-cfg"><div class="card"><h3 class="gd-h">' + ic('fa-sliders') + ' ฟอร์มนักเรียน</h3>' +
@@ -152,7 +163,7 @@
       sw('advisors', 'ครูที่ปรึกษา ม.6 เห็นห้องตัวเอง', 'ครูที่ปรึกษาเห็นเมนูแนะแนวและดูรายงานเฉพาะห้องของตัวเอง (ดูอย่างเดียว)') +
       '<div class="gd-clr"><b>' + ic('fa-trash') + ' ล้างข้อมูลทั้งปีการศึกษา ' + esc(B.year) + '</b><small>ลบข้อมูลที่นักเรียนกรอกทั้งหมดของปีนี้ (รูปย้ายลงถังขยะ Google Drive) — เช่น หลังทดลองระบบ · พิมพ์คำว่า "ลบ" แล้วกดปุ่ม</small><div><input id="gdClrTxt" placeholder="พิมพ์ ลบ" maxlength="4"> <button type="button" class="btn btn-danger btn-sm" data-gd-clear>' + ic('fa-trash') + ' ล้างข้อมูลปี ' + esc(B.year) + '</button></div></div>' +
       '<div class="gd-link"><b>ลิงก์หน้านักเรียน</b><small>' + esc(formUrl()) + '</small><div><button type="button" class="btn btn-secondary btn-sm" data-gd-copy>' + ic('fa-copy') + ' คัดลอก</button> <button type="button" class="btn btn-secondary btn-sm" data-gd-qr>' + ic('fa-qrcode') + ' QR</button></div><div id="gdQr" hidden></div></div></div>' +
-      '<div class="card"><h3 class="gd-h">' + ic('fa-spell-check') + ' ปรับชื่อมหาวิทยาลัย / คณะ / สาขา</h3><p class="gd-mut">รายชื่อเรียนรู้จากที่นักเรียนกรอก — ติ๊กชื่อที่เป็นที่เดียวกันแล้ว "รวม" · ซ่อน = ไม่ขึ้นเป็นคำแนะนำ (ข้อมูลเดิมยังอยู่)</p>' +
+      consentCard(c) + '<div class="card"><h3 class="gd-h">' + ic('fa-spell-check') + ' ปรับชื่อมหาวิทยาลัย / คณะ / สาขา</h3><p class="gd-mut">รายชื่อเรียนรู้จากที่นักเรียนกรอก — ติ๊กชื่อที่เป็นที่เดียวกันแล้ว "รวม" · ซ่อน = ไม่ขึ้นเป็นคำแนะนำ (ข้อมูลเดิมยังอยู่)</p>' +
       '<div class="gd-seg">' + [['uni', 'มหาวิทยาลัย'], ['fac', 'คณะ'], ['maj', 'สาขาวิชา']].map(function (x) { return '<button type="button" data-gd-nf="' + x[0] + '" class="' + (st.names === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><div id="gdNames"><div class="loading">กำลังโหลด...</div></div></div></div>';
     loadNames();
   }
@@ -171,8 +182,16 @@
       '<div class="gd-nbar"><span>' + (n ? 'เลือก ' + n + ' ชื่อ' : 'ติ๊กชื่อเพื่อรวม') + '</span><button type="button" class="btn btn-primary btn-sm" data-gd-merge' + (n < 1 ? ' disabled' : '') + '>' + ic('fa-object-group') + ' รวม / เปลี่ยนชื่อ</button></div>' +
       (L.length ? '<div class="gd-nl">' + L.map(function (x) { return '<label class="gd-nr' + (x.hidden ? ' hid' : '') + '"><input type="checkbox" data-gd-pick="' + esc(x.name) + '"' + (st.pick[x.name] ? ' checked' : '') + '><span>' + esc(x.name) + '</span><small>' + x.count + '</small><button type="button" class="btn btn-ghost btn-sm" data-gd-hide="' + esc(x.name) + '" data-h="' + (x.hidden ? 0 : 1) + '">' + (x.hidden ? 'เลิกซ่อน' : 'ซ่อน') + '</button></label>'; }).join('') + '</div>' : '<p class="gd-mut" style="text-align:center;padding:12px">ยังไม่มีชื่อ — จะขึ้นเมื่อนักเรียนเริ่มกรอก</p>');
   }
+  function askConsent(want) {
+    if (want) { openModal('เปิดช่องยินยอมเผยแพร่', '<p>นักเรียนจะเห็นช่อง "ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูป" อีกครั้ง</p><label class="gd-mut">หมายเหตุ (ไม่บังคับ)<input id="conNote" maxlength="200" style="width:100%"></label>', '<button type="button" class="btn btn-secondary" data-gd-close>ยกเลิก</button><button type="button" class="btn btn-success" data-con-go="1">' + ic('fa-check') + ' เปิด</button>'); return; }
+    openModal('ปิดช่องยินยอมเผยแพร่', '<div class="gd-con off" style="margin-top:0"><b>' + ic('fa-triangle-exclamation') + ' ระบบแนะนำให้เปิด</b><small>ปิดก็ต่อเมื่อคณะบริหารต้องการเท่านั้น</small></div>' +
+      '<ul class="gd-mut" style="margin:10px 0;padding-left:18px;line-height:1.8"><li>นักเรียนจะไม่เห็นช่องยินยอมในฟอร์ม</li><li>ค่าที่นักเรียนเลือกไว้เดิมยังเก็บไว้ครบ เปิดกลับได้ทุกเมื่อ</li><li>ระบบบันทึกวันที่ เวลา และชื่อผู้กดปิดไว้ในประวัติ</li></ul>' +
+      '<label class="gd-mut">ผู้สั่งการ / เหตุผล (ไม่บังคับ)<input id="conNote" maxlength="200" style="width:100%" placeholder="เช่น ตามที่รองผู้อำนวยการฝ่ายวิชาการสั่งการ"></label>',
+      '<button type="button" class="btn btn-secondary" data-gd-close>ยกเลิก</button><button type="button" class="btn btn-success" data-con-go="0">' + ic('fa-check') + ' ยืนยันปิด</button>');
+  }
   async function cfgSave(data, msg) { try { await apiCall('guideCfgSave', data); Object.assign(B.cfg, data); showToast(msg || 'บันทึกแล้ว'); return true; } catch (e) { showToast(e.message, true); return false; } }
   body.addEventListener('change', async function (e) {
+    if (e.target.hasAttribute('data-gd-con')) { var want = e.target.checked; e.target.checked = !want; askConsent(want); return; }
     var k = e.target.getAttribute('data-gd-cfg'); if (k) { var o = {}; o[k] = e.target.checked; if (!(await cfgSave(o))) e.target.checked = !e.target.checked; return; }
     var pk = e.target.getAttribute('data-gd-pick'); if (pk) { if (e.target.checked) st.pick[pk] = 1; else delete st.pick[pk]; var nb = body.querySelector('.gd-nbar span'), mb = body.querySelector('[data-gd-merge]'), n = Object.keys(st.pick).length; if (nb) nb.textContent = n ? 'เลือก ' + n + ' ชื่อ' : 'ติ๊กชื่อเพื่อรวม'; if (mb) mb.disabled = n < 1; }
   });
@@ -190,11 +209,11 @@
       (study ? '' : '<label>เหตุผล / รายละเอียด <input id="edNote" maxlength="200" value="' + esc(ED.statusNote || '') + '" placeholder="เช่น ทำงานที่…"></label>') +
       (study ? '<div class="gd-h" style="margin-top:8px">สถาบันที่สมัคร / สอบติด</div><div id="edEnts">' + ED.entries.map(editRow).join('') + '</div><button type="button" class="btn btn-ghost btn-sm" data-er-add>' + ic('fa-plus') + ' เพิ่มสถาบัน</button>' +
         '<label class="gd-ck" style="margin-top:8px"><input type="radio" name="gdCf" value="wait"' + (ED.choice === 'wait' ? ' checked' : '') + '> ⏳ รอผล (ยังไม่ยืนยันสิทธิ์ที่ไหน)</label>' : '') +
-      '<label class="gd-ck"><input type="checkbox" id="edCon"' + (ED.consent ? ' checked' : '') + '> ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูป</label></div>';
+      (B.consentOn === false ? '' : '<label class="gd-ck"><input type="checkbox" id="edCon"' + (ED.consent ? ' checked' : '') + '> ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูป</label>') + '</div>';
   }
   function edSync() {
     var st = document.getElementById('edSt'); if (!st) return;
-    ED.status = st.value; var nt = document.getElementById('edNote'); if (nt) ED.statusNote = nt.value; ED.consent = document.getElementById('edCon').checked;
+    ED.status = st.value; var nt = document.getElementById('edNote'); if (nt) ED.statusNote = nt.value; var ecn = document.getElementById('edCon'); if (ecn) ED.consent = ecn.checked;
     var box = document.getElementById('edEnts'); if (box) ED.entries = [].map.call(box.querySelectorAll('[data-er]'), function (row) { var g = function (f) { return row.querySelector('[data-ef="' + f + '"]'); }; return { kind: g('kind').value, university: g('university').value.trim(), faculty: g('faculty').value.trim(), major: g('major').value.trim(), round: g('round').value }; });
     var ck = document.querySelector('#gdModalBody input[name="gdCf"]:checked'); ED.choice = ck ? (ck.value === 'wait' ? 'wait' : +ck.value) : '';
   }
@@ -210,6 +229,12 @@
     var d = e.target.closest('[data-er-del]'); if (d) { edSync(); var di = +d.getAttribute('data-er-del'); ED.entries.splice(di, 1); if (ED.choice === di) ED.choice = ''; else if (typeof ED.choice === 'number' && ED.choice > di) ED.choice--; document.getElementById('gdModalBody').innerHTML = editHtml(); }
   });
   document.getElementById('gdModalActions').addEventListener('click', async function (e) {
+    var cg = e.target.closest('[data-con-go]'); if (cg) { // 2.50.0
+      var on = cg.getAttribute('data-con-go') === '1', nt = (document.getElementById('conNote') || {}).value || '';
+      cg.disabled = true;
+      try { await apiCall('guideCfgSave', { consentOn: on, consentNote: nt }); closeModal(); B = await apiCall('guideBoot', st.year ? { year: st.year } : {}); renderCfg(); showToast(on ? 'เปิดช่องยินยอมแล้ว' : 'ปิดช่องยินยอมแล้ว — บันทึกในประวัติแล้ว'); } catch (er) { cg.disabled = false; showToast(er.message, true); }
+      return;
+    }
     if (e.target.closest('[data-ed-save]')) {
       edSync();
       var st2 = ED.status === 'study', ents = st2 ? ED.entries.map(function (x, i) { return Object.assign({}, x, { confirmed: ED.choice === i }); }).filter(function (x) { return x.university; }) : [];

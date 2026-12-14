@@ -99,7 +99,7 @@
         (oth.length ? '<div class="pc-oth"><div class="k">' + (cf ? 'สถาบันอื่นที่มีสิทธิ์เข้าศึกษาต่อ' : 'สถาบันที่มีสิทธิ์เข้าศึกษาต่อ') + '</div>' + oth.map(function (e) { return '<div>' + tagOf(e) + ' ' + esc(e.university) + '<br><small>' + subOf(e) + '</small></div>'; }).join('') + '</div>' : '') +
         '<div class="pc-phc">' + phCtl() + '</div>' + stLine + '<button type="button" class="pc-ed" id="gfEdit"' + (lk ? ' disabled' : '') + '>' + (lk ? '<i class="fa-solid fa-lock"></i> แก้ไขไม่ได้ — ครูตรวจแล้ว' : B.review && F.review === 'ok' && F.reviewedAt ? '<i class="fa-solid fa-arrows-rotate"></i> อัปเดตผล — เพิ่มสถาบัน / ยืนยันสิทธิ์' : '<i class="fa-solid fa-pen-to-square"></i> แก้ไขข้อมูล') + '</button>' +
         '<div class="pc-note">' + (lk ? 'ถ้าต้องแก้ไข ติดต่อครูแนะแนว' : B.review && F.review === 'ok' && F.reviewedAt ? 'สอบติด / ตัดสินใจเลือกที่เรียนแล้ว อัปเดตได้เลย — ครูจะตรวจอีกครั้ง' : B.review ? 'แก้ได้จนกว่าครูจะตรวจ' : 'แก้ได้ตลอดช่วงที่เปิดรับข้อมูล') + '</div>' +
-        '<div class="pc-note">' + (F.consent ? '<i class="fa-solid fa-check"></i> ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูป' : 'ไม่ยินยอมเผยแพร่') + ' · <button type="button" class="gf-lnk" id="gfOut">ไม่ใช่ฉัน</button></div></div></div>';
+        '<div class="pc-note">' + (B.consentOn === false ? '' : (F.consent ? '<i class="fa-solid fa-check"></i> ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูป' : 'ไม่ยินยอมเผยแพร่') + ' · ') + '<button type="button" class="gf-lnk" id="gfOut">ไม่ใช่ฉัน</button></div></div></div>';
     }
     function banner() {
       if (F.review === 'back') return '<div class="gf-ban back"><i class="fa-solid fa-rotate-left"></i> <b>ครูส่งกลับให้แก้:</b> ' + esc(F.reviewNote || '') + '</div>';
@@ -113,7 +113,7 @@
         '<input id="gfNote" style="margin-top:8px" maxlength="200" placeholder="' + (F.status === 'work' ? 'แตะเลือกด้านบน หรือพิมพ์เอง เช่น ทำงานที่…' : 'เช่น …') + '" value="' + esc(F.statusNote) + '">';
       if (F.status === 'study') h += step('สถาบันที่สมัคร / สอบติด') + '<p class="gf-mut" style="margin:-2px 0 4px">เพิ่มได้หลายแห่ง (มหาวิทยาลัย / สถาบัน · สายอาชีพ)</p><div id="gfEnts"></div>' + step('ยืนยันสิทธิ์', true) + '<div id="gfChoice"></div>';
       h += step('รูปนักเรียน (1 รูป)') + '<div class="gf-ph">' + (F.photo ? '<img src="' + esc(F.photo.src) + '" alt="" referrerpolicy="no-referrer">' : '<span class="no"><i class="fa-solid fa-user"></i></span>') + '<div><p class="gf-mut" style="margin:0 0 6px">รูปหน้าตรง / ชุดนักเรียน' + (F.photo ? '' : ' · ส่งแล้วเปลี่ยนเองไม่ได้ (ขอครูเปลี่ยนได้)') + '</p>' + phCtl() + '</div></div>' +
-        '<label class="gf-ck"><input type="checkbox" id="gfCon"' + (F.consent ? ' checked' : '') + '> <span>ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูปเพื่อแสดงความยินดี</span></label>' +
+        (B.consentOn === false ? '' : '<label class="gf-ck"><input type="checkbox" id="gfCon"' + (F.consent ? ' checked' : '') + '> <span>ยินยอมให้โรงเรียนเผยแพร่ชื่อและรูปเพื่อแสดงความยินดี</span></label>') +
         '<button class="gf-btn" id="gfSave">บันทึก</button>' + (F.saved ? '<button class="gf-btn gh" id="gfCancel">ยกเลิกการแก้ไข</button>' : '') + '<div class="gf-err" id="gfErr"></div></div>';
       main.innerHTML = h;
       paintEnts();

@@ -78,3 +78,16 @@
 
 /* 2.12.7 ขอเปลี่ยนรูป */
 .gd-phreq { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-weight: 700; font-size: .88rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 2.50.0: สวิตช์ช่องยินยอมเผยแพร่ */
+.gd-con { margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+.gd-con b { display: flex; align-items: center; gap: 8px; } .gd-con small { display: block; margin-top: 4px; font-size: .82rem; color: inherit; opacity: .9; }
+.gd-con.off { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.gd-tagoff { font-size: .72rem; font-weight: 600; background: #dc2626; color: #fff; padding: 1px 8px; border-radius: 999px; }
+.gd-rec { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #fca5a5; font-size: .84rem; line-height: 1.6; }
+.gd-clog { margin-top: 10px; font-size: .84rem; } .gd-clog summary { cursor: pointer; color: var(--text-muted); }
+.gd-clog div { padding: 6px 0; border-bottom: 1px dashed var(--border); color: var(--text-muted); }
+.gd-clog span { display: inline-block; min-width: 34px; text-align: center; font-weight: 600; font-size: .75rem; padding: 1px 6px; border-radius: 6px; margin-right: 4px; }
+.gd-clog span.on { background: #d1fae5; color: #065f46; } .gd-clog span.off { background: #fee2e2; color: #991b1b; }
+[data-theme="dark"] .gd-con { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.35); color: #6ee7b7; }
+[data-theme="dark"] .gd-con.off { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4); color: #fca5a5; }
+[data-theme="dark"] .gd-clog span.on { background: rgba(16,185,129,.2); color: #6ee7b7; } [data-theme="dark"] .gd-clog span.off { background: rgba(239,68,68,.2); color: #fca5a5; }
