@@ -43,9 +43,8 @@
     h += '<section class="spp-hero g-' + esc(p.color) + '"><div class="spp-in spp-h1"><div><span class="spp-tag">' + ic(p.icon) + ' ห้องเรียนพิเศษ ' + esc(LV[p.level]) + '</span>' + (p.status === 'pilot' ? ' <span class="spp-tag pl">' + ic('flag') + ' โครงการนำร่อง</span>' : '') +
       '<h1>' + esc(p.name) + '</h1>' + (p.tagline ? '<p>' + esc(p.tagline) + '</p>' : '') +
       '<div class="spp-chips"><span>' + ic('door-open') + ' ' + p.rooms.length + ' ห้อง</span><span>' + ic('user-graduate') + ' ' + p.students + ' นักเรียน</span><span>' + ic('chalkboard-user') + ' ครู ' + p.teachers.length + ' คน</span></div>' +
-      '<div class="spp-cta">' + (p.admission && !p.admission.pilot ? '<a class="spp-btn w" href="#adm">' + ic('calendar-check') + ' การรับสมัคร</a>' : '') + (p.albums.length || p.awards.length ? '<a class="spp-btn o" href="#works">' + ic('images') + ' ดูผลงาน</a>' : '') + '</div></div>' +
+      '<div class="spp-cta">' + (p.admission ? '<a class="spp-btn w" href="#adm">' + ic('calendar-check') + ' การรับสมัคร</a>' : '') + (p.albums.length || p.awards.length ? '<a class="spp-btn o" href="#works">' + ic('images') + ' ดูผลงาน</a>' : '') + '</div></div>' +
       '<div class="spp-cv">' + (p.cover ? '<img src="' + esc(cover(p.cover)) + '" alt="" referrerpolicy="no-referrer">' : ic(p.icon)) + '</div></div></section><main class="spp-wrap">';
-    if (p.status === 'pilot') h += '<div class="spp-pnote">' + ic('flag') + '<div><b>ห้องโครงการนำร่อง</b> — ยังไม่เปิดเป็นโครงการจริงและยังไม่เปิดรับสมัคร' + (p.pilotNote ? '<br><span>' + esc(p.pilotNote) + '</span>' : '') + '</div></div>';
     if (p.about) h += '<div class="spp-card spp-about">' + esc(p.about).replace(/\n/g, '<br>') + '</div>';
     if (p.highlights.length) h += sec('star', 'จุดเด่นของโครงการ') + '<div class="spp-g4">' + p.highlights.map(function (x) { return '<div class="spp-card spp-hl"><i class="fa-solid fa-' + esc(x.i) + '"></i><b>' + esc(x.t) + '</b><span>' + esc(x.d) + '</span></div>'; }).join('') + '</div>';
     if (p.albums.length) h += '<div id="works"></div>' + sec('images', 'กิจกรรมล่าสุด', 'จากคลังรูปภาพของโรงเรียน') + '<div class="spp-g3">' + p.albums.map(function (a) {
@@ -63,7 +62,7 @@
     }
     if (p.admission) {
       var a = p.admission;
-      h += '<div id="adm"></div>' + (a.pilot ? sec('calendar-check', 'การรับสมัคร') + '<div class="spp-card spp-adm1">' + ic('flag') + ' <div><b>ยังไม่เปิดรับสมัคร</b><span>โครงการนี้เป็นห้องโครงการนำร่อง ติดตามประกาศรับสมัครจากโรงเรียน</span></div></div>' :
+      h += '<div id="adm"></div>' + (
         sec('calendar-check', 'การรับสมัคร' + (a.open ? ' <span class="spp-badge">เปิดรับ</span>' : a.from && a.from > today() ? ' <span class="spp-badge soon">เร็ว ๆ นี้</span>' : '')) +
         '<div class="spp-card spp-adm"><div><b>คุณสมบัติ</b>' + (a.quals.length ? '<ul>' + a.quals.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul>' : '<p class="spp-mut">ติดตามประกาศจากโรงเรียน</p>') + '</div>' +
         '<div class="spp-tl">' + (a.from || a.to ? '<div><b>เปิดรับสมัคร</b>' + thD(a.from) + (a.to ? ' – ' + thD(a.to) : '') + '</div>' : '') + a.steps.map(function (s) { return '<div><b>' + esc(s.label) + '</b>' + esc(s.date) + '</div>'; }).join('') +

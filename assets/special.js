@@ -67,7 +67,6 @@
       '<div class="sp-ht"><h2>' + esc(p.name) + '</h2><div>' + esc(LV[p.level]) + ' · ปีการศึกษา ' + esc(G.year) + ' · ' + s.rooms.length + ' ห้อง · ' + s.students + ' คน' +
       (p.status === 'pilot' ? ' <span class="sp-pilot">' + ic('flag') + ' โครงการนำร่อง</span>' : '') + '</div></div>' +
       '<div class="sp-hr">' + (p.pub ? '<a class="btn btn-sm sp-wbtn" href="' + esc(pubUrl(p.id)) + '" target="_blank" rel="noopener">' + ic('globe') + ' หน้าสาธารณะ</a>' : '') + '</div></div>' +
-      (p.status === 'pilot' ? '<div class="sp-pnote">' + ic('flag') + ' <div><b>ห้องโครงการนำร่อง</b> — ยังไม่เปิดเป็นโครงการจริง' + (p.pilotNote ? '<br><span>' + esc(p.pilotNote) + '</span>' : '') + '</div></div>' : '') +
       tabs() + '<div id="spTab"></div>';
     showTab();
   }
@@ -175,8 +174,7 @@
       '<label>ชื่อโครงการ<input data-e="name" maxlength="80" value="' + esc(ED.name) + '"' + dis(head) + '></label>' +
       '<label>ชื่อย่อ (ใช้เป็นแท็กเกียรติบัตรด้วย)<input data-e="short" maxlength="24" value="' + esc(ED.short) + '"' + dis(can) + '></label>' +
       '<label>ระดับชั้น<select data-e="level"' + dis(can) + '>' + ['lower', 'upper', 'both'].map(function (k) { return '<option value="' + k + '"' + (ED.level === k ? ' selected' : '') + '>' + LV[k] + '</option>'; }).join('') + '</select></label>' +
-      '<label>สถานะ<select data-e="status"' + dis(head) + '><option value="open"' + (ED.status !== 'pilot' ? ' selected' : '') + '>เปิดเป็นโครงการจริง</option><option value="pilot"' + (ED.status === 'pilot' ? ' selected' : '') + '>ห้องโครงการนำร่อง (ยังไม่เปิดจริง)</option></select></label></div>' +
-      (ED.status === 'pilot' ? '<label class="sp-full">หมายเหตุโครงการนำร่อง (แสดงในหน้านี้และหน้าสาธารณะ)<textarea data-e="pilotNote" rows="2" maxlength="400" placeholder="เช่น เปิดเป็นห้องนำร่องในปีการศึกษา 2569 ก่อนเปิดรับสมัครจริงปีการศึกษา 2570"' + dis(head) + '>' + esc(ED.pilotNote) + '</textarea></label>' : '') +
+      '<label>สถานะ<select data-e="status"' + dis(head) + '><option value="open"' + (ED.status !== 'pilot' ? ' selected' : '') + '>ปกติ</option><option value="pilot"' + (ED.status === 'pilot' ? ' selected' : '') + '>โครงการนำร่อง</option></select></label></div>' +
       '<div class="sp-fl">สีการ์ด</div><div class="sp-colors">' + G.colors.map(function (c) { return '<button type="button" class="g-' + c + (ED.color === c ? ' on' : '') + '" data-col="' + c + '"' + dis(can) + ' aria-label="สี ' + c + '"></button>'; }).join('') + '</div>' +
       '<div class="sp-fl">ไอคอน</div><div class="sp-icons">' + G.icons.map(function (c) { return '<button type="button" class="' + (ED.icon === c ? 'on' : '') + '" data-icn="' + c + '"' + dis(can) + '>' + ic(c) + '</button>'; }).join('') + '</div>' +
       '<h3 class="sp-h">' + ic('users') + ' ผู้ดูแลโครงการ</h3><div class="sp-fg">' +
@@ -214,7 +212,6 @@
   function sw(k, label, hint, ok) { return '<label class="sp-sw"><span><b>' + label + '</b><small>' + esc(hint) + '</small></span><input type="checkbox" data-sw="' + k + '"' + (ED[k] ? ' checked' : '') + (ok ? '' : ' disabled') + '></label>'; }
   function admHtml(can) {
     var a = ED.admission || {}, dis = can ? '' : ' disabled';
-    if (ED.status === 'pilot') return '<h3 class="sp-h">' + ic('calendar-check') + ' การรับสมัคร</h3><div class="sp-warn">' + ic('flag') + ' โครงการนำร่อง — หน้าสาธารณะจะแสดงว่า "ยังไม่เปิดรับสมัคร" จนกว่าจะเปลี่ยนสถานะเป็นเปิดจริง</div>';
     return '<h3 class="sp-h">' + ic('calendar-check') + ' การรับสมัคร</h3>' + '<label class="sp-sw"><span><b>แสดงข้อมูลการรับสมัคร</b><small>ป้าย "เปิดรับ" ขึ้นเองตามช่วงวันที่</small></span><input type="checkbox" data-adm="on"' + (a.on ? ' checked' : '') + dis + '></label>' +
       (a.on ? '<div class="sp-fg"><label>เปิดรับตั้งแต่<input type="date" data-adm="from" value="' + esc(a.from || '') + '"' + dis + '></label><label>ถึง<input type="date" data-adm="to" value="' + esc(a.to || '') + '"' + dis + '></label>' +
         '<label>ลิงก์หน้าสมัคร (https)<input data-adm="link" maxlength="500" value="' + esc(a.link || '') + '"' + dis + '></label><label>ติดต่อโครงการ<input data-adm="contact" maxlength="200" value="' + esc(a.contact || '') + '" placeholder="เช่น ครูกมล โทร 08x-xxx-xxxx"' + dis + '></label></div>' +
@@ -243,7 +240,7 @@
   async function save() {
     sync();
     if (!String(ED.name || '').trim()) { showToast('กรุณาใส่ชื่อโครงการ', true); return; }
-    var d = { name: ED.name, short: ED.short, level: ED.level, color: ED.color, icon: ED.icon, status: ED.status, pilotNote: ED.pilotNote, tagline: ED.tagline, about: ED.about, cover: ED.cover, highlights: ED.highlights, rooms: ED.rooms, head: ED.head, assistants: ED.assistants, certTag: ED.certTag, albums: ED.albums, admission: ED.admission, pub: ED.pub, alumni: ED.alumni, parent: ED.parent };
+    var d = { name: ED.name, short: ED.short, level: ED.level, color: ED.color, icon: ED.icon, status: ED.status, tagline: ED.tagline, about: ED.about, cover: ED.cover, highlights: ED.highlights, rooms: ED.rooms, head: ED.head, assistants: ED.assistants, certTag: ED.certTag, albums: ED.albums, admission: ED.admission, pub: ED.pub, alumni: ED.alumni, parent: ED.parent };
     try { await withProgress('กำลังบันทึก', function () { return apiCall('spSave', { id: G.prog.id, data: d }); }); } catch (e) { showToast(e.message, true); return; }
     showToast('บันทึกแล้ว'); var id = G.prog.id; B = await apiCall('spBoot', {}); await openProg(id);
   }
@@ -310,7 +307,7 @@
     if ((t = e.target.closest('[data-sp-tab]'))) { if (st.tab === 'info') sync(); st.tab = t.getAttribute('data-sp-tab'); body.querySelectorAll('[data-sp-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); showTab(); return; }
     if (e.target.closest('[data-sp-new]')) {
       openModal('เพิ่มโครงการห้องเรียนพิเศษ', '<div class="sp-fg"><label>ชื่อโครงการ<input id="spNewName" maxlength="80" placeholder="เช่น ห้องเรียนพิเศษวิทยาศาสตร์ - คณิตศาสตร์"></label><label>ชื่อย่อ<input id="spNewShort" maxlength="24" placeholder="เช่น วิทย์-คณิต"></label>' +
-        '<label>ระดับชั้น<select id="spNewLv"><option value="both">ม.ต้น และ ม.ปลาย</option><option value="lower">ม.ต้น</option><option value="upper">ม.ปลาย</option></select></label><label>สถานะ<select id="spNewSt"><option value="open">เปิดเป็นโครงการจริง</option><option value="pilot">ห้องโครงการนำร่อง</option></select></label></div><p class="sp-mut">เพิ่มแล้วเลือกห้อง หัวหน้าโครงการ และรายละเอียดอื่นต่อได้ที่แท็บ "ข้อมูลโครงการ"</p>',
+        '<label>ระดับชั้น<select id="spNewLv"><option value="both">ม.ต้น และ ม.ปลาย</option><option value="lower">ม.ต้น</option><option value="upper">ม.ปลาย</option></select></label><label>สถานะ<select id="spNewSt"><option value="open">ปกติ</option><option value="pilot">โครงการนำร่อง</option></select></label></div><p class="sp-mut">เพิ่มแล้วเลือกห้อง หัวหน้าโครงการ และรายละเอียดอื่นต่อได้ที่แท็บ "ข้อมูลโครงการ"</p>',
         '<button type="button" class="btn btn-secondary" data-sp-close>ยกเลิก</button><button type="button" class="btn btn-success" data-new-go>' + ic('check') + ' เพิ่มโครงการ</button>');
       return;
     }
