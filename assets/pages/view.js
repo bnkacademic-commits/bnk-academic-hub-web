@@ -33,10 +33,13 @@
       var id = it.fileId || driveFileId(it.fileUrl);
       return { title: it.title || '', id: id, previewUrl: id ? 'https://drive.google.com/file/d/' + id + '/preview' : drivePreviewUrl(it.fileUrl), kind: previewKind(it.fileName, it.mimeType), fileName: it.fileName || '', mime: it.mimeType || '' };
     }
+    // 2.51.1: ผลงานนักเรียนหลายคน — ไฟล์ที่ i เป็นของใคร (people: [{ n: ชื่อ, f: ลำดับไฟล์ }])
+    function stuOfFile(c, i) { var p = (c.people || []).filter(function (x) { return x.f === i && x.n; })[0]; return p ? p.n : ''; }
+    function stuPeople(c) { return (c.people || []).filter(function (x) { return x.n && x.f >= 0; }); }
     function certEntries(c) {
       return (c.files || []).map(function (f, i, arr) {
-        var id = driveFileId(f.fileUrl) || driveFileId(f.previewUrl);
-        return { title: c.activity + (arr.length > 1 ? ' — ไฟล์ที่ ' + (i + 1) : ''), id: id, previewUrl: f.previewUrl || drivePreviewUrl(f.fileUrl), kind: previewKind(f.name, f.mimeType), fileName: f.name || '' };
+        var id = driveFileId(f.fileUrl) || driveFileId(f.previewUrl), who = c.studentWork ? stuOfFile(c, i) : '';
+        return { title: c.activity + (who ? ' — ' + who : arr.length > 1 ? ' — ไฟล์ที่ ' + (i + 1) : ''), id: id, previewUrl: f.previewUrl || drivePreviewUrl(f.fileUrl), kind: previewKind(f.name, f.mimeType), fileName: f.name || '' };
       });
     }
     function showPreview(entries, i) {
@@ -104,17 +107,25 @@
       return html;
     }
     function mediumBodyHtml(box) {
+      var bst = _boxState[box.key] || (_boxState[box.key] = { page: 0, all: false }), sel = bst.sel || (bst.sel = {}), more = bst.more || (bst.more = {});
       return '<div class="vmf-grid">' + box.items.map(function (it, i) {
-        var e = box.entries[i];
+        var e = box.entries[i], ppl = box.isCerts && it.studentWork ? stuPeople(it) : [], pk = 0, stuHtml = '', who = '';
+        if (ppl.length > 1) { // 2.51.1: กดชื่อนักเรียนเพื่อสลับเกียรติบัตร (แสดง 3 ชื่อแรก + ดูเพิ่ม)
+          pk = Math.min(sel[i] || 0, ppl.length - 1); e = certEntries(it)[ppl[pk].f] || e; who = (pk + 1) + ' / ' + ppl.length + ' · ' + ppl[pk].n;
+          var showN = more[i] || ppl.length <= 4 ? ppl.length : 3;
+          stuHtml = '<div class="vmf-stu">' + ppl.slice(0, showN).map(function (x, k) {
+            return '<button type="button" class="vmf-sb' + (k === pk ? ' on' : '') + '" data-stu="' + i + '|' + k + '"><span class="vmf-sav"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i></span><b>' + escapeHtml(x.n) + '</b>' + (k === pk ? '<small>กำลังแสดง</small>' : '') + '</button>';
+          }).join('') + (ppl.length > 4 ? '<button type="button" class="vmf-more" data-stumore="' + i + '">' + (more[i] ? 'ย่อรายชื่อ <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>' : 'ดูอีก ' + (ppl.length - 3) + ' คน <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>') + '</button>' : '') + '</div>';
+        } else if (ppl.length === 1) stuHtml = '<div class="vmf-one"><i class="fa-solid fa-user-graduate" aria-hidden="true"></i> ' + escapeHtml(ppl[0].n) + '</div>';
         var title = box.isCerts ? it.activity + (it.competition ? ' · ' + it.competition : '') : it.title;
         var meta = box.isCerts ? [it.studentWork ? 'ครูผู้ฝึกสอน' : it.role, it.award, it.place, it.awardLevel, it.studentWork && it.students ? it.students.length + ' คน' : '', certDateText(it), it.certNo ? 'เลขที่ ' + it.certNo : ''].filter(Boolean).join(' · ')
           : [formatDateThai(it.uploadedAt), customFieldsText(it.customFieldValues)].filter(Boolean).join(' · ');
         return '<div class="vmf">' +
-          '<button type="button" class="vmf-frame" data-open="' + i + '"' + (e ? '' : ' disabled') + ' aria-label="ดู ' + escapeHtml(title) + '">' +
+          '<button type="button" class="vmf-frame' + (who ? ' has-who' : '') + '" data-open="' + i + '"' + (ppl.length > 1 ? ' data-opensub="' + ppl[pk].f + '"' : '') + (e ? '' : ' disabled') + ' aria-label="ดู ' + escapeHtml(title) + '">' +
             '<span class="tpl-frame"><span class="tpl-frame-corner tpl-frame-corner-tl"></span><span class="tpl-frame-corner tpl-frame-corner-tr"></span>' +
             '<span class="tpl-frame-corner tpl-frame-corner-bl"></span><span class="tpl-frame-corner tpl-frame-corner-br"></span>' +
-            '<span class="tpl-frame-mat">' + thumbHtml(e && e.id, title) + '</span></span></button>' +
-          '<div class="vmf-t">' + escapeHtml(title) + '</div>' + (meta ? '<div class="vmf-m">' + escapeHtml(meta) + '</div>' : '') + (box.isCerts && it.tags && it.tags.length && window.CTAG ? '<div class="vmf-tags">' + CTAG.html(it.tags, true) + '</div>' : '') +
+            '<span class="tpl-frame-mat">' + thumbHtml(e && e.id, title) + '</span></span>' + (who ? '<span class="vmf-who">' + escapeHtml(who) + '</span>' : '') + '</button>' +
+          '<div class="vmf-t">' + escapeHtml(title) + '</div>' + (meta ? '<div class="vmf-m">' + escapeHtml(meta) + '</div>' : '') + stuHtml + (box.isCerts && it.tags && it.tags.length && window.CTAG ? '<div class="vmf-tags">' + CTAG.html(it.tags, true) + '</div>' : '') +
         '</div>';
       }).join('') + '</div>';
     }
@@ -302,15 +313,17 @@
       if ((b = e.target.closest('[data-pick]'))) { var pi = Number(b.getAttribute('data-pick')); if (pi !== st.page) { st.page = pi; rerenderBox(sec); } return; }
       if ((b = e.target.closest('[data-all]'))) { st.all = !st.all; rerenderBox(sec); return; }
       if ((b = e.target.closest('[data-full]'))) { openViewEntries(box, Number(b.getAttribute('data-full'))); return; }
-      if ((b = e.target.closest('[data-open]'))) { openViewEntries(box, Number(b.getAttribute('data-open'))); return; }
+      if ((b = e.target.closest('[data-stu]'))) { var sp = b.getAttribute('data-stu').split('|'); (st.sel || (st.sel = {}))[sp[0]] = Number(sp[1]); rerenderBox(sec); return; } // 2.51.1
+      if ((b = e.target.closest('[data-stumore]'))) { var mi = b.getAttribute('data-stumore'); (st.more || (st.more = {}))[mi] = !(st.more || {})[mi]; rerenderBox(sec); return; }
+      if ((b = e.target.closest('[data-open]'))) { openViewEntries(box, Number(b.getAttribute('data-open')), Number(b.getAttribute('data-opensub') || 0)); return; }
     });
     // เปิดพรีวิว — เลื่อนก่อนหน้า/ถัดไปได้ภายในกล่องเดียวกัน (เกียรติบัตรหลายไฟล์ = ไล่ทุกไฟล์)
-    function openViewEntries(box, idx) {
+    function openViewEntries(box, idx, sub) {
       var flat = [], start = 0;
       box.items.forEach(function (it, i) {
         var es = box.isCerts ? certEntries(it) : [box.entries[i]];
         if (i === idx) start = flat.length;
-        es.forEach(function (x) { if (x && (x.id || x.previewUrl)) flat.push(x); });
+        es.forEach(function (x, k) { if (x && (x.id || x.previewUrl)) { if (i === idx && k === (sub || 0)) start = flat.length; flat.push(x); } });
       });
       if (flat.length) showPreview(flat, Math.min(start, flat.length - 1));
     }
