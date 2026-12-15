@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.50.2';
-var APP_VERSION = '2.50.2.141226';
+var WORKER_MIN_VERSION = '2.51.0';
+var APP_VERSION = '2.51.0.151226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -3939,17 +3939,20 @@ function _mcEnsure() {
   document.getElementById('mcList').addEventListener('change', function (e) {
     // (1.95: เปลี่ยนเป็นปุ่ม ตรวจแล้ว / ส่งหลังกำหนด — ดู click ด้านล่าง)
   });
-  document.getElementById('mcList').addEventListener('click', function (e) {
+  document.getElementById('mcList').addEventListener('click', async function (e) {
     var b = e.target.closest('[data-mcs]'); if (!b || !_mc || b.disabled) return;
     var uid = b.getAttribute('data-mcu'), v = b.getAttribute('data-mcs'), d = _mc.draft[uid];
+    if (v === 'received' && d.st !== 'received') { var rw = _mc.rows.filter(function (x) { return x.userId === uid; })[0]; if (!(await _mcLateOk(rw ? rw.name || rw.userName || '' : ''))) return; }
     d.st = d.st === v ? '' : v; _mc.keep[uid] = 1; _mcRenderHead(); _mcRenderList(); // แถวที่เพิ่งกดยังอยู่จนกว่าจะเปลี่ยนตัวกรอง
   });
   document.getElementById('mcList').addEventListener('input', function (e) {
     var n = e.target.closest('[data-mcn]'); if (!n || !_mc) return;
     _mc.draft[n.getAttribute('data-mcn')].note = n.value; _mcSyncSave();
   });
-  document.getElementById('mcAll').addEventListener('click', function () {
+  document.getElementById('mcAll').addEventListener('click', async function () {
     if (!_mc) return;
+    var todo = _mcVisible().filter(function (r) { return !_mc.draft[r.userId].st; }).length;
+    if (todo && !(await _mcLateOk('ทุกคนในรายการ (' + todo + ' ' + (_mc.rooms ? 'ห้อง' : 'คน') + ')'))) return;
     _mcVisible().forEach(function (r) { if (!_mc.draft[r.userId].st) _mc.draft[r.userId].st = 'received'; _mc.keep[r.userId] = 1; });
     _mcRenderHead(); _mcRenderList();
   });
@@ -3980,6 +3983,19 @@ function _mcChanges() {
   if (!_mc) return [];
   return _mc.rows.filter(function (r) { var d = _mc.draft[r.userId]; return d.st !== _mcSt(r.status) || d.note.trim() !== (r.note || ''); })
     .map(function (r) { var d = _mc.draft[r.userId]; return { userId: r.userId, status: d.st, received: !!d.st, note: d.note.trim() }; });
+}
+// 2.51.0: กดตรวจแล้ว (ตรงกำหนด) หลังเลยกำหนดส่ง = เตือนก่อน 1 ครั้งต่อการเปิดหน้าต่าง (กดตกลงแล้วคนถัดไปไม่ถามซ้ำ)
+async function _mcLateOk(who) {
+  if (!_mc || _mc.lateOk || !_mc.due) return true;
+  var today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  if (today <= _mc.due) return true;
+  var pr = askConfirm('กำหนดส่ง ' + formatDateThai(_mc.due) + ' · วันนี้ ' + formatDateThai(today) + '<br>ยืนยันว่า <b>' + (who || 'รายการนี้') + '</b> ส่ง<b>ตรงกำหนด</b>?<br>ระบบจะบันทึกเป็น "ตรวจแล้ว (ตรงกำหนด)" ตามที่เลือก — ถ้าส่งหลังกำหนดให้กดปุ่มนาฬิกาแทน', 'เลยกำหนดส่งแล้ว');
+  var yb = document.getElementById('sharedConfirmYes'), yc = yb ? yb.className : '', yt = yb ? yb.innerHTML : ''; // ปุ่มยืนยันสีเขียว "ตกลง" (คืนค่าเดิมหลังปิด)
+  if (yb) { yb.className = 'btn btn-success'; yb.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> ตกลง'; }
+  var ok = await pr;
+  if (yb) { yb.className = yc; yb.innerHTML = yt; }
+  if (ok && _mc) _mc.lateOk = true;
+  return ok;
 }
 function _mcSt(st) { return st === 'received' || st === 'late' ? st : ''; } // 1.95: received = ตรวจแล้ว · late = ส่งหลังกำหนด
 function _mcSyncSave() {
@@ -4033,7 +4049,7 @@ async function openManualCheck(eventId, opts) {
     var d = await apiCall('manualCheckList', { eventId: eventId });
     var ev = d.event, draft = {};
     d.rows.forEach(function (r) { draft[r.userId] = { st: _mcSt(r.status), note: r.note || '' }; });
-    _mc = { rooms: !!ev.rooms, eventId: eventId, rows: d.rows, draft: draft, keep: {}, canEdit: !!d.canEdit, filter: 'all', q: '', selfReport: ev.selfReport, onSaved: opts.onSaved };
+    _mc = { rooms: !!ev.rooms, eventId: eventId, rows: d.rows, draft: draft, keep: {}, canEdit: !!d.canEdit, filter: 'all', q: '', selfReport: ev.selfReport, onSaved: opts.onSaved, due: ev.endDate || ev.date || '', lateOk: false };
     document.getElementById('mcTitle').innerHTML = '<i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> ' + (ev.rooms ? 'ตรวจรายห้อง' : 'ตรวจรายคน') + ': ' + escapeHtml(ev.title);
     var range = ev.endDate && ev.endDate !== ev.date ? formatDateThai(ev.date) + ' – ' + formatDateThai(ev.endDate) : formatDateThai(ev.date);
     document.getElementById('mcSub').textContent = 'กำหนดส่ง ' + range + ' · ' + (ev.semester === 'summer' ? 'ภาคฤดูร้อน' : 'ภาคเรียนที่ ' + ev.semester) + '/' + ev.academicYear + (ev.selfReport ? ' · ครูกดแจ้งว่าส่งแล้วได้' : '') + (d.canEdit ? '' : ' · ดูได้อย่างเดียว');

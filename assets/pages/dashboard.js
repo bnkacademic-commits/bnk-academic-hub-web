@@ -1049,7 +1049,7 @@
         if (done) {
           var late = String(roundFirstSent(e)).slice(0, 10) > end;
           cls = rv === 'revise' ? 'fx' : (late ? 'late' : 'ok');
-          if (e.manualCheck) { late = String((e.manual && e.manual.checkedAt) || '').slice(0, 10) > end; rv = ''; cls = late ? 'late' : 'ok'; }
+          if (e.manualCheck) { late = !!(e.manual && e.manual.status === 'late'); rv = ''; cls = late ? 'late' : 'ok'; } // 2.51.0: ตามที่ผู้ตรวจเลือก
           ic = rv === 'revise' ? ' แก้ไข <i class="fa-solid fa-pen" aria-hidden="true"></i>' : (late ? ' เกินกำหนด <i class="fa-solid fa-check" aria-hidden="true"></i>' : (rv === 'reviewed' ? ' ตรวจแล้ว <i class="fa-solid fa-check-double" aria-hidden="true"></i>' : ' ส่งแล้ว <i class="fa-solid fa-check" aria-hidden="true"></i>'));
         } else if (e.date > t) { cls = 'wait'; }
         else if (end < t) { cls = 'no'; ic = ' ยังไม่ส่ง'; }

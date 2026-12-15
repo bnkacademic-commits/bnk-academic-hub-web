@@ -130,7 +130,7 @@
     var SUBJECT_GROUPS = ['ภาษาไทย', 'คณิตศาสตร์', 'วิทยาศาสตร์และเทคโนโลยี', 'สังคมศึกษา ศาสนา และวัฒนธรรม', 'สุขศึกษาและพลศึกษา', 'ศิลปะ', 'การงานอาชีพ', 'ภาษาต่างประเทศ', 'กิจกรรมพัฒนาผู้เรียน'];
     var evlKind = 'deadline', evlShown = LIST_PAGE, evlTerm = null; // 1.92: แท็บปฏิทินส่งงาน = deadline · ปฏิทินกิจกรรม = activity
     function setCalMode(kind) {
-      evlKind = kind === 'activity' ? 'activity' : 'deadline'; evlShown = LIST_PAGE;
+      evlKind = kind === 'activity' ? 'activity' : 'deadline'; evlShown = LIST_PAGE; evlHidOnly = false;
       var act = evlKind === 'activity';
       document.getElementById('calPanelTitle').innerHTML = '<i class="fas ' + (act ? 'fa-flag' : 'fa-calendar-days') + ' ui-icon" style="font-size:17px" aria-hidden="true"></i> ' + (act ? 'ปฏิทินกิจกรรม' : 'ปฏิทินส่งงาน');
       document.getElementById('calAddLabel').textContent = act ? 'เพิ่มกิจกรรม' : 'เพิ่มกำหนดส่งงาน';
@@ -163,6 +163,7 @@
       if (ev.kind === 'activity') return ev.ownerType === 'subject' ? { dept: '', subject: ev.ownerGroup } : { dept: ev.ownerGroup, subject: '' };
       return { dept: ev.categoryDepartment || '', subject: '' };
     }
+    var evlHidOnly = false; // 2.51.0: ตัวกรอง "ซ่อนอยู่"
     function evlFiltered() {
       var q = document.getElementById('evlQ').value.trim().toLowerCase();
       var y = document.getElementById('evlYear').value, sm = document.getElementById('evlSem').value;
@@ -174,6 +175,7 @@
         var g = evGroupOf(ev);
         if (gv && !groupFilterMatch(gv, g.dept, g.subject)) return false;
         if (mine && ev.createdBy !== session.id) return false;
+        if (evlHidOnly && !ev.hiddenAt) return false;
         if (q && (ev.title + ' ' + (ev.location || '') + ' ' + (ev.createdByName || '') + ' ' + (ev.message || '')).toLowerCase().indexOf(q) === -1) return false;
         return true;
       });
@@ -255,10 +257,13 @@
       var cnt = {}, lbl = {}, col = {}, gv = document.getElementById('evlGroup').value, sv = document.getElementById('evlGroup');
       lastEvents.forEach(function (ev) { var g = evGroupOf(ev), k = evGroupKey(g); if (!k) return; cnt[k] = (cnt[k] || 0) + 1; lbl[k] = g.subject ? sgShort(g.subject) : groupLabel(g.dept); col[k] = evGroupColor(g); });
       var keys = Object.keys(cnt).filter(function (k) { return Array.prototype.some.call(sv.options, function (o) { return o.value === k; }); }).sort(function (a, b) { return (a.indexOf('d:') === 0 ? 0 : 1) - (b.indexOf('d:') === 0 ? 0 : 1) || cnt[b] - cnt[a]; });
-      if (keys.length < 2) { host.innerHTML = ''; return; }
-      host.innerHTML = '<button type="button" class="evl-gc' + (!gv ? ' on' : '') + '" data-evg="" style="--c:#1e293b">ทุกกลุ่มงาน</button>' + keys.map(function (k) { return '<button type="button" class="evl-gc' + (gv === k ? ' on' : '') + '" data-evg="' + escapeHtml(k) + '" style="--c:' + col[k] + '"><i></i>' + escapeHtml(lbl[k]) + ' <b>' + cnt[k] + '</b></button>'; }).join('');
+      var nHid = lastEvents.filter(function (ev) { return ev.hiddenAt && (evlKind === 'all' || (ev.kind === 'activity' ? 'activity' : 'deadline') === evlKind); }).length; if (!nHid) evlHidOnly = false;
+      var hidChip = nHid ? '<button type="button" class="evl-gc evl-gc-hid' + (evlHidOnly ? ' on' : '') + '" data-evhid style="--c:#6b7280"><span class="fa-solid fa-eye-slash" aria-hidden="true"></span> ซ่อนอยู่ <b>' + nHid + '</b></button>' : ''; // 2.51.0
+      if (keys.length < 2) { host.innerHTML = hidChip; return; }
+      host.innerHTML = hidChip + '<button type="button" class="evl-gc' + (!gv ? ' on' : '') + '" data-evg="" style="--c:#1e293b">ทุกกลุ่มงาน</button>' + keys.map(function (k) { return '<button type="button" class="evl-gc' + (gv === k ? ' on' : '') + '" data-evg="' + escapeHtml(k) + '" style="--c:' + col[k] + '"><i></i>' + escapeHtml(lbl[k]) + ' <b>' + cnt[k] + '</b></button>'; }).join('');
     }
     document.getElementById('tab-calendar').addEventListener('click', function (e) {
+      var hb = e.target.closest('[data-evhid]'); if (hb) { evlHidOnly = !evlHidOnly; evlShown = LIST_PAGE; renderEvents(); return; } // 2.51.0
       var b = e.target.closest('[data-evg]'); if (!b) return;
       var sel = document.getElementById('evlGroup'); sel.value = b.getAttribute('data-evg'); sel.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -340,16 +345,19 @@
         var by = ev.createdByName ? '<div class="evl-by"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> เพิ่มโดย ' + escapeHtml(ev.createdByName) + (ev.createdAt ? ' · ' + formatDateThai(String(ev.createdAt).slice(0, 10)) : '') + '</div>' : '';
         var mcBtn = ev.manualCheck && !ev.seriesId ? '<button class="btn btn-success btn-sm" data-mc-ev="' + ev.id + '"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> ตรวจรายคน</button>' : ''; // 1.93
         var archBtn = canManage && ev.canEdit && isPast && archReady ? '<button class="btn btn-sm btn-arch" ' + (ev.seriesId ? 'data-arch-sid="' + ev.seriesId + '"' : 'data-arch-id="' + ev.id + '"') + '><i class="fa-solid fa-box-archive" aria-hidden="true"></i> จัดเก็บ</button>' : ''; // 2.02.5
+        var hidBtn = canManage && ev.canEdit && !ev.seriesId ? (ev.hiddenAt ? '<button class="btn btn-sm btn-unhide" data-unhide-id="' + ev.id + '"><i class="fa-solid fa-eye" aria-hidden="true"></i> แสดง</button>' : '<button class="btn btn-sm btn-hide" data-hide-id="' + ev.id + '"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ซ่อน</button>') : ''; // 2.51.0
         var acts = canManage && ev.canEdit
-          ? '<div class="evl-acts">' + archBtn + mcBtn + (ev.seriesId ? seriesActs : '<button class="btn btn-secondary btn-sm" data-edit-id="' + ev.id + '">แก้ไข</button><button class="btn btn-danger btn-sm" data-id="' + ev.id + '">ลบ</button>') + '</div>'
+          ? '<div class="evl-acts">' + archBtn + mcBtn + (ev.seriesId ? seriesActs : hidBtn + '<button class="btn btn-secondary btn-sm" data-edit-id="' + ev.id + '">แก้ไข</button><button class="btn btn-danger btn-sm" data-id="' + ev.id + '">ลบ</button>') + '</div>'
           : (ev.seriesId ? '<div class="evl-acts"><button class="btn btn-secondary btn-sm" data-series-view="' + ev.seriesId + '"><i class="fa-solid fa-list" aria-hidden="true"></i> ดูทุกรอบ (' + nSeries + ')</button></div>' : '') + (canManage ? '<div class="evl-lock" title="แก้ไขได้เฉพาะผู้เพิ่ม เจ้าหน้าที่กลุ่มเจ้าของ และผู้ดูแลระบบ"><i class="fa-solid fa-lock" aria-hidden="true"></i> ดูได้อย่างเดียว</div>' : '');
         var gC = evGroupColor(evGroupOf(ev));
-        html += '<div class="event-list-item evl-item" style="border-left:6px solid ' + gC + '">' +
+        var hidNote = ev.hiddenAt ? '<div class="evl-hidnote">' + (ev.hiddenNote ? '<b>' + escapeHtml(ev.hiddenNote) + '</b> · ' : '') + 'ซ่อนโดย ' + escapeHtml(ev.hiddenBy || '') + ' · ' + escapeHtml(hidWhen(ev.hiddenAt)) +
+          '<br><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ระหว่างซ่อน: ครูไม่เห็นรายการนี้ในปฏิทิน หน้าแรก และการแจ้งเตือน' + (ev.attMode ? ' · เว็บเช็คชื่อเช็คได้ตามปกติ (ยกเลิกการงดชั่วคราว)' : '') + '</div>' : '';
+        html += '<div class="event-list-item evl-item' + (ev.hiddenAt ? ' evl-hid' : '') + '" style="border-left:6px solid ' + (ev.hiddenAt ? '#9ca3af' : gC) + '">' +
           '<div class="event-date-chip evd' + (isAct ? ' act' : '') + (isPast ? ' past' : '') + '">' + dateChip + (isPast ? '<span class="evd-p">ผ่านไปแล้ว</span>' : '') + '</div>' +
           '<div class="evl-body">' +
-            '<div class="sub-item-title"><span class="evl-tp ' + (isAct ? 'ac' : 'dl') + '"><i class="fa-solid ' + (isAct ? 'fa-flag' : 'fa-file-arrow-up') + '" aria-hidden="true"></i> ' + (isAct ? 'กิจกรรม' : 'กำหนดส่งงาน') + '</span>' + escapeHtml(ev.title) + roundBadge + ' ' + evOwnerBadge(ev) + '</div>' +
+            '<div class="sub-item-title"><span class="evl-tp ' + (isAct ? 'ac' : 'dl') + '"><i class="fa-solid ' + (isAct ? 'fa-flag' : 'fa-file-arrow-up') + '" aria-hidden="true"></i> ' + (isAct ? 'กิจกรรม' : 'กำหนดส่งงาน') + '</span>' + escapeHtml(ev.title) + roundBadge + (ev.hiddenAt ? ' <span class="evl-hidtag"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ซ่อนอยู่</span>' : '') + ' ' + evOwnerBadge(ev) + '</div>' +
             (ev.message ? '<div class="sub-item-desc">' + escapeHtml(ev.message) + '</div>' : '') +
-            '<div class="sub-item-meta evl-meta">' + meta.join(' · ') + '</div>' + by +
+            '<div class="sub-item-meta evl-meta">' + meta.join(' · ') + '</div>' + by + hidNote +
           '</div>' + acts + '</div>';
       });
       html += listMoreHtml(Math.min(evlShown, list.length), list.length);
@@ -378,8 +386,8 @@
       document.getElementById('sraList').innerHTML = rs.map(function (r) {
         var d = r.endDate && r.endDate !== r.date ? formatDateThai(r.date) + ' – ' + formatDateThai(r.endDate) : formatDateThai(r.date);
         var past = (r.endDate || r.date) < today;
-        var b = canManage && r.canEdit ? '<div class="evl-acts">' + (r.manualCheck ? '<button class="btn btn-success btn-sm" data-mc-ev="' + r.id + '"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> ตรวจรายคน</button>' : '') + '<button class="btn btn-secondary btn-sm" data-edit-id="' + r.id + '">แก้ไข</button><button class="btn btn-danger btn-sm" data-id="' + r.id + '">ลบรอบนี้</button></div>' : '';
-        return '<div class="event-list-item evl-item"' + (past ? ' style="opacity:.6"' : '') + '><div class="event-date-chip">' + d + '</div><div class="evl-body"><div class="sub-item-title">รอบ ' + r.roundNo + (r.roundLabel ? ' · ' + escapeHtml(r.roundLabel) : '') + (past ? ' <span class="evl-gb">ครบกำหนดแล้ว</span>' : '') + '</div></div>' + b + '</div>';
+        var b = canManage && r.canEdit ? '<div class="evl-acts">' + (r.manualCheck ? '<button class="btn btn-success btn-sm" data-mc-ev="' + r.id + '"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> ตรวจรายคน</button>' : '') + (r.hiddenAt ? '<button class="btn btn-sm btn-unhide" data-unhide-id="' + r.id + '"><i class="fa-solid fa-eye" aria-hidden="true"></i> แสดง</button>' : '<button class="btn btn-sm btn-hide" data-hide-id="' + r.id + '"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ซ่อน</button>') + '<button class="btn btn-secondary btn-sm" data-edit-id="' + r.id + '">แก้ไข</button><button class="btn btn-danger btn-sm" data-id="' + r.id + '">ลบรอบนี้</button></div>' : '';
+        return '<div class="event-list-item evl-item"' + (past ? ' style="opacity:.6"' : '') + '><div class="event-date-chip">' + d + '</div><div class="evl-body"><div class="sub-item-title">รอบ ' + r.roundNo + (r.roundLabel ? ' · ' + escapeHtml(r.roundLabel) : '') + (past ? ' <span class="evl-gb">ครบกำหนดแล้ว</span>' : '') + (r.hiddenAt ? ' <span class="evl-hidtag"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> ซ่อนอยู่' + (r.hiddenNote ? ' · ' + escapeHtml(r.hiddenNote) : '') + '</span>' : '') + '</div></div>' + b + '</div>';
       }).join('');
     }
     document.getElementById('evlTabs').addEventListener('click', function (e) {
@@ -391,6 +399,45 @@
     document.getElementById('evlFlt').addEventListener('change', function (e) { if (e.target.id === 'evlQ') return; evlShown = LIST_PAGE; renderEvents(); }); // 1.88: ช่องค้นหาแสดงผลตอนพิมพ์แล้ว — ไม่วาดใหม่ตอนออกจากช่อง (กดปุ่มในรายการครั้งแรกไม่ติด)
     document.getElementById('evlFlt').addEventListener('input', function (e) { if (e.target.id === 'evlQ') { clearTimeout(window.__evlQT); window.__evlQT = setTimeout(function () { evlShown = LIST_PAGE; renderEvents(); }, 220); } }); // 2.01.0: พิมพ์ค้นหาไม่วาดใหม่ทุกตัวอักษร
     document.getElementById('eventListWrap').addEventListener('click', evListClick);
+    // ---- 2.51.0: ซ่อนชั่วคราว (ยังไม่มีหนังสือ / กำหนดการยังไม่แน่นอน) ----
+    function hidWhen(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var t = new Date(d.getTime() + 7 * 3600e3).toISOString(); return formatDateThai(t.slice(0, 10)) + ' ' + t.slice(11, 16) + ' น.'; }
+    var hzModal = null, hzEv = null, hzOn = true;
+    function openHideModal(ev, on) {
+      if (!hzModal) {
+        hzModal = document.createElement('div'); hzModal.className = 'modal-backdrop'; hzModal.id = 'evHideModal'; hzModal.hidden = true;
+        hzModal.innerHTML = '<div class="modal-box"><button type="button" class="modal-close-x" data-hz-close aria-label="ปิด">✕</button><h3 id="hzTitle"></h3><div id="hzBody" style="text-align:left"></div>' +
+          '<div class="modal-actions"><button type="button" class="btn btn-secondary" data-hz-close>ยกเลิก</button><button type="button" class="btn btn-success" id="hzGo"></button></div></div>';
+        document.body.appendChild(hzModal);
+        hzModal.addEventListener('click', function (e) {
+          if (e.target.closest('[data-hz-close]')) { hideModalEl(hzModal); return; }
+          var rb = e.target.closest('input[name="hzR"]'); if (rb) { var o = document.getElementById('hzOther'); o.disabled = rb.value !== 'o'; if (!o.disabled) o.focus(); hzModal.querySelectorAll('.hz-r').forEach(function (l) { l.classList.toggle('on', l.contains(e.target.closest('label'))); }); }
+        });
+        document.getElementById('hzGo').addEventListener('click', hideGo);
+      }
+      hzEv = ev; hzOn = on;
+      var when = ev.endDate && ev.endDate !== ev.date ? formatDateThai(ev.date) + ' – ' + formatDateThai(ev.endDate) : formatDateThai(ev.date);
+      var sub = '<div class="hz-sub">' + escapeHtml(ev.title) + (ev.roundNo ? ' · รอบ ' + ev.roundNo : '') + ' · ' + when + '</div>';
+      document.getElementById('hzTitle').innerHTML = '<i class="fa-solid fa-' + (on ? 'eye-slash' : 'eye') + '" aria-hidden="true"></i> ' + (on ? 'ซ่อน' : 'แสดง') + (ev.kind === 'activity' ? 'กิจกรรม' : 'กำหนดการ') + 'นี้';
+      document.getElementById('hzGo').innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> ' + (on ? 'ซ่อน' : 'แสดง');
+      document.getElementById('hzBody').innerHTML = on ? sub +
+        '<div class="hz-rs"><label class="hz-r on"><input type="radio" name="hzR" value="รอหนังสือ" checked> รอหนังสือ</label><label class="hz-r"><input type="radio" name="hzR" value="รอยืนยันวันที่"> รอยืนยันวันที่</label>' +
+        '<label class="hz-r"><input type="radio" name="hzR" value="o"> อื่น ๆ <input id="hzOther" maxlength="120" placeholder="พิมพ์เหตุผล" disabled></label></div>' +
+        (ev.attMode ? '<div class="hz-warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div>รายการนี้<b>งดการเรียนการสอน / มีผลกับการเช็คชื่อ</b> — ระหว่างซ่อน เว็บเช็คชื่อจะกลับมาเช็คได้ตามปกติ</div></div>' : '') +
+        '<p class="hz-mut">ครูทั่วไปจะไม่เห็นในปฏิทิน หน้าแรก และกระดิ่ง · ข้อมูลไม่ถูกลบ กดแสดงกลับได้ทุกเมื่อ</p>'
+        : sub + (ev.hiddenNote ? '<p class="hz-mut">ซ่อนไว้เพราะ: ' + escapeHtml(ev.hiddenNote) + '</p>' : '') +
+        '<label class="hz-ck"><input type="checkbox" id="hzNotify" checked><span><b>แจ้งเตือนครู "' + (ev.kind === 'activity' ? 'กิจกรรม' : 'กำหนดการ') + 'ยืนยันแล้ว"</b><small>ส่งเข้ากระดิ่งของครูกลุ่มเป้าหมาย</small></span></label>' +
+        '<p class="hz-mut">ถ้าวันที่เปลี่ยน กด "แก้ไข" ก่อนแล้วค่อยแสดง' + (ev.attMode ? ' · การงดเรียนกลับมาตามเดิม' : '') + '</p>';
+      showModalEl(hzModal);
+    }
+    async function hideGo() {
+      if (!hzEv) return;
+      var pl = { id: hzEv.id };
+      if (hzOn) { var rv = (hzModal.querySelector('input[name="hzR"]:checked') || {}).value || ''; pl.reason = rv === 'o' ? document.getElementById('hzOther').value.trim() : rv; }
+      else { pl.undo = true; pl.notify = !!document.getElementById('hzNotify').checked; }
+      hideModalEl(hzModal);
+      var rr = await withProgress(hzOn ? 'กำลังซ่อน' : 'กำลังแสดง', function () { return apiCall('adminHideEvent', pl); }, { successLabel: hzOn ? 'ซ่อนแล้ว' : 'แสดงแล้ว' + (pl.notify ? ' · แจ้งเตือนครูแล้ว' : '') });
+      if (rr.ok) loadEvents();
+    }
     async function evListClick(e) {
       var abtn = e.target.closest('[data-arch-id], [data-arch-sid], [data-arch-all]'); // 2.02.5: จัดเก็บ
       if (abtn) {
@@ -401,6 +448,8 @@
         if (ra.ok) { _tabLoaded.archive = false; loadEvents(); }
         return;
       }
+      var hz = e.target.closest('button[data-hide-id], button[data-unhide-id]'); // 2.51.0: ซ่อน / แสดง
+      if (hz) { var hev = lastEvents.filter(function (x) { return x.id === (hz.getAttribute('data-hide-id') || hz.getAttribute('data-unhide-id')); })[0]; if (hev) openHideModal(hev, hz.hasAttribute('data-hide-id')); return; }
       var mcb = e.target.closest('button[data-mc-ev]'); // 1.93: ตรวจรายคน
       if (mcb) { openManualCheck(mcb.getAttribute('data-mc-ev')); return; }
       var sv = e.target.closest('button[data-series-view]');
