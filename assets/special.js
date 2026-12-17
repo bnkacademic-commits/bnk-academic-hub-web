@@ -30,7 +30,7 @@
   }
   function card(x) {
     return '<button type="button" class="sp-card" data-sp-open="' + esc(x.id) + '"><div class="sp-top g-' + esc(x.color) + '"><span class="sp-ico">' + ic(x.icon) + '</span>' +
-      (x.status === 'pilot' ? '<span class="sp-pilot">' + ic('flag') + ' โครงการนำร่อง</span>' : '') + (x.mine ? '<span class="sp-mine">' + ic('user-check') + ' ฉันดูแล</span>' : '') + '</div>' +
+      (x.status === 'pilot' ? '<span class="sp-pilot">' + ic('flag') + ' มีรุ่นนำร่อง</span>' : '') + (x.mine ? '<span class="sp-mine">' + ic('user-check') + ' ฉันดูแล</span>' : '') + '</div>' +
       '<div class="sp-cb"><b>' + esc(x.name) + '</b><small>' + esc(LV[x.level]) + (x.pub ? ' · ' + ic('globe') + ' หน้าสาธารณะ' : '') + '</small>' +
       (x.tagline ? '<p>' + esc(x.tagline) + '</p>' : '') +
       '<div class="sp-st"><span>' + ic('door-open') + ' ' + x.rooms.length + ' ห้อง</span><span>' + ic('user-graduate') + ' ' + x.students + ' คน</span></div>' +
@@ -56,7 +56,7 @@
     renderProg();
   }
   function tabs() {
-    var t = [['ov', 'chart-pie', 'ภาพรวม'], ['info', 'pen-to-square', 'ข้อมูลโครงการ'], ['rooms', 'door-open', 'ห้องและนักเรียน'], ['tch', 'chalkboard-user', 'ครูผู้สอน'], ['tt', 'table-cells', 'ตารางเรียน'], ['works', 'award', 'กิจกรรมและผลงาน']];
+    var t = [['ov', 'chart-pie', 'ภาพรวม'], ['info', 'pen-to-square', 'ข้อมูลโครงการ'], ['coh', 'layer-group', 'รุ่น'], ['rooms', 'door-open', 'ห้องและนักเรียน'], ['tch', 'chalkboard-user', 'ครูผู้สอน'], ['tt', 'table-cells', 'ตารางเรียน'], ['works', 'award', 'กิจกรรมและผลงาน']];
     if (G.canCodes) t.push(['par', 'user-shield', 'ผู้ปกครอง']);
     if (!t.some(function (x) { return x[0] === st.tab; })) st.tab = 'ov';
     return '<div class="sp-tabs" role="tablist">' + t.map(function (x) { return '<button type="button" role="tab" data-sp-tab="' + x[0] + '" class="' + (x[0] === st.tab ? 'on' : '') + '">' + ic(x[1]) + ' ' + x[2] + '</button>'; }).join('') + '</div>';
@@ -65,7 +65,7 @@
     var p = G.prog, s = G.sum;
     body.innerHTML = '<div class="sp-head g-' + esc(p.color) + '"><button type="button" class="sp-back" data-sp-back aria-label="กลับ">' + ic('arrow-left') + '</button><span class="sp-ico">' + ic(p.icon) + '</span>' +
       '<div class="sp-ht"><h2>' + esc(p.name) + '</h2><div>' + esc(LV[p.level]) + ' · ปีการศึกษา ' + esc(G.year) + ' · ' + s.rooms.length + ' ห้อง · ' + s.students + ' คน' +
-      (p.status === 'pilot' ? ' <span class="sp-pilot">' + ic('flag') + ' โครงการนำร่อง</span>' : '') + '</div></div>' +
+      (p.status === 'pilot' ? ' <span class="sp-pilot">' + ic('flag') + ' มีรุ่นนำร่อง</span>' : '') + '</div></div>' +
       '<div class="sp-hr">' + (p.pub ? '<a class="btn btn-sm sp-wbtn" href="' + esc(pubUrl(p.id)) + '" target="_blank" rel="noopener">' + ic('globe') + ' หน้าสาธารณะ</a>' : '') + '</div></div>' +
       tabs() + '<div id="spTab"></div>';
     showTab();
@@ -78,7 +78,7 @@
   function tabEl() { return document.getElementById('spTab'); }
   async function showTab() {
     var el = tabEl(); if (!el) return;
-    var fn = { ov: tabOv, info: tabInfo, rooms: tabRooms, tch: tabTch, tt: tabTt, works: tabWorks, par: tabPar }[st.tab];
+    var fn = { ov: tabOv, info: tabInfo, coh: tabCoh, rooms: tabRooms, tch: tabTch, tt: tabTt, works: tabWorks, par: tabPar }[st.tab];
     el.innerHTML = '<div class="loading">กำลังโหลด...</div>';
     try { await fn(el); } catch (e) { el.innerHTML = '<div class="card">' + err(e.message) + '</div>'; }
   }
@@ -99,6 +99,74 @@
       '<div class="card"><h3 class="sp-h">' + ic('door-open') + ' ห้องเรียน ปีการศึกษา ' + esc(G.year) + '</h3>' + (R.rooms.length ? '<div class="sp-rl">' + R.rooms.map(function (r) { return '<div><b>' + esc(r.name) + '</b><span>' + r.n + ' คน</span><span class="' + attCls(r.att) + '">' + (r.att == null ? '–' : r.att + '%') + '</span></div>'; }).join('') + '</div>' : '<p class="sp-mut">ยังไม่ได้เลือกห้อง' + (G.canEdit ? ' — เลือกได้ที่แท็บ "ข้อมูลโครงการ"' : '') + '</p>') + '</div></div>';
   }
   function attCls(v) { return v == null ? 'sp-mut' : v >= 90 ? 'sp-ok' : v >= 80 ? 'sp-amb' : 'sp-red'; }
+
+  // ---------- 2.52.0: รุ่น ----------
+  var GRADE = function (g) { return 'ม.' + g; };
+  function roomTxt(rid) { var m = /^m(\d)_(\d+)$/.exec(rid || ''); return m ? 'ม.' + m[1] + '/' + m[2] : ''; }
+  async function tabCoh(el) {
+    var C = G.cohorts || [], can = !!G.canCohorts, p = G.prog;
+    var h = '<div class="sp-cohbar"><span class="sp-mut">จบ ม.3 = ' + (p.after3 === 'continue' ? 'เรียนต่อถึง ม.6' : 'สอบเข้าใหม่ (เริ่มรุ่น ม.4)') + ' · ห้องปีการศึกษา ' + esc(G.year) + ': ' + (G.sum.rooms.length ? esc(G.sum.rooms.map(function (r) { return r.name; }).join(' · ')) : '–') + '</span>' +
+      (can ? '<button type="button" class="btn btn-primary btn-sm" data-coh-add>' + ic('plus') + ' เพิ่มรุ่น</button>' : '') + '</div>';
+    if (!C.length) { el.innerHTML = h + '<div class="card sp-empty">' + ic('layer-group') + '<p>ยังไม่มีรุ่น' + (can ? ' — กด "เพิ่มรุ่น" เลือกชั้นที่เข้า (ม.1 / ม.4) ปีการศึกษา และห้อง แล้วระบบจะเลื่อนห้องให้เองทุกปี' : '') + '</p></div>'; return; }
+    var order = C.slice().sort(function (a, b) { var sa = a.state === 'on' ? 0 : a.state === 'soon' ? 1 : 2, sb = b.state === 'on' ? 0 : b.state === 'soon' ? 1 : 2; return sa - sb || b.year.localeCompare(a.year) || a.grade - b.grade; });
+    h += order.map(function (c) {
+      return '<div class="sp-coh' + (c.state === 'end' ? ' end' : '') + '"><div class="sp-cohn"><b>' + esc(c.label) + ' <span class="sp-ct ' + (c.pilot ? 'p' : 'r') + '">' + (c.pilot ? 'รุ่นนำร่อง' : 'รุ่นจริง') + '</span></b>' +
+        '<small>เข้า ' + GRADE(c.grade) + ' ปี ' + esc(c.year) + ' · ห้อง /' + esc(c.room) + (c.n != null ? ' · ' + c.n + ' คน' : '') + '</small></div>' +
+        '<div class="sp-ctl">' + c.path.map(function (x, k) { return (k ? ic('chevron-right') : '') + '<span class="' + (x.cur ? 'now' : x.past ? 'done' : '') + '">' + esc(roomTxt(x.room)) + '<em>' + esc(x.y) + (x.cur ? ' ปัจจุบัน' : '') + '</em></span>'; }).join('') + '</div>' +
+        '<div class="sp-cst"><span class="sp-cs ' + c.state + '">' + (c.state === 'on' ? 'กำลังเรียน' : c.state === 'soon' ? 'ยังไม่เริ่ม' : 'จบแล้ว ' + esc(c.endYear)) + '</span>' + (can ? '<button type="button" class="btn btn-secondary btn-sm" data-coh-edit="' + esc(c.id) + '">แก้ไข</button>' : '') + '</div></div>';
+    }).join('');
+    el.innerHTML = h + '<p class="sp-mut">' + ic('circle-info') + ' ห้องแต่ละปีคำนวณจากรุ่น ไม่ต้องเลือกใหม่ทุกปี · รุ่นไหนย้ายห้องบางปี กดแก้ไขแล้วแก้เฉพาะปีนั้น · รุ่นที่ถึง ม.6 ใช้นับ "ศิษย์เก่าไปไหนต่อ"</p>';
+  }
+  var CE = null;
+  function cohModal(c) {
+    var nowY = +G.year;
+    CE = c ? JSON.parse(JSON.stringify({ id: c.id, grade: c.grade, year: c.year, room: c.room, pilot: !!c.pilot, name: c.name || '', ov: c.ov || {} })) : { id: '', grade: G.prog.level === 'upper' ? 4 : 1, year: String(nowY), room: '1', pilot: false, name: '', ov: {} };
+    var yrs = []; for (var y = nowY + 1; y >= nowY - 7; y--) yrs.push(String(y));
+    if (yrs.indexOf(CE.year) === -1) yrs.push(CE.year);
+    var html = '<div class="sp-fl">เข้าชั้น</div><div class="sp-seg" data-ce="grade">' + [1, 4].map(function (g) { return '<button type="button" data-v="' + g + '" class="' + (CE.grade === g ? 'on' : '') + '">' + GRADE(g) + '</button>'; }).join('') + '</div>' +
+      '<div class="sp-fg" style="margin-top:8px"><label>ปีการศึกษาที่เข้า<select id="ceYear">' + yrs.map(function (y) { return '<option' + (y === CE.year ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></label>' +
+      '<label>ห้อง<select id="ceRoom">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return '<option value="' + n + '"' + (String(n) === CE.room ? ' selected' : '') + '>/' + n + '</option>'; }).join('') + '</select></label>' +
+      '<label>ชื่อรุ่น (ว่าง = นับให้อัตโนมัติ)<input id="ceName" maxlength="40" value="' + esc(CE.name) + '" placeholder="เช่น รุ่นที่ 1"></label></div>' +
+      '<div class="sp-fl">ประเภทรุ่น</div><div class="sp-seg" data-ce="pilot"><button type="button" data-v="1" class="pl' + (CE.pilot ? ' on' : '') + '">รุ่นนำร่อง</button><button type="button" data-v="0" class="' + (CE.pilot ? '' : 'on') + '">รุ่นจริง</button></div>' +
+      '<div class="sp-cprev" id="cePrev"></div>' + (c ? '<details class="sp-cov"><summary>ย้ายห้องบางปี</summary><div id="ceOv"></div></details>' : '');
+    openModal(c ? 'แก้ไขรุ่น' : 'เพิ่มรุ่น', html, (c ? '<button type="button" class="btn btn-danger" data-ce-del style="margin-right:auto">' + ic('trash') + ' ลบรุ่น</button>' : '') + '<button type="button" class="btn btn-secondary" data-sp-close>ยกเลิก</button><button type="button" class="btn btn-success" data-ce-go>' + ic('check') + (c ? ' บันทึก' : ' เพิ่มรุ่น') + '</button>');
+    cePreview();
+  }
+  function ceSpan() { return CE.grade === 1 && G.prog.after3 === 'continue' ? 6 : 3; }
+  function cePreview() {
+    CE.year = document.getElementById('ceYear').value; CE.room = document.getElementById('ceRoom').value;
+    var parts = []; for (var k = 0; k < ceSpan(); k++) { var y = String(+CE.year + k); parts.push(GRADE(CE.grade + k) + '/' + ((CE.ov || {})[y] || CE.room) + ' (' + y + ')'); }
+    document.getElementById('cePrev').innerHTML = '<b>เข้า ' + GRADE(CE.grade) + ' ปี ' + esc(CE.year) + (CE.pilot ? ' · รุ่นนำร่อง' : '') + '</b><br>' + esc(parts.join(' → ')) + ' แล้วจบรุ่น';
+    var ov = document.getElementById('ceOv');
+    if (ov) { var h = ''; for (var j = 1; j < ceSpan(); j++) { var yy = String(+CE.year + j); h += '<label>' + yy + ' (' + GRADE(CE.grade + j) + ')<select data-ov="' + yy + '">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return '<option value="' + n + '"' + (String(n) === String((CE.ov || {})[yy] || CE.room) ? ' selected' : '') + '>/' + n + '</option>'; }).join('') + '</select></label>'; } ov.innerHTML = '<div class="sp-fg">' + h + '</div>'; }
+  }
+  async function cohSave(list, msg) {
+    try { await withProgress('กำลังบันทึก', function () { return apiCall('spSave', { id: G.prog.id, data: { cohorts: list } }); }); } catch (e) { showToast(e.message, true); return false; }
+    showToast(msg); closeModal(); var id = G.prog.id; B = await apiCall('spBoot', {}); P = {}; await openProg(id); return true;
+  }
+  var mb = document.getElementById('spModalBody');
+  mb.addEventListener('click', function (e) {
+    var b = e.target.closest('.sp-seg [data-v]'); if (!b || !CE) return;
+    var k = b.parentNode.getAttribute('data-ce'); if (k === 'grade') CE.grade = +b.getAttribute('data-v'); else CE.pilot = b.getAttribute('data-v') === '1';
+    b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); cePreview();
+  });
+  mb.addEventListener('change', function (e) { if (!CE) return; if (e.target.hasAttribute('data-ov')) { CE.ov = CE.ov || {}; CE.ov[e.target.getAttribute('data-ov')] = e.target.value; } if (/^ce/.test(e.target.id) || e.target.hasAttribute('data-ov')) cePreview(); });
+  document.getElementById('spModalActions').addEventListener('click', async function (e) {
+    if (!CE) return;
+    var list = (G.prog.cohorts || []).map(function (c) { return { id: c.id, grade: c.grade, year: c.year, room: c.room, pilot: !!c.pilot, name: c.name || '', ov: c.ov || {} }; });
+    if (e.target.closest('[data-ce-go]')) {
+      cePreview(); CE.name = document.getElementById('ceName').value.trim();
+      var ov = {}; Object.keys(CE.ov || {}).forEach(function (y) { if (+y > +CE.year && +y < +CE.year + ceSpan() && String(CE.ov[y]) !== String(CE.room)) ov[y] = String(CE.ov[y]); }); CE.ov = ov;
+      if (list.some(function (c) { return c.id !== CE.id && c.grade === CE.grade && c.year === CE.year && String(c.room) === String(CE.room); })) { showToast('มีรุ่นนี้อยู่แล้ว (ชั้น ปี และห้องซ้ำ)', true); return; }
+      if (CE.id) list = list.map(function (c) { return c.id === CE.id ? CE : c; }); else list.push(CE);
+      var ok = await cohSave(list, CE.id ? 'แก้ไขรุ่นแล้ว' : 'เพิ่มรุ่นแล้ว'); if (ok) { CE = null; st.tab = 'coh'; }
+      return;
+    }
+    if (e.target.closest('[data-ce-del]')) {
+      if (!(await askConfirm('ลบรุ่นนี้? ห้องของรุ่นนี้จะไม่นับเป็นห้องของโครงการอีก (ข้อมูลนักเรียน เกียรติบัตร และการเช็คชื่อไม่ถูกลบ)', 'ลบรุ่น'))) return;
+      var id = CE.id; if (await cohSave(list.filter(function (c) { return c.id !== id; }), 'ลบรุ่นแล้ว')) CE = null;
+    }
+  });
 
   // ---------- ห้องและนักเรียน ----------
   async function tabRooms(el) {
@@ -141,8 +209,11 @@
   // ---------- กิจกรรมและผลงาน + ศิษย์เก่า ----------
   async function tabWorks(el) {
     var W = await part('works'), A = await part('alumni', st.alYear ? { year: st.alYear } : null);
-    var h = '<div class="sp-2c"><div class="card"><h3 class="sp-h">' + ic('award') + ' ผลงานและรางวัลของนักเรียน</h3><p class="sp-mut">จากคลังเกียรติบัตร (เกียรติบัตรนักเรียนที่ติดแท็ก "' + esc(W.tag) + '") · หน้าสาธารณะแสดงชื่อรายการและรางวัล ไม่แสดงชื่อนักเรียน</p>' +
-      (W.awards.length ? W.awards.map(function (a) { return '<div class="sp-aw">' + ic('medal') + '<div><b>' + esc(a.award ? a.award + ' ' : '') + esc(a.competition || a.activity) + '</b><small>' + esc(a.activity) + (a.level ? ' · ' + esc(a.level) : '') + ' · ' + thD(a.date) + '</small>' + (a.students && a.students.length ? '<small class="sp-stu">' + ic('user-graduate') + ' ' + esc(a.students.join(', ')) + '</small>' : '') + '</div></div>'; }).join('') : '<p class="sp-mut">ยังไม่มีเกียรติบัตรที่ติดแท็กนี้</p>') + '</div>' +
+    var cf = st.awF || '', AW = W.awards.filter(function (a) { return !cf || (a.cohorts || []).indexOf(cf) !== -1; });
+    var h = '<div class="sp-2c"><div class="card"><h3 class="sp-h">' + ic('award') + ' ผลงานและรางวัลของนักเรียน <span class="sp-mut">' + AW.length + ' รายการ</span></h3><p class="sp-mut">ดึงจากคลังเกียรติบัตรให้เอง: เกียรติบัตรของนักเรียนที่อยู่ในห้องของโครงการ (ตามปีที่ได้รับ เทียบรหัสนักเรียน ถ้าไม่มีรหัสเทียบชื่อและห้อง) + เกียรติบัตรที่ติดแท็ก "' + esc(W.tag) + '" · หน้าสาธารณะไม่แสดงชื่อนักเรียน</p>' +
+      ((W.cohorts || []).length > 1 ? '<div class="sp-flt sp-awf"><button type="button" data-aw-f="" class="' + (cf ? '' : 'on') + '">ทุกรุ่น</button>' + W.cohorts.map(function (c) { return '<button type="button" data-aw-f="' + esc(c) + '" class="' + (cf === c ? 'on' : '') + '">' + esc(c) + '</button>'; }).join('') + '</div>' : '') +
+      (AW.length ? AW.map(function (a) { return '<div class="sp-aw">' + ic('medal') + '<div><b>' + esc(a.award ? a.award + ' ' : '') + esc(a.competition || a.activity) + '</b><small>' + esc(a.activity) + (a.level ? ' · ' + esc(a.level) : '') + ' · ' + thD(a.date) + '</small>' + (a.students && a.students.length ? '<small class="sp-stu">' + ic('user-graduate') + ' ' + esc(a.students.join(', ')) + '</small>' : '') +
+        '<small class="sp-awt">' + (a.cohorts || []).map(function (c) { return '<span class="sp-cc">' + esc(c) + '</span>'; }).join('') + (a.auto ? '<span class="sp-src a">นักเรียนในโครงการ</span>' : '') + (a.tagged ? '<span class="sp-src t">แท็ก ' + esc(W.tag) + '</span>' : '') + '</small></div></div>'; }).join('') : '<p class="sp-mut">ยังไม่พบเกียรติบัตรของนักเรียนในโครงการ</p>') + '</div>' +
       '<div class="card"><h3 class="sp-h">' + ic('images') + ' อัลบั้มกิจกรรม</h3><p class="sp-mut">เลือกอัลบั้มจากคลังรูปภาพได้ที่แท็บ "ข้อมูลโครงการ" · หน้าสาธารณะแสดงเฉพาะอัลบั้มสาธารณะ</p>' +
       (W.albums.length ? '<div class="sp-albs">' + W.albums.map(albCard).join('') + '</div>' : '<p class="sp-mut">ยังไม่ได้เลือกอัลบั้ม</p>') + '</div></div>' + alumniHtml(A, true);
     el.innerHTML = h;
@@ -174,16 +245,14 @@
       '<label>ชื่อโครงการ<input data-e="name" maxlength="80" value="' + esc(ED.name) + '"' + dis(head) + '></label>' +
       '<label>ชื่อย่อ (ใช้เป็นแท็กเกียรติบัตรด้วย)<input data-e="short" maxlength="24" value="' + esc(ED.short) + '"' + dis(can) + '></label>' +
       '<label>ระดับชั้น<select data-e="level"' + dis(can) + '>' + ['lower', 'upper', 'both'].map(function (k) { return '<option value="' + k + '"' + (ED.level === k ? ' selected' : '') + '>' + LV[k] + '</option>'; }).join('') + '</select></label>' +
-      '<label>สถานะ<select data-e="status"' + dis(head) + '><option value="open"' + (ED.status !== 'pilot' ? ' selected' : '') + '>ปกติ</option><option value="pilot"' + (ED.status === 'pilot' ? ' selected' : '') + '>โครงการนำร่อง</option></select></label></div>' +
+      '<label>เมื่อจบ ม.3<select data-e="after3"' + dis(head) + '><option value="exam"' + (ED.after3 !== 'continue' ? ' selected' : '') + '>สอบเข้าใหม่ (เริ่มรุ่น ม.4)</option><option value="continue"' + (ED.after3 === 'continue' ? ' selected' : '') + '>เรียนต่อถึง ม.6</option></select></label></div>' +
       '<div class="sp-fl">สีการ์ด</div><div class="sp-colors">' + G.colors.map(function (c) { return '<button type="button" class="g-' + c + (ED.color === c ? ' on' : '') + '" data-col="' + c + '"' + dis(can) + ' aria-label="สี ' + c + '"></button>'; }).join('') + '</div>' +
       '<div class="sp-fl">ไอคอน</div><div class="sp-icons">' + G.icons.map(function (c) { return '<button type="button" class="' + (ED.icon === c ? 'on' : '') + '" data-icn="' + c + '"' + dis(can) + '>' + ic(c) + '</button>'; }).join('') + '</div>' +
       '<h3 class="sp-h">' + ic('users') + ' ผู้ดูแลโครงการ</h3><div class="sp-fg">' +
       '<label>หัวหน้าโครงการ' + (adm ? '' : ' (ตั้งโดยผู้ดูแลห้องเรียนพิเศษ)') + '<select data-e="head"' + dis(adm) + '><option value="">— ยังไม่ตั้ง —</option>' + userOpts(ED.head) + '</select></label>' +
       '<div><span class="sp-fl">ผู้ช่วย (สูงสุด 8 คน)</span><div class="sp-chips">' + (ED.assistants || []).map(function (id) { return '<span class="sp-chip">' + esc(uName(id)) + (head ? ' <button type="button" data-asst-del="' + esc(id) + '" aria-label="เอาออก">' + ic('xmark') + '</button>' : '') + '</span>'; }).join('') +
       (head && (ED.assistants || []).length < 8 ? '<select id="spAsstAdd" class="sp-sel"><option value="">+ เพิ่มผู้ช่วย</option>' + userOpts('') + '</select>' : '') + '</div></div></div>' +
-      '<h3 class="sp-h">' + ic('door-open') + ' ห้องเรียน ปีการศึกษา ' + esc(y) + '</h3><p class="sp-mut">ปีการศึกษาอื่นเก็บไว้ (ใช้ดูศิษย์เก่า ม.6) · ขึ้นปีใหม่ให้เลือกห้องใหม่</p><div class="sp-rooms">' +
-      G.allRooms.map(function (r) { return '<label class="' + (rs.indexOf(r.id) !== -1 ? 'on' : '') + '"><input type="checkbox" data-room="' + esc(r.id) + '"' + (rs.indexOf(r.id) !== -1 ? ' checked' : '') + dis(head) + '> ' + esc(r.name) + '</label>'; }).join('') + '</div>' +
-      prevRooms() +
+      '<h3 class="sp-h">' + ic('door-open') + ' ห้องเรียน ปีการศึกษา ' + esc(y) + '</h3><p class="sp-mut">' + (G.sum.rooms.length ? esc(G.sum.rooms.map(function (r) { return r.name; }).join(' · ')) : 'ยังไม่มีห้อง') + ' — ห้องคำนวณจากรุ่นให้อัตโนมัติทุกปี (เพิ่ม / แก้รุ่นที่แท็บ "รุ่น")</p>' +
       '<h3 class="sp-h">' + ic('align-left') + ' เนื้อหาหน้าสาธารณะ</h3>' +
       '<label class="sp-full">คำโปรย (1–2 บรรทัด)<textarea data-e="tagline" rows="2" maxlength="300"' + dis(can) + '>' + esc(ED.tagline) + '</textarea></label>' +
       '<label class="sp-full">รายละเอียดโครงการ<textarea data-e="about" rows="5" maxlength="3000"' + dis(can) + '>' + esc(ED.about) + '</textarea></label>' +
@@ -240,7 +309,7 @@
   async function save() {
     sync();
     if (!String(ED.name || '').trim()) { showToast('กรุณาใส่ชื่อโครงการ', true); return; }
-    var d = { name: ED.name, short: ED.short, level: ED.level, color: ED.color, icon: ED.icon, status: ED.status, tagline: ED.tagline, about: ED.about, cover: ED.cover, highlights: ED.highlights, rooms: ED.rooms, head: ED.head, assistants: ED.assistants, certTag: ED.certTag, albums: ED.albums, admission: ED.admission, pub: ED.pub, alumni: ED.alumni, parent: ED.parent };
+    var d = { name: ED.name, short: ED.short, level: ED.level, color: ED.color, icon: ED.icon, after3: ED.after3, tagline: ED.tagline, about: ED.about, cover: ED.cover, highlights: ED.highlights, head: ED.head, assistants: ED.assistants, certTag: ED.certTag, albums: ED.albums, admission: ED.admission, pub: ED.pub, alumni: ED.alumni, parent: ED.parent };
     try { await withProgress('กำลังบันทึก', function () { return apiCall('spSave', { id: G.prog.id, data: d }); }); } catch (e) { showToast(e.message, true); return; }
     showToast('บันทึกแล้ว'); var id = G.prog.id; B = await apiCall('spBoot', {}); await openProg(id);
   }
@@ -293,7 +362,7 @@
     if (t) {
       var nm = document.getElementById('spNewName').value.trim(); if (!nm) { showToast('กรุณาใส่ชื่อโครงการ', true); return; }
       t.disabled = true;
-      try { var r = await apiCall('spSave', { data: { name: nm, short: document.getElementById('spNewShort').value.trim(), level: document.getElementById('spNewLv').value, status: document.getElementById('spNewSt').value } }); closeModal(); B = await apiCall('spBoot', {}); st.tab = 'info'; openProg(r.id); showToast('เพิ่มโครงการแล้ว — กรอกข้อมูลต่อได้เลย'); }
+      try { var r = await apiCall('spSave', { data: { name: nm, short: document.getElementById('spNewShort').value.trim(), level: document.getElementById('spNewLv').value, after3: document.getElementById('spNewA3').value } }); closeModal(); B = await apiCall('spBoot', {}); st.tab = 'info'; openProg(r.id); showToast('เพิ่มโครงการแล้ว — กรอกข้อมูลต่อได้เลย'); }
       catch (er) { t.disabled = false; showToast(er.message, true); }
     }
   });
@@ -307,7 +376,7 @@
     if ((t = e.target.closest('[data-sp-tab]'))) { if (st.tab === 'info') sync(); st.tab = t.getAttribute('data-sp-tab'); body.querySelectorAll('[data-sp-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); showTab(); return; }
     if (e.target.closest('[data-sp-new]')) {
       openModal('เพิ่มโครงการห้องเรียนพิเศษ', '<div class="sp-fg"><label>ชื่อโครงการ<input id="spNewName" maxlength="80" placeholder="เช่น ห้องเรียนพิเศษวิทยาศาสตร์ - คณิตศาสตร์"></label><label>ชื่อย่อ<input id="spNewShort" maxlength="24" placeholder="เช่น วิทย์-คณิต"></label>' +
-        '<label>ระดับชั้น<select id="spNewLv"><option value="both">ม.ต้น และ ม.ปลาย</option><option value="lower">ม.ต้น</option><option value="upper">ม.ปลาย</option></select></label><label>สถานะ<select id="spNewSt"><option value="open">ปกติ</option><option value="pilot">โครงการนำร่อง</option></select></label></div><p class="sp-mut">เพิ่มแล้วเลือกห้อง หัวหน้าโครงการ และรายละเอียดอื่นต่อได้ที่แท็บ "ข้อมูลโครงการ"</p>',
+        '<label>ระดับชั้น<select id="spNewLv"><option value="both">ม.ต้น และ ม.ปลาย</option><option value="lower">ม.ต้น</option><option value="upper">ม.ปลาย</option></select></label><label>เมื่อจบ ม.3<select id="spNewA3"><option value="exam">สอบเข้าใหม่ (เริ่มรุ่น ม.4)</option><option value="continue">เรียนต่อถึง ม.6</option></select></label></div><p class="sp-mut">เพิ่มแล้วเพิ่มรุ่น (ม.1 / ม.4 ปีที่เข้า · รุ่นนำร่อง / รุ่นจริง) ที่แท็บ "รุ่น" และเลือกหัวหน้าโครงการ และรายละเอียดอื่นต่อได้ที่แท็บ "ข้อมูลโครงการ"</p>',
         '<button type="button" class="btn btn-secondary" data-sp-close>ยกเลิก</button><button type="button" class="btn btn-success" data-new-go>' + ic('check') + ' เพิ่มโครงการ</button>');
       return;
     }
@@ -321,6 +390,9 @@
     if (e.target.closest('[data-alb-add]')) { sync(); pickAlbum(''); return; }
     if ((t = e.target.closest('[data-alb-del]'))) { sync(); var aid = t.getAttribute('data-alb-del'); ED.albums = ED.albums.filter(function (x) { return x !== aid; }); tabInfo(tabEl()); return; }
     if (e.target.closest('[data-sp-save]')) { save(); return; }
+    if (e.target.closest('[data-coh-add]')) { cohModal(null); return; }
+    if ((t = e.target.closest('[data-coh-edit]'))) { var cid = t.getAttribute('data-coh-edit'); cohModal((G.cohorts || []).filter(function (x) { return x.id === cid; })[0]); return; }
+    if ((t = e.target.closest('[data-aw-f]'))) { st.awF = t.getAttribute('data-aw-f'); tabWorks(tabEl()); return; }
     if (e.target.closest('[data-sp-del]')) {
       if (!(await askConfirm('ลบโครงการ "' + G.prog.name + '" ? ข้อมูลโครงการและการตั้งค่าหน้าสาธารณะจะหายไป (รายชื่อนักเรียน เกียรติบัตร อัลบั้มเดิมไม่ถูกลบ)', 'ลบโครงการ'))) return;
       try { await apiCall('spDelete', { id: G.prog.id }); } catch (er) { showToast(er.message, true); return; }
