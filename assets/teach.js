@@ -263,7 +263,7 @@
     var edited = O.filter(function (o) { return o.rec && realLog(o.rec).length; }).length;
     var pct = need.length ? Math.round(done.length / need.length * 100) : null;
     var h = '<div class="cb-kp"><div><span>คาบที่ต้องเช็ค (ในช่วงที่ตั้ง)</span><b>' + need.length + '</b></div><div><span>เช็คแล้ว</span><b class="g">' + done.length + '</b></div><div><span>ยังไม่เช็ค</span><b class="r">' + miss.length + '</b></div><div><span>ภาพรวม</span><b>' + (pct == null ? '-' : pct + '%') + '</b></div></div>' +
-      '<div class="card"><div class="cb-toolbar"><h3 style="margin:0">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name) + ' · ' + esc(S.subject.room) + '</h3><span class="cb-sp"></span>' + [['slots', 'รายคาบ'], ['miss', 'ยังไม่เช็ค (' + miss.length + ')'], ['stu', 'สรุปรายคน']].map(function (x) { return '<button type="button" class="cb-seg' + (st.view === x[0] ? ' on' : '') + '" data-view="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="card"><div class="cb-toolbar"><h3 style="margin:0">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name) + ' · ' + esc(S.subject.room) + '</h3><span class="cb-sp"></span>' + [['slots', 'รายคาบ'], ['miss', 'ยังไม่เช็ค (' + miss.length + ')'], ['stu', 'สรุปรายคน']].map(function (x) { return '<button type="button" class="cb-seg' + (st.view === x[0] ? ' on' : '') + '" data-view="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="cb-seg tc-pdfb" data-tc-pdf><i class="fa-solid fa-file-pdf"></i> ส่งออก PDF</button></div>' +
       '<p class="cb-mut">แตะคาบเพื่อบันทึก/แก้ไข · ทุกการแก้จากหน้านี้มีประวัติ (ใคร เมื่อไร) · ' + edited + ' คาบมีการแก้/บันทึกย้อนหลัง</p>';
     if (st.view === 'stu') h += stuTable(); else h += occTable(st.view === 'miss' ? miss : O);
     document.getElementById('tcMain').innerHTML = h + '</div>';
@@ -295,6 +295,160 @@
         '<td class="nw">' + (c.n ? '<div class="tc-bw"><span class="tc-bar">' + vals.map(function (x, i) { return x ? '<i style="width:' + (x / c.n * 100) + '%;background:' + SUMK[i][1] + '"></i>' : ''; }).join('') + '</span><b style="color:' + col + '">' + p + '%</b></div>' +
         '<div class="tc-pb">' + pc.map(function (x, i) { return '<span' + (vals[i] ? ' style="color:' + SUMK[i][1] + '"' : ' class="z"') + '>' + x + '%</span>'; }).join('<em>/</em>') + '</div>' : '<span class="cb-mut">-</span>') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
+  }
+  // ---------- 2.53.1: ส่งออก PDF (สรุปรายคน + หลอดสัดส่วน · ตารางรายคาบ · บันทึกและรูปของโฮมรูม / เขตพื้นที่) ----------
+  // สร้างบนเบราว์เซอร์จากข้อมูลที่โหลดไว้แล้ว (ไม่เรียก Worker เพิ่ม ยกเว้นรูปบันทึก รูปละ 1 ครั้ง) · ตัวอักษรไทยเป็นภาพ (html2canvas) แสดงถูกทุกเครื่อง
+  var PDK = 'bnkah_tcpdf';
+  function pdOpts() { var o = {}; try { o = JSON.parse(localStorage.getItem(PDK) || '{}') || {}; } catch (e) { o = {}; } return { ns: o.ns == null ? 0 : +o.ns, nl: o.nl == null ? 0 : +o.nl, mx: o.mx == null ? 0 : +o.mx, grid: o.grid !== false, logs: o.logs !== false }; }
+  function openPdf() {
+    var W = S.window || { from: S.termStart }, from = W.from, to = lastDay(W, S.today), o = pdOpts(), today = S.today || ymd(new Date()), m1 = today.slice(0, 8) + '01';
+    var hasLog = S.recKind === 'homeroom' || S.recKind === 'zone';
+    var num = function (id, lab, v, hint) { return '<div class="tcp-n"><label for="' + id + '">' + lab + '</label><input type="number" id="' + id + '" min="0" max="99" step="1" value="' + v + '" /><small>' + hint + '</small></div>'; };
+    modal('<i class="fa-solid fa-file-pdf" style="color:#7c3aed"></i> ส่งออกรายงานเป็น PDF',
+      '<p class="cb-mut" style="margin-top:0">' + esc((S.subject.code ? S.subject.code + ' ' : '') + S.subject.name) + ' · ' + esc(S.subject.room) + '</p>' +
+      '<div class="tcp-h">ช่วงข้อมูล</div>' +
+      '<label class="tcp-r"><input type="radio" name="tcpR" value="all" checked /> ทั้งภาคเรียน (' + thDate(from) + ' – ' + thDate(to) + ')</label>' +
+      (m1 > from && m1 <= to ? '<label class="tcp-r"><input type="radio" name="tcpR" value="month" /> เดือนนี้ (' + thDate(m1) + ' – ' + thDate(to) + ')</label>' : '') +
+      '<label class="tcp-r"><input type="radio" name="tcpR" value="pick" /> เลือกวันที่เอง</label>' +
+      '<div class="field-row" id="tcpPick" hidden><div class="field"><label for="tcpF">ตั้งแต่</label><input type="date" id="tcpF" value="' + from + '" min="' + from + '" max="' + to + '" /></div><div class="field"><label for="tcpT">ถึง</label><input type="date" id="tcpT" value="' + to + '" min="' + from + '" max="' + to + '" /></div></div>' +
+      '<div class="tcp-h">เกณฑ์การนับ <small>(0 = ไม่ใช้ · เครื่องจำค่าไว้)</small></div>' +
+      num('tcpNs', 'สาย กี่ครั้ง = ขาด 1 ครั้ง', o.ns, '0 = สายไม่หัก %') + num('tcpNl', 'ลา กี่ครั้ง = ขาด 1 ครั้ง', o.nl, '0 = ลาไม่หัก %') + num('tcpMx', 'ขาดรวมเกินกี่ครั้ง = ไฮไลต์แดง', o.mx, '0 = ไม่ไฮไลต์') +
+      '<div class="tcp-h">ใส่ในเล่ม</div><label class="tcp-r"><input type="checkbox" checked disabled /> หน้าสรุปรายคน (มีหลอดสัดส่วน)</label>' +
+      '<label class="tcp-r"><input type="checkbox" id="tcpGrid"' + (o.grid ? ' checked' : '') + ' /> ตารางรายคาบ (นักเรียน × วันที่)</label>' +
+      (hasLog ? '<label class="tcp-r"><input type="checkbox" id="tcpLog"' + (o.logs ? ' checked' : '') + ' /> บันทึก' + (S.recKind === 'zone' ? 'เขตพื้นที่' : 'กิจกรรมโฮมรูม') + 'และรูป (หน้าละ 3 วัน)</label>' : ''),
+      '<button type="button" class="btn btn-success" data-tcp-go><i class="fa-solid fa-check"></i> สร้าง PDF</button>');
+    var mb = document.getElementById('cbModalBody');
+    mb.onclick = function (e) { var r = e.target.closest('input[name="tcpR"]'); if (r) document.getElementById('tcpPick').hidden = r.value !== 'pick'; };
+    document.getElementById('cbModalActions').onclick = function (e) {
+      if (!e.target.closest('[data-tcp-go]')) return;
+      var rv = (mb.querySelector('input[name="tcpR"]:checked') || {}).value || 'all', a = from, b = to;
+      if (rv === 'month') a = m1; else if (rv === 'pick') { a = document.getElementById('tcpF').value; b = document.getElementById('tcpT').value; if (!a || !b || a > b) { showToast('เลือกช่วงวันที่ให้ถูกต้อง', true); return; } }
+      var iv = function (id) { var v = Math.floor(Number(document.getElementById(id).value)); return isFinite(v) && v > 0 ? Math.min(v, 99) : 0; };
+      var lg = document.getElementById('tcpLog');
+      var op = { ns: iv('tcpNs'), nl: iv('tcpNl'), mx: iv('tcpMx'), grid: document.getElementById('tcpGrid').checked, logs: lg ? lg.checked : o.logs };
+      try { localStorage.setItem(PDK, JSON.stringify(op)); } catch (er) { /* ข้าม */ }
+      closeModal(); buildPdf(a, b, op, hasLog && op.logs);
+    };
+  }
+  function stuCount(O, s) {
+    var c = { m: 0, l: 0, v: 0, a: 0, k: 0, n: 0 };
+    O.forEach(function (o) { var v = o.rec.records[s.id]; if (!v) return; c.n++; if (v === 'มา' || v === 'ร่วมกิจกรรม') c.m++; else if (v === 'สาย') c.l++; else if (v === 'ลาป่วย' || v === 'ลากิจ') c.v++; else if (v === 'ขาด') c.a++; else if (v === 'โดดเรียน') c.k++; else c.m++; });
+    return c;
+  }
+  async function buildPdf(from, to, op, withLogs) {
+    var all = occs().filter(function (o) { return o.date >= from && o.date <= to; });
+    var need = all.filter(function (o) { return !o.off && !o.act; }), O = all.filter(function (o) { return o.rec; }).sort(function (x, y) { return x.date.localeCompare(y.date) || x.period - y.period; });
+    var logs = withLogs ? (S.logs || []).filter(function (l) { return l.date >= from && l.date <= to; }).sort(function (x, y) { return x.date.localeCompare(y.date); }) : [];
+    if (!O.length && !logs.length) { showToast('ช่วงนี้ยังไม่มีคาบที่เช็คชื่อ', true); return; }
+    await withProgress('กำลังสร้าง PDF', async function (pr) {
+      pr.setProgress(3, 'กำลังเตรียมข้อมูล');
+      await loadScriptOnce('assets/html2canvas.min.js'); await loadScriptOnce('assets/jspdf.umd.min.js');
+      var set = {}; try { set = await apiCall('publicGetSettings', {}); } catch (e) { set = {}; }
+      var school = set.schoolName || set.siteName || '', tname = B.teacherName || (session && session.name) || '';
+      var subjT = (S.subject.code ? S.subject.code + ' ' : '') + S.subject.name, termT = 'ภาคเรียนที่ ' + (B.term ? B.term.term + '/' + B.term.year : '');
+      var rangeT = thDate(from) + ' – ' + thDate(to);
+      // ---- คำนวณรายคน ----
+      var R = (S.students || []).map(function (s) {
+        var c = stuCount(O, s), conv = (op.nl ? Math.floor(c.v / op.nl) : 0) + (op.ns ? Math.floor(c.l / op.ns) : 0), ab = c.a + c.k + conv;
+        return { s: s, c: c, conv: conv, ab: ab, p: c.n ? Math.max(0, Math.round((c.n - ab) / c.n * 100)) : null, over: op.mx > 0 && ab > op.mx };
+      });
+      var withP = R.filter(function (x) { return x.p != null; }), avg = withP.length ? Math.round(withP.reduce(function (a, x) { return a + x.p; }, 0) / withP.length) : null, nOver = R.filter(function (x) { return x.over; }).length;
+      var td = 'border:1px solid #64748b; padding:2px 5px; font-size:11px; line-height:1.45;', th = td + ' background:#f1f5f9; font-weight:700; color:#0f172a; white-space:nowrap; letter-spacing:0; text-transform:none;';
+      var head = function (title) { return '<div style="text-align:center; border-bottom:2px solid #334155; padding-bottom:10px; margin-bottom:12px;"><div style="font-size:13px; color:#64748b; font-weight:600;">' + esc(school) + '</div><div style="font-size:23px; font-weight:800; line-height:1.7;">' + title + '</div><div style="display:inline-block; font-size:15px; font-weight:700; background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:3px 16px; line-height:1.7;">' + esc(subjT + ' · ' + S.subject.room + ' · ' + termT) + '</div></div>'; };
+      var mini = function (t) { return '<div style="font-size:12px; color:#64748b; font-weight:600; border-bottom:2px solid #334155; padding-bottom:8px; margin-bottom:10px;">รายงานการเข้าเรียนรายวิชา · ' + esc(subjT + ' · ' + S.subject.room + ' · ' + termT) + (t ? ' · ' + t : '') + '</div>'; };
+      var tile = function (n, t, c, bg) { return '<div style="border:1px solid #e2e8f0; background:' + bg + '; border-radius:12px; padding:7px; text-align:center;"><div style="font-size:21px; font-weight:800; color:' + c + ';">' + n + '</div><div style="font-size:11px; font-weight:700; color:' + c + ';">' + t + '</div></div>'; };
+      var tiles = '<div style="display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:8px;">' + tile(need.length, 'คาบที่ต้องสอน', '#334155', '#fff') + tile(O.length, 'เช็คแล้ว', '#047857', '#ecfdf5') + tile(R.length, 'นักเรียน', '#1d4ed8', '#eff6ff') + tile(avg == null ? '–' : avg + '%', 'เข้าเรียนเฉลี่ย', '#6d28d9', '#f5f3ff') +
+        (op.mx ? tile(nOver, 'ขาดเกินเกณฑ์', '#b91c1c', '#fef2f2') : tile(need.length - O.length, 'ยังไม่เช็ค', '#be123c', '#fff1f2')) + '</div>';
+      var rule = '<div style="font-size:11.5px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 10px; margin-bottom:6px; color:#334155; line-height:1.55;"><b>เกณฑ์ที่ใช้:</b> ' + (op.ns ? 'สาย ' + op.ns + ' ครั้ง = ขาด 1' : 'สายไม่หัก') + ' · ' + (op.nl ? 'ลา ' + op.nl + ' ครั้ง = ขาด 1' : 'ลาไม่หัก') + ' · ขาดรวม = ขาด + โดด' + (op.ns || op.nl ? ' + ที่แปลงจาก' + (op.ns && op.nl ? 'สาย/ลา' : op.ns ? 'สาย' : 'ลา') : '') +
+        (op.mx ? ' · <b style="color:#b91c1c">แถวแดง = ขาดรวมเกิน ' + op.mx + ' ครั้ง</b>' : '') + ' · เข้าเรียน = (คาบที่เช็ค − ขาดรวม) ÷ คาบที่เช็ค (ส้ม &lt; 80% · แดง &lt; 60%)</div>';
+      var KC = [['m', '#10b981', 'มา'], ['l', '#f59e0b', 'สาย'], ['v', '#3b82f6', 'ลา (ป่วย + กิจ)'], ['a', '#f43f5e', 'ขาด'], ['k', '#9333ea', 'โดด']];
+      var legend = '<div style="display:flex; gap:12px; flex-wrap:wrap; font-size:11.5px; color:#475569; margin-bottom:6px;">' + KC.map(function (k) { return '<span><i style="display:inline-block; width:10px; height:10px; border-radius:3px; background:' + k[1] + '; vertical-align:-1px; margin-right:4px;"></i>' + k[2] + '</span>'; }).join('') + '<span>· ช่วงข้อมูล ' + rangeT + ' · นับจากคาบที่เช็คแล้ว ' + O.length + ' คาบ</span></div>';
+      var thead = '<thead><tr><th style="' + th + ' width:6%;">เลขที่</th><th style="' + th + ' text-align:left; width:29%;">ชื่อ – สกุล</th><th style="' + th + ' width:5.5%;">มา</th><th style="' + th + ' width:5.5%;">สาย</th><th style="' + th + ' width:5.5%;">ลา</th><th style="' + th + ' width:5.5%;">ขาด</th><th style="' + th + ' width:5.5%;">โดด</th><th style="' + th + ' width:8%;">ขาดรวม</th><th style="' + th + '">สัดส่วน</th><th style="' + th + ' width:9%;">เข้าเรียน</th></tr></thead>';
+      var NC = [['m', '#047857'], ['l', '#b45309'], ['v', '#1d4ed8'], ['a', '#b91c1c'], ['k', '#7e22ce']];
+      var rowH = function (x) {
+        var c = x.c, bar = c.n ? '<div style="display:flex; height:9px; border-radius:5px; overflow:hidden; background:#e2e8f0;">' + KC.map(function (k) { return c[k[0]] ? '<i style="display:block; width:' + (c[k[0]] / c.n * 100) + '%; background:' + k[1] + ';"></i>' : ''; }).join('') + '</div>' : '<span style="color:#94a3b8;">–</span>';
+        var pc = x.p == null ? '#94a3b8' : x.p < 60 ? '#b91c1c' : x.p < 80 ? '#c2410c' : '#047857', pbg = x.p == null ? '' : x.p < 60 ? '#fee2e2' : x.p < 80 ? '#ffedd5' : '';
+        return '<tr' + (x.over ? ' style="background:#fecaca;"' : '') + '><td style="' + td + ' text-align:center;">' + esc(x.s.number) + '</td><td style="' + td + ' white-space:nowrap; overflow:hidden;">' + esc(x.s.name) + (x.over ? ' <b style="color:#b91c1c; font-size:10px;">ขาดเกินเกณฑ์</b>' : '') + '</td>' +
+          NC.map(function (k) { return '<td style="' + td + ' text-align:center; ' + (c[k[0]] ? 'font-weight:700; color:' + k[1] : 'color:#cbd5e1') + ';">' + c[k[0]] + '</td>'; }).join('') +
+          '<td style="' + td + ' text-align:center; font-weight:800; color:' + (x.ab ? '#b91c1c' : '#cbd5e1') + ';">' + x.ab + (x.conv ? '<div style="font-size:9.5px; font-weight:400; color:#64748b;">รวมแปลง ' + x.conv + '</div>' : '') + '</td><td style="' + td + '">' + bar + '</td>' +
+          '<td style="' + td + ' text-align:center; font-weight:800; color:' + pc + ';' + (pbg ? ' background:' + pbg + ';' : '') + '">' + (x.p == null ? '–' : x.p + '%') + '</td></tr>';
+      };
+      var sign = '<div style="display:flex; justify-content:flex-end; margin-top:6px; font-size:13px; line-height:1.5;"><div style="text-align:center; min-width:240px;"><div>ลงชื่อ ......................................................</div><div style="margin-top:2px;">(' + (tname ? esc(tname) : '......................................................') + ')</div><div style="color:#475569;">ครูผู้สอน</div></div></div>';
+      var tbl = function (rows) { return '<table style="width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed;">' + thead + '<tbody>' + rows.map(rowH).join('') + '</tbody></table>'; };
+      // แบ่งหน้าตามความสูง: แถวปกติ = 1 หน่วย · แถวที่มี "รวมแปลง" = 1.6 · ช่องลงชื่อ = 5 หน่วย
+      var pages = [], rest = R.slice(), first = true, U = function (x) { return x.conv ? 1.6 : 1; };
+      while (first || rest.length) {
+        var cap = first ? 37 : 48, used = 0, chunk = [];
+        while (rest.length && used + U(rest[0]) <= cap) { used += U(rest[0]); chunk.push(rest.shift()); }
+        var last = !rest.length, signHere = last && used + 3.4 <= cap;
+        pages.push({ body: (first ? head('รายงานการเข้าเรียนรายวิชา') + tiles + rule + legend : mini('สรุปรายคน (ต่อ)')) + tbl(chunk), foot: signHere ? sign : '' });
+        if (last && !signHere) pages.push({ body: mini('สรุปรายคน'), foot: sign });
+        first = false;
+      }
+      // ---- ตารางรายคาบ ----
+      if (op.grid && O.length) {
+        var SYM = { 'มา': ['/', '#047857'], 'ร่วมกิจกรรม': ['ก', '#0891b2'], 'สาย': ['ส', '#b45309'], 'ลาป่วย': ['ล', '#1d4ed8'], 'ลากิจ': ['ล', '#1d4ed8'], 'ขาด': ['ข', '#b91c1c'], 'โดดเรียน': ['ด', '#7e22ce'] };
+        var COL = 14, ROW = 40, mt = MS;
+        for (var ci = 0; ci < O.length; ci += COL) {
+          var cols = O.slice(ci, ci + COL);
+          for (var ri = 0; ri < R.length; ri += ROW) {
+            var rows = R.slice(ri, ri + ROW);
+            var gh = '<table style="width:100%; border-collapse:collapse; font-size:11px; table-layout:fixed;"><thead><tr><th style="' + th + ' width:6%;">เลขที่</th><th style="' + th + ' text-align:left; width:' + (cols.length > 8 ? 26 : 32) + '%;">ชื่อ – สกุล</th>' +
+              cols.map(function (o) { var d = dP(o.date); return '<th style="' + th + ' font-size:10px;">' + d.getDate() + ' ' + mt[d.getMonth()] + '<div style="font-weight:400; color:#64748b;">คาบ ' + plabel(o.period) + '</div></th>'; }).join('') + '</tr></thead><tbody>' +
+              rows.map(function (x) { return '<tr><td style="' + td + ' text-align:center;">' + esc(x.s.number) + '</td><td style="' + td + ' white-space:nowrap; overflow:hidden;">' + esc(x.s.name) + '</td>' + cols.map(function (o) { var v = SYM[o.rec.records[x.s.id]]; return '<td style="' + td + ' text-align:center; font-weight:800; color:' + (v ? v[1] : '#cbd5e1') + ';">' + (v ? v[0] : '–') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+            pages.push({ body: mini('ตารางรายคาบ' + (O.length > COL ? ' ช่วงที่ ' + (ci / COL + 1) : '')) + gh + '<div style="font-size:11.5px; color:#475569; margin-top:8px;">/ มา · ส สาย · ล ลา · ข ขาด · ด โดด · ก ร่วมกิจกรรม · – ไม่มีข้อมูล</div>', foot: '' });
+          }
+        }
+      }
+      // ---- บันทึกและรูป (โฮมรูม / เขตพื้นที่) ----
+      if (logs.length) {
+        var pic = {}, jobs = logs.filter(function (l) { return l.photos && l.photos[0] && (S.recKind === 'zone' || l.held); });
+        for (var j = 0; j < jobs.length; j++) {
+          pr.setProgress(8 + Math.round(j / jobs.length * 40), 'กำลังโหลดรูป ' + (j + 1) + '/' + jobs.length);
+          try { var im = await apiCall('teachPhoto', TY(Object.assign({ subjectId: S.subject.id, id: jobs[j].photos[0].id }, st.forUser ? { forUser: st.forUser } : {}))); pic[jobs[j].date] = await cropCover(im.image); } catch (e) { pic[jobs[j].date] = ''; }
+        }
+        var DN = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+        var f = function (a, b) { return '<div style="color:#64748b; font-weight:700;">' + a + '</div><div style="line-height:1.6;">' + b + '</div>'; };
+        for (var q = 0; q < logs.length; q += 3) {
+          var blocks = logs.slice(q, q + 3).map(function (l) {
+            var d = dP(l.date), zone = S.recKind === 'zone', ok = zone || l.held, tag = zone ? ['รายงานแล้ว', '#047857', '#d1fae5'] : l.held ? ['จัดกิจกรรม', '#047857', '#d1fae5'] : ['ไม่ได้จัด', '#be123c', '#ffe4e6'];
+            var rec = O.filter(function (o) { return o.date === l.date; })[0], cnt = '';
+            if (rec) { var cc = { m: 0, l: 0, v: 0, a: 0 }; Object.keys(rec.rec.records || {}).forEach(function (k) { var v = rec.rec.records[k]; if (v === 'สาย') cc.l++; else if (/^ลา/.test(v)) cc.v++; else if (v === 'ขาด' || v === 'โดดเรียน') cc.a++; else cc.m++; }); cnt = 'มา ' + cc.m + ' · สาย ' + cc.l + ' · ลา ' + cc.v + ' · ขาด ' + cc.a; }
+            var t = l.recordedAt ? new Date(l.recordedAt) : null;
+            var info = '<div style="display:grid; grid-template-columns:78px 1fr; gap:4px 10px; font-size:12.5px;">' + (zone ? f('สภาพ', esc(l.condition || '-')) : l.held ? f('กิจกรรม', '<b>' + esc(l.activity || '-') + '</b>') + f('บันทึก', esc(l.note || '-')) : f('เหตุผล', esc(l.reason || '-'))) +
+              f('นักเรียน', cnt || 'ไม่มีข้อมูลเช็คชื่อ') + f('บันทึกโดย', esc(l.recordedBy || '-') + (t && !isNaN(t) ? ' · ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ' น.' : '')) + '</div>';
+            var ph = ok ? (pic[l.date] ? '<div style="width:300px; height:225px; border-radius:10px; overflow:hidden; background:#e2e8f0; flex-shrink:0;"><img src="' + pic[l.date] + '" style="width:100%; height:100%; display:block;"></div>' : '<div style="width:300px; height:225px; border-radius:10px; background:#f1f5f9; color:#94a3b8; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0;">' + ((l.photos || []).length ? 'โหลดรูปไม่สำเร็จ' : 'ไม่มีรูป') + '</div>') : '';
+            return '<div style="border:1px solid #cbd5e1; border-radius:12px; padding:12px; margin-bottom:12px;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><div style="font-size:15px; font-weight:800;">วัน' + DN[d.getDay()] + 'ที่ ' + d.getDate() + ' ' + MS[d.getMonth()] + ' ' + (d.getFullYear() + 543) + '</div><div style="font-size:12px; font-weight:800; padding:3px 12px; border-radius:999px; background:' + tag[2] + '; color:' + tag[1] + ';">' + tag[0] + '</div></div><div style="display:flex; gap:14px; align-items:flex-start;"><div style="flex:1; min-width:0;">' + info + '</div>' + ph + '</div></div>';
+          }).join('');
+          pages.push({ body: mini('บันทึก' + (S.recKind === 'zone' ? 'เขตพื้นที่' : 'กิจกรรมโฮมรูม')) + blocks, foot: '' });
+        }
+      }
+      // ---- วาดเป็น PDF ----
+      var box = document.createElement('div'); box.style.cssText = 'position:fixed; left:-10000px; top:0; z-index:-1;';
+      box.innerHTML = pages.map(function (pg, i) { return '<div class="tcp-a4" style="position:relative; width:794px; height:1123px; box-sizing:border-box; padding:36px 42px 30px; background:#fff; color:#0f172a; font-family:\'Noto Sans Thai\', sans-serif; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden;"><div>' + pg.body + '</div><div>' + pg.foot + '<div style="text-align:right; font-size:10.5px; color:#94a3b8; margin-top:6px;">หน้า ' + (i + 1) + '/' + pages.length + '</div></div></div>'; }).join('');
+      document.body.appendChild(box);
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        await new Promise(function (r) { setTimeout(r, 250); });
+        var pdf = new jspdf.jsPDF('p', 'pt', 'a4'), els = box.querySelectorAll('.tcp-a4');
+        for (var n = 0; n < els.length; n++) {
+          pr.setProgress(50 + Math.round(n / els.length * 48), 'กำลังสร้างหน้า ' + (n + 1) + '/' + els.length);
+          var cv = await html2canvas(els[n], { scale: 1.6, backgroundColor: '#ffffff', logging: false, windowWidth: 794 });
+          if (n) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, 595.28, 841.89);
+        }
+        var fn = ('รายงานการเข้าเรียน ' + (S.subject.code || S.subject.name) + ' ' + S.subject.room + ' ' + rangeT).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf';
+        downloadBlob(pdf.output('blob'), fn);
+      } finally { box.remove(); }
+      return { ok: true };
+    }, { successLabel: 'ดาวน์โหลด PDF แล้ว' });
+  }
+  // ตัดกลางภาพเป็น 4:3 (html2canvas ไม่รองรับ object-fit)
+  function cropCover(url) {
+    return new Promise(function (res) {
+      if (!url) { res(''); return; } var im = new Image();
+      im.onload = function () { var W = 600, H = 450, c = document.createElement('canvas'); c.width = W; c.height = H; var r = Math.max(W / im.width, H / im.height), w = im.width * r, h = im.height * r; c.getContext('2d').drawImage(im, (W - w) / 2, (H - h) / 2, w, h); try { res(c.toDataURL('image/jpeg', 0.85)); } catch (e) { res(url); } };
+      im.onerror = function () { res(''); }; im.src = url;
+    });
   }
   // ---------- 2.00.3: รูปที่ต้องมี (โฮมรูม-จัดกิจกรรม / เขตพื้นที่ / สอนแทน) ----------
   function resizeImg(file) {
@@ -468,6 +622,7 @@
     if (st.page === 'subs') { if ((t = e.target.closest('[data-sub-occ]'))) openSubOcc(t.getAttribute('data-sub-occ'), t); return; }
     if ((t = e.target.closest('[data-sub]'))) { if (st.sub === t.getAttribute('data-sub')) return; st.sub = t.getAttribute('data-sub'); _occ = null; loadSub(); return; }
     if ((t = e.target.closest('[data-view]'))) { st.view = t.getAttribute('data-view'); render(); return; }
+    if (e.target.closest('[data-tc-pdf]')) { if (S && S.subject) openPdf(); return; }
     if ((t = e.target.closest('[data-occ]'))) { var k = t.getAttribute('data-occ').split('|'), o = occs().filter(function (x) { return x.date === k[0] && String(x.period) === k[1]; })[0]; if (o) openOcc(o); }
   });
   if (st.page === 'interns') tabsEl.innerHTML = pageTabs(); else if (st.page === 'att') mountAtt(); else boot(); // 'week' วาดใน boot() · 'interns' รอผล internMine

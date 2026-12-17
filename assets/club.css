@@ -246,3 +246,11 @@ td.tc-wk-e { background: var(--surface); }
 .cb-sumt td:nth-child(3), .cb-sumt th:nth-child(3) { text-align: left; }
 .cb-sumt th, .cb-sumt td { padding: 6px 6px; } .cb-sumt .tc-bar { width: 120px; max-width: none; } .cb-sumt .tc-pb { flex-wrap: nowrap; white-space: nowrap; }
 .cb-sumt .cb-st { flex-wrap: nowrap; } .cb-sumt .cb-st button { white-space: nowrap; }
+/* 2.53.1: วิชาที่สอน — ปุ่มและป็อปอัปส่งออก PDF */
+.cb-seg.tc-pdfb { background: #7c3aed; border-color: #7c3aed; color: #fff; display: inline-flex; align-items: center; gap: 6px; }
+.cb-seg.tc-pdfb:hover { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+.tcp-h { font-weight: 700; margin: 12px 0 4px; } .tcp-h small { font-weight: 400; color: var(--text-muted); font-size: .8rem; }
+.tcp-r { display: flex; gap: 8px; align-items: center; padding: 5px 0; cursor: pointer; font-weight: 400; } .tcp-r input { width: 18px; height: 18px; flex: none; margin: 0; }
+.tcp-n { display: grid; grid-template-columns: 1fr 76px 120px; gap: 8px; align-items: center; padding: 4px 0; }
+.tcp-n label { margin: 0; font-weight: 400; } .tcp-n input { text-align: center; padding: 6px; } .tcp-n small { color: var(--text-muted); font-size: .8rem; }
+@media (max-width: 520px) { .tcp-n { grid-template-columns: 1fr 70px; } .tcp-n small { grid-column: 1 / -1; margin-top: -4px; } }
