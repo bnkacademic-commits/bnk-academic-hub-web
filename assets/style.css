@@ -6432,3 +6432,12 @@ body.login-page .login-wrap { justify-content: center; }
 .fc-grp label, .fc-grp .fc-li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 14px; border-top: 1px solid var(--border); font-size: .92rem; }
 .fc-grp small { display: block; color: var(--text-muted); font-size: .82rem; }
 @media (max-width: 760px) { .fc-grid { grid-template-columns: 1fr; } .fc-sys { flex-wrap: wrap; } .fc-sys > .btn, .fc-sys > button { width: 100%; margin-left: 0; justify-content: center; } .fc-tbl .fc-dep { display: none; } }
+/* 2.54.1: โหลดข้อมูลไม่สำเร็จ (แทน "ไม่มีกำหนดการ") */
+.load-err { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; }
+.load-err > i { font-size: 20px; color: #dc2626; }
+.load-err > div { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.load-err > div span { font-size: .92em; color: #7f1d1d; word-break: break-word; }
+.load-err .btn { margin-left: auto; }
+[data-theme="dark"] .load-err { background: rgba(127, 29, 29, .25); border-color: rgba(248, 113, 113, .35); color: #fecaca; }
+[data-theme="dark"] .load-err > div span { color: #fca5a5; }
+[data-theme="dark"] .load-err > i { color: #f87171; }

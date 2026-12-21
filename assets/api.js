@@ -19,7 +19,7 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
 var WORKER_MIN_VERSION = '2.54.0';
-var APP_VERSION = '2.54.0.191226';
+var APP_VERSION = '2.54.1.211226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -36,7 +36,20 @@ var SESSION_ACTIVE_KEY = 'bnkah_last_active'; // เด้งออกอัต�
  * เผื่อไว้เฉยๆ ตั้งแต่ย้ายมาเป็น Cloudflare Worker แล้วโอกาสเกิดน้อยกว่าระบบเดิมมาก (Worker ไม่มี fallback
  * ที่ตอบข้อความธรรมดากลับมาแบบ Apps Script เดิมที่เคยเป็นต้นเหตุปัญหานี้)
  */
+// 2.54.1: เครื่องนี้ถูกนำออกจากระบบ (เกิน 3 เครื่อง / หมดอายุ / เปลี่ยนรหัสผ่าน) — แจ้งทันทีที่คำขอใดก็ตามเจอ
+// เดิมแจ้งเฉพาะตอนตรวจรอบถัดไป (ทุก 2 นาที) หน้าแรกจึงขึ้นว่างเหมือน "ไม่มีงาน" โดยไม่บอกสาเหตุ
+var _sessGoneShown = false;
+function _sessGoneCheck(err) {
+  if (!err || err.code !== 'SESSION_REPLACED' || _sessGoneShown) return;
+  if (!getToken()) return; // หน้าเข้าสู่ระบบ / ยังไม่ได้เข้าสู่ระบบ
+  _sessGoneShown = true;
+  try { stopSessionWatch(); } catch (e) { /* ข้าม */ }
+  showSessionReplacedModal(err.message);
+}
 async function apiCall(action, payload) {
+  try { return await _apiCall0(action, payload); } catch (err) { _sessGoneCheck(err); throw err; }
+}
+async function _apiCall0(action, payload) {
   if (!API_URL || API_URL.indexOf('PASTE_YOUR') === 0) {
     throw new Error('ยังไม่ได้ตั้งค่า API_URL ใน assets/api.js กรุณาใส่ Web App URL ก่อนใช้งาน');
   }
@@ -84,6 +97,8 @@ async function _apiSend(obj) {
       await new Promise(function (r) { setTimeout(r, 1500); });
       return await attempt(); // ลองซ้ำอีกครั้งเดียว ถ้ายัง error ก็ปล่อยให้ throw ออกไปตามปกติ
     }
+    // 2.54.1: เน็ตหลุด / เซิร์ฟเวอร์ไม่ตอบ — ข้อความภาษาไทยแทน "Failed to fetch"
+    if (e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String(e && e.message))) { var ne = new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ต แล้วลองใหม่'); ne.network = true; throw ne; }
     throw e;
   }
 }
@@ -291,10 +306,7 @@ function startSessionWatch() {
       applyTopBadges(r); // 1.75: ตัวเลขแดงบนกระดิ่ง
       syncSessionFlags(r && r.user); // 1.94: สิทธิ์ผู้รับผิดชอบ/แอดมินระบบที่เปลี่ยนระหว่างใช้งาน
     } catch (err) {
-      if (err && err.code === 'SESSION_REPLACED') {
-        stopSessionWatch();
-        showSessionReplacedModal(err.message);
-      }
+      if (err && err.code === 'SESSION_REPLACED') { _sessGoneCheck(err); } // 2.54.1: แสดงครั้งเดียว (apiCall แจ้งไปแล้วก็ไม่ซ้ำ)
     }
   };
   _sessionWatchHandle = setInterval(check, Number(window.__BNKAH_WATCH_MS) || SESSION_WATCH_INTERVAL_MS);

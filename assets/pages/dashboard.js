@@ -779,7 +779,8 @@
     var thaiDow = ['อา','จ','อ','พ','พฤ','ศ','ส'];
 
     async function loadCalendar() {
-      try { calState.events = await apiCall('teacherListCalendar', {}); } catch (err) { calState.events = []; }
+      calState.loadErr = null;
+      try { calState.events = await apiCall('teacherListCalendar', {}); } catch (err) { calState.events = []; calState.loadErr = err; } // 2.54.1: จำไว้แสดงแทน "ไม่มีกำหนดการ"
       var supSat = calState.events.filter(function (e) { return e.supervision === 'sat'; }); // 1.98.4: แบบความพึงพอใจพร้อมทำ — แสดงในการ์ดนิเทศเท่านั้น ไม่ลงปฏิทิน
       calState.events = calState.events.filter(function (e) { return e.supervision !== 'sat'; });
       setActPool(calState.events); // 1.96.4
@@ -1443,6 +1444,13 @@ cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันน
       upcoming = groupSeriesUpcoming(upcoming); // 1.92.4: งานส่งเป็นรอบ = แถวเดียว (รอบที่ใกล้ครบกำหนดที่สุด) + ปุ่มดูรอบทั้งหมด
       calUpState.all = upcoming; calUpState.now = now;
       var upcomingHeadingHtml = '<div class="cal-upcoming-heading"><i class="fas fa-bell ui-icon" aria-hidden="true"></i> กำหนดส่งงาน</div>';
+      if (calState.loadErr) { // 2.54.1: โหลดไม่สำเร็จ ≠ ไม่มีงาน
+        var le = calState.loadErr, gone = le && le.code === 'SESSION_REPLACED';
+        upcomingBox.innerHTML = upcomingHeadingHtml + '<div class="load-err" role="alert"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><b>' + (gone ? 'เครื่องนี้ออกจากระบบแล้ว' : 'โหลดข้อมูลไม่สำเร็จ') + '</b><span>' + escapeHtml(/failed to fetch|networkerror|load failed|network/i.test(String(le && le.message)) ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ — ตรวจอินเทอร์เน็ต แล้วกดลองใหม่' : String((le && le.message) || 'ตรวจการเชื่อมต่ออินเทอร์เน็ต')) + '</span></div>' +
+          (gone ? '<a class="btn btn-primary btn-sm" href="index.html"><i class="fa-solid fa-right-to-bracket ui-icon" aria-hidden="true"></i> เข้าสู่ระบบใหม่</a>' : '<button type="button" class="btn btn-primary btn-sm" id="calRetry"><i class="fa-solid fa-rotate-right ui-icon" aria-hidden="true"></i> ลองใหม่</button>') + '</div>';
+        var rb = document.getElementById('calRetry'); if (rb) rb.onclick = function () { rb.disabled = true; rb.innerHTML = '<i class="fa-solid fa-spinner fa-spin ui-icon" aria-hidden="true"></i> กำลังโหลด…'; loadCalendar(); };
+        return;
+      }
       if (upcoming.length === 0) {
         upcomingBox.innerHTML = upcomingHeadingHtml + '<div class="empty-state">' + (calGroup ? 'ไม่มีกำหนดการของ' + escapeHtml(calGroupLabel(calGroup)) + 'ในช่วงนี้' : 'ไม่มีกำหนดการในช่วงนี้') + '</div>';
         return;
