@@ -107,7 +107,8 @@
     var h = '<div class="ac-jst"><span class="ev-sp ' + st[0] + '">' + st[1] + '</span>' + (P.pc.self && P.pc.levels && P.pc.levels.length ? ' <small>รับ ' + P.pc.levels.map(function (l) { return 'ม.' + l; }).join(', ') + '</small>' : '') + (P.pc.self && P.pc.regTo ? ' <small>ปิดรับ ' + esc(thDT(P.pc.regTo)) + '</small>' : '') + '</div>';
     if (J.done) h += '<div class="ac-done">' + ic('fa-circle-check') + '<b>สมัครเข้าร่วมเรียบร้อย</b><div>' + esc(J.done) + '</div></div>';
     h += '<label class="l" for="acJR">' + (can ? 'สมัครเข้าร่วม / ' : '') + 'ตรวจสอบกลุ่มและฐานของฉัน — เลือกห้อง</label><select id="acJR"><option value="">' + (J.rooms ? '— เลือกห้อง —' : 'กำลังโหลด...') + '</option>' + (J.rooms || []).map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === J.room ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>';
-    if (J.room) h += J.names === null ? '<div class="pj-mut">กำลังโหลดรายชื่อ...</div>' : '<label class="l" for="acJN">เลือกชื่อ</label><select id="acJN"><option value="">— เลือกชื่อ —</option>' + J.names.map(function (n) { return '<option' + (n === J.sel ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+    if (J.room && J.typed && J.names !== null) h += '<label class="l" for="acJN">พิมพ์ชื่อ-สกุล ของคุณ</label><input type="text" id="acJN" maxlength="120" value="' + esc(J.sel) + '">'; // 2.54.0: โหมดพิมพ์ชื่อ
+    else if (J.room) h += J.names === null ? '<div class="pj-mut">กำลังโหลดรายชื่อ...</div>' : '<label class="l" for="acJN">เลือกชื่อ</label><select id="acJN"><option value="">— เลือกชื่อ —</option>' + J.names.map(function (n) { return '<option' + (n === J.sel ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
     h += '<div class="ac-jbtn">' + (can ? '<button type="button" class="ac-go" data-join' + (J.sel ? '' : ' disabled') + '>' + ic('fa-user-plus') + ' สมัครเข้าร่วม</button>' : '') + '<button type="button" class="ac-go alt" data-mine' + (J.sel ? '' : ' disabled') + '>' + ic('fa-magnifying-glass') + ' ดูของฉัน</button></div>';
     if (J.out) {
       var o = J.out;
@@ -122,7 +123,7 @@
   async function joinRooms() { if (J.rooms || !D || !D.ppl) return; try { J.rooms = (await apiCall('publicEvRooms', { evId: D.ev.id })).rooms; } catch (e) { J.rooms = []; } repaintJoin(); }
   root.addEventListener('change', async function (ev) {
     var t = ev.target;
-    if (t.id === 'acJR') { J.room = t.value; J.sel = ''; J.out = null; J.names = t.value ? null : []; repaintJoin(); if (!t.value) return; try { var r = await apiCall('publicEvRooms', { evId: D.ev.id, room: t.value }); J.names = r.names; } catch (e) { J.names = []; showToast(e.message, true); } repaintJoin(); return; }
+    if (t.id === 'acJR') { J.room = t.value; J.sel = ''; J.out = null; J.names = t.value ? null : []; repaintJoin(); if (!t.value) return; try { var r = await apiCall('publicEvRooms', { evId: D.ev.id, room: t.value }); J.names = r.names; J.typed = !!r.typed; } catch (e) { J.names = []; showToast(e.message, true); } repaintJoin(); return; }
     if (t.id === 'acJN') { J.sel = t.value; J.out = null; repaintJoin(); }
   });
   root.addEventListener('click', function (ev) { // 2.47.0: เปลี่ยนรูปผลงาน
@@ -218,7 +219,11 @@
     if (ref.room) {
       if (roomFull) h += '<div class="ac-closed" style="padding:12px 0 0">' + ic('fa-users-slash') + 'ห้อง ' + esc(rn) + ' สมัครครบ ' + it.quotaRoom + ' ' + unit(it) + ' แล้ว</div>';
       else {
-        h += '<label class="l">2. ' + (isTeamOf(it) ? 'เลือกสมาชิกในทีม (' + (it.teamMin === it.teamMax ? it.teamMin : it.teamMin + '–' + it.teamMax) + ' คน)' : 'เลือกชื่อของคุณ') + '</label>';
+        h += '<label class="l">2. ' + (ref.typed ? (isTeamOf(it) ? 'พิมพ์ชื่อสมาชิกในทีม (' + (it.teamMin === it.teamMax ? it.teamMin : it.teamMin + '–' + it.teamMax) + ' คน)' : 'พิมพ์ชื่อของคุณ') + '</label>' : '') + (ref.typed ? '' : (isTeamOf(it) ? 'เลือกสมาชิกในทีม (' + (it.teamMin === it.teamMax ? it.teamMin : it.teamMin + '–' + it.teamMax) + ' คน)' : 'เลือกชื่อของคุณ') + '</label>');
+        if (ref.typed && ref.names !== null) { // 2.54.0: โหมดพิมพ์ชื่อ (ปิดการเชื่อมต่อเว็บเช็คชื่อ)
+          var nIn = isTeamOf(it) ? it.teamMax : 1; ref.tn = ref.tn || [];
+          for (var ti = 0; ti < nIn; ti++) h += '<input type="text" class="ac-tn" data-tn="' + ti + '" maxlength="120" placeholder="' + (isTeamOf(it) ? 'ชื่อ-สกุล สมาชิกคนที่ ' + (ti + 1) + (ti >= it.teamMin ? ' (ไม่บังคับ)' : '') : 'พิมพ์ชื่อ-สกุล ของคุณ') + '" value="' + esc(ref.tn[ti] || '') + '" style="margin-bottom:6px">';
+        } else
         h += ref.names === null ? '<div class="pj-mut">กำลังโหลดรายชื่อ...</div>' : '<div class="ac-names">' + ref.names.map(function (n) {
           var t = taken[rn + '|' + n], on = ref.sel.indexOf(n) >= 0;
           return '<label class="ac-nm' + (t ? ' dis' : '') + '"><input type="' + (isTeamOf(it) ? 'checkbox' : 'radio') + '" name="acN" value="' + esc(n) + '"' + (on ? ' checked' : '') + (t ? ' disabled' : '') + '> <span>' + esc(n) + (t ? ' <small>สมัครแล้ว</small>' : '') + '</span></label>';
@@ -247,7 +252,7 @@
     if (t.id === 'acRoom') {
       REG.room = t.value; REG.sel = []; REG.names = t.value ? null : []; repaintReg();
       if (!t.value) return;
-      try { var r = await apiCall('publicEvRooms', { itemId: it.id, room: t.value }); if (REG.room === t.value) { REG.names = r.names; repaintReg(); } }
+      try { var r = await apiCall('publicEvRooms', { itemId: it.id, room: t.value }); if (REG.room === t.value) { REG.names = r.names; REG.typed = !!r.typed; REG.tn = []; repaintReg(); } }
       catch (e) { REG.names = []; showToast(e.message, true); repaintReg(); }
       return;
     }
@@ -260,6 +265,13 @@
     }
   });
   root.addEventListener('input', function (ev) {
+    if (ev.target.id === 'acJN' && ev.target.tagName === 'INPUT') { J.sel = ev.target.value.replace(/\s+/g, ' ').trim(); J.out = null; var jb = document.querySelector('[data-join]'); if (jb) jb.disabled = !J.sel; return; } // 2.54.0
+    if (ev.target.classList && ev.target.classList.contains('ac-tn')) { // 2.54.0
+      var itT = curItem(); REG.tn = REG.tn || []; REG.tn[+ev.target.getAttribute('data-tn')] = ev.target.value;
+      REG.sel = REG.tn.map(function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+      var goT = root.querySelector('[data-go]'); if (goT) goT.disabled = !REG.sel.length || (itT && isTeamOf(itT) && REG.sel.length < itT.teamMin);
+      return;
+    }
     var t = ev.target; if (!REG) return;
     if (t.id === 'acTeam') REG.team = t.value;
     if (t.hasAttribute('data-fi')) REG.ans[t.getAttribute('data-fi')] = t.value;

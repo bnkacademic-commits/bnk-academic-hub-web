@@ -1,0 +1,82 @@
+/* 2.54.0: สตูดิโอแนะแนว — ป้ายแสดงความยินดี */
+.gs-kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.gs-kpi > div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
+.gs-kpi b { display: block; font-size: 1.6rem; line-height: 1.2; } .gs-kpi span { color: var(--text-muted); font-size: .85rem; }
+.gs-kpi .ok { color: #16a34a; } .gs-kpi .bl { color: #2563eb; } .gs-kpi .wn { color: #d97706; }
+.gs-tb { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.gs-sp { flex: 1; }
+.gs-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.gs-chips.v { flex-direction: column; align-items: stretch; }
+.gs-chips button { border: 1.5px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+.gs-chips.v button { border-radius: 10px; text-align: left; }
+.gs-chips button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gs-tw { padding: 0; overflow-x: auto; }
+.gs-tbl { width: 100%; border-collapse: collapse; }
+.gs-tbl th, .gs-tbl td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.gs-tbl th { font-size: .82rem; color: var(--text-muted); background: var(--surface-2, rgba(0,0,0,.03)); }
+.gs-st { display: flex; gap: 10px; align-items: center; } .gs-st img, .gs-av { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2, #eee); display: grid; place-items: center; color: var(--text-muted); }
+.gs-st b { display: block; } .gs-st small { color: var(--text-muted); }
+.gs-act { white-space: nowrap; } .gs-act .btn { margin: 2px; }
+.gs-tag { display: inline-flex; gap: 5px; align-items: center; border-radius: 8px; padding: 3px 9px; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.gs-tag.ok { background: #dcfce7; color: #15803d; } .gs-tag.b { background: #dbeafe; color: #1d4ed8; } .gs-tag.o { background: var(--surface-2, #f1f5f9); color: var(--text-muted); } .gs-tag.w { background: #fef3c7; color: #b45309; }
+[data-theme="dark"] .gs-tag.ok { background: #14301f; color: #4ade80; } [data-theme="dark"] .gs-tag.b { background: #172a4a; color: #93c5fd; } [data-theme="dark"] .gs-tag.w { background: #3a2d0c; color: #fcd34d; }
+/* โอเวอร์เลย์เต็มจอ */
+.gs-ov { position: fixed; inset: 0; z-index: 90; background: var(--bg, #f5f5f7); display: flex; flex-direction: column; }
+.gs-bar { display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.gs-bar > b { font-size: 1.05rem; }
+.gs-x { width: 36px; height: 36px; border-radius: 50%; background: #ef4444; color: #fff; border: 0; display: grid; place-items: center; cursor: pointer; font-size: 1rem; margin-left: 4px; }
+.gs-body { flex: 1; overflow: auto; padding: 16px; }
+.gs-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gs-side label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; color: var(--text-muted); }
+.gs-side label.gs-ck, .gs-ck { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
+.gs-tools { display: flex; gap: 6px; } .gs-tools button { flex: 1; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px; font: inherit; font-size: .85rem; cursor: pointer; }
+.gs-tools button.on { border-color: var(--primary); background: var(--primary-light, #ede9fe); color: var(--primary); font-weight: 700; }
+/* ตัดพื้นหลัง */
+.gs-cut { display: grid; grid-template-columns: 1fr 1fr 270px; gap: 16px; align-items: start; }
+.gs-cv { min-width: 0; } .gs-cl { font-size: .85rem; color: var(--text-muted); margin-bottom: 6px; }
+.gs-orig { max-width: 100%; max-height: calc(100vh - 190px); border-radius: 12px; display: block; }
+.gs-chk { border-radius: 12px; overflow: hidden; display: inline-block; max-width: 100%; background-color: #fff; background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; }
+.gs-chk canvas { display: block; cursor: crosshair; }
+/* เทมเพลต */
+.gs-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.gs-tc { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.gs-th { border-radius: 8px; overflow: hidden; max-height: 300px; display: grid; place-items: center; } .gs-th canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.gs-tc small { color: var(--text-muted); } .gs-tca { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.gs-ed { display: grid; grid-template-columns: 250px 1fr 290px; gap: 14px; height: 100%; }
+.gs-lp, .gs-rp { display: flex; flex-direction: column; gap: 8px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.gs-lp label, .gs-rp label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--text-muted); }
+.gs-lp input[type=text], .gs-rp textarea, .gs-rp select, .gs-rp input[type=number] { width: 100%; }
+.gs-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.gs-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gs-adds, .gs-els { display: flex; flex-direction: column; gap: 5px; }
+.gs-adds button, .gs-els button, .gs-vars button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 9px; padding: 6px 10px; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.gs-els button.on { border-color: var(--primary); background: var(--primary-light, #ede9fe); color: var(--primary); }
+.gs-els small { color: var(--text-muted); }
+.gs-vars { display: flex; flex-wrap: wrap; gap: 4px; } .gs-vars button { padding: 3px 8px; font-size: .8rem; }
+.gs-stage { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow: auto; }
+.gs-paper { position: relative; box-shadow: 0 14px 40px rgba(0,0,0,.22); border-radius: 4px; overflow: hidden; flex: none; touch-action: none; }
+.gs-el { position: absolute; border: 2px dashed rgba(124,58,237,.85); background: rgba(124,58,237,.08); border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: move; overflow: hidden; user-select: none; }
+.gs-el.sel { border-style: solid; box-shadow: 0 0 0 3px rgba(124,58,237,.3); z-index: 5; }
+.gs-el > span:not(.gs-rh) { width: 100%; line-height: 1.3; white-space: pre-wrap; word-break: break-word; pointer-events: none; }
+.gs-el em { font-style: normal; font-size: .78rem; font-weight: 700; color: #5b21b6; background: rgba(255,255,255,.8); border-radius: 6px; padding: 2px 6px; pointer-events: none; text-align: center; }
+.gs-el img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+.gs-el.t-text { background: rgba(124,58,237,.04); }
+.gs-rh { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; background: #fff; border: 2px solid #7c3aed; border-radius: 3px; cursor: nwse-resize; }
+/* พรีวิว / สร้างป้าย */
+.gs-prev { display: flex; justify-content: center; align-items: flex-start; min-width: 0; }
+.gs-pc { max-width: 100%; max-height: calc(100vh - 110px); height: auto; box-shadow: 0 14px 40px rgba(0,0,0,.22); border-radius: 4px; display: block; }
+.gs-mk { display: grid; grid-template-columns: 1fr 280px; gap: 16px; align-items: start; }
+.gs-tip { background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 10px; font-size: .85rem; }
+[data-theme="dark"] .gs-tip { background: #3a2d0c; color: #fcd34d; }
+/* คลังโลโก้ */
+.gs-logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.gs-lg { display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+.gs-lgi { width: 54px; height: 54px; border-radius: 10px; background: #fff; display: grid; place-items: center; color: #94a3b8; flex: none; border: 1px solid var(--border); overflow: hidden; }
+.gs-lgi img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.gs-lgt { flex: 1; min-width: 0; } .gs-lgt b { display: block; overflow: hidden; text-overflow: ellipsis; } .gs-lgt small { color: var(--text-muted); }
+@media (max-width: 900px) {
+  .gs-kpi { grid-template-columns: 1fr 1fr; }
+  .gs-cut, .gs-mk, .gs-ed { grid-template-columns: 1fr; height: auto; }
+  .gs-pc { max-height: none; }
+}
+.gs-lp label.gs-ck, .gs-rp label.gs-ck { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }

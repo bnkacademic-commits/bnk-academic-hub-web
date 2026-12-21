@@ -130,9 +130,39 @@
       (gone.length ? '<p class="cb-mut" style="margin-top:8px"><i class="fa-solid fa-clock-rotate-left"></i> ออกจากชุมนุมแล้ว: ' + gone.map(function (m) { return esc(m.name) + ' (' + thD(String(m.removedAt).slice(0, 10)) + ')'; }).join(' · ') + '</p>' : '') + '</div>';
     setBody(h);
   }
+  // 2.54.0: โหมดพิมพ์ชื่อ — บรรทัดละ 1 คน: ชื่อ-สกุล [Tab/,] ชั้น/ห้อง (คัดลอก 2 คอลัมน์จาก Excel ได้)
+  function parseTyped(txt) {
+    return String(txt || '').split(/\r?\n/).map(function (l) {
+      var c = l.split(/\t|,|\s{2,}/).map(function (x) { return x.trim(); }).filter(Boolean); if (!c.length) return null;
+      var room = '', name = c[0];
+      if (c.length > 1) room = c[c.length - 1]; else { var m = /^(.*?)\s+(ม\.?\s*[1-6]\s*\/\s*\d{1,2})$/.exec(name); if (m) { name = m[1]; room = m[2]; } }
+      return { name: name.replace(/\s+/g, ' '), room: room };
+    }).filter(Boolean);
+  }
+  function openAddTyped() {
+    modal('เพิ่มนักเรียนเข้าชุมนุม', '<p class="cb-mut" style="margin-top:0"><i class="fa-solid fa-keyboard"></i> โหมดพิมพ์ชื่อ — พิมพ์หรือวางรายชื่อ บรรทัดละ 1 คน · คัดลอก 2 คอลัมน์ (ชื่อ-สกุล | ชั้น/ห้อง) จาก Excel มาวางได้เลย</p>' +
+      '<textarea id="cbTyped" rows="9" style="width:100%" placeholder="เด็กชายภูมิ แก้วดี&#9;ม.1/4&#10;เด็กหญิงณิชา คำมี&#9;ม.2/1"></textarea><p class="cb-mut" id="cbTypedN">ยังไม่มีรายชื่อ</p>',
+      '<button type="button" class="btn btn-success" data-add-ok><i class="fa-solid fa-user-plus"></i> เพิ่มนักเรียน</button>');
+    var ta = document.getElementById('cbTyped');
+    ta.oninput = function () { var L = parseTyped(ta.value), noRoom = L.filter(function (x) { return !x.room; }).length; document.getElementById('cbTypedN').innerHTML = L.length ? 'ตรวจพบ <b>' + L.length + '</b> คน' + (noRoom ? ' · ไม่มีชั้น/ห้อง ' + noRoom + ' คน (เพิ่มได้)' : '') : 'ยังไม่มีรายชื่อ'; };
+    document.getElementById('cbModalActions').onclick = async function (e) {
+      if (!e.target.closest('[data-add-ok]')) return;
+      var L = parseTyped(ta.value); if (!L.length) { showToast('ยังไม่มีรายชื่อ', true); return; }
+      var res = await withProgress('กำลังเพิ่มนักเรียน', function () { return apiCall('clubMembersAdd', { clubId: D.club.id, typed: L }); }, { successLabel: 'เพิ่มนักเรียนแล้ว' });
+      if (!res.ok) return;
+      if (res.data.conflicts && res.data.conflicts.length) {
+        if (!res.data.canMove) { showToast('มีนักเรียนอยู่ชุมนุมอื่นแล้ว ' + res.data.conflicts.length + ' คน — ติดต่อแอดมินงานชุมนุม', true); return; }
+        if (!(await askConfirm('นักเรียนต่อไปนี้อยู่ชุมนุมอื่นแล้ว ย้ายมาชุมนุมนี้?\n' + res.data.conflicts.map(function (c) { return c.name + ' อยู่ชุมนุม ' + c.club; }).join('\n'), 'ย้ายนักเรียน'))) return;
+        var r2 = await withProgress('กำลังย้ายนักเรียน', function () { return apiCall('clubMembersAdd', { clubId: D.club.id, typed: L, move: true }); }, { successLabel: 'ย้ายและเพิ่มนักเรียนแล้ว' });
+        if (!r2.ok) return;
+      }
+      closeModal(); await reloadClub(); renderTabs(true);
+    };
+  }
   async function openAddStudents() {
     var stop = lazyLoad();
     var r; try { r = await apiCall('clubStudents', { clubId: D.club.id }); } catch (e) { stop(); showToast(e.message, true); return; } stop();
+    if (r.typed) return openAddTyped(); // 2.54.0: ปิดการเชื่อมต่อเว็บเช็คชื่อ = พิมพ์ / วางรายชื่อเอง
     var map = r.map || {}, mine = {}; activeMembers().forEach(function (m) { mine[m.id] = 1; });
     var all = r.students.filter(function (s) { return !mine[s.id]; });
     var a = st.add; a.pick = {};

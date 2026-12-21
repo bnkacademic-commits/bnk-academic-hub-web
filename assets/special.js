@@ -43,10 +43,24 @@
     body.innerHTML = '<div class="sp-bar"><div class="sp-flt">' + F.map(function (f) { return '<button type="button" data-sp-f="' + f[0] + '" class="' + (st.f === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>' +
       '<div class="sp-act"><a class="btn btn-secondary btn-sm" href="' + esc(pubUrl()) + '" target="_blank" rel="noopener">' + ic('globe') + ' หน้าสาธารณะ</a>' +
       (B.canAdmin ? '<button type="button" class="btn btn-primary btn-sm" data-sp-new>' + ic('plus') + ' เพิ่มโครงการ</button>' : '') + '</div></div>' +
-      (!B.linked ? '<div class="sp-warn">' + ic('link-slash') + ' ยังไม่ได้เชื่อมเว็บเช็คชื่อ — รายชื่อนักเรียน ครู และตารางเรียนจะยังไม่ขึ้น</div>' : '') +
+      (!B.linked ? '<div class="sp-warn">' + ic('keyboard') + ' โหมดพิมพ์ชื่อ — ไม่ได้เชื่อมเว็บเช็คชื่อ รายชื่อนักเรียนใช้ที่วางเอง · ครูและตารางเรียนจากเว็บเช็คชื่อจะไม่ขึ้น' + (B.canAdmin ? ' <button type="button" class="btn btn-secondary btn-sm" data-sp-roster>' + ic('paste') + ' รายชื่อนักเรียน</button>' : '') + '</div>' : '') +
       (L.length ? '<div class="sp-grid">' + L.map(card).join('') + '</div>' : '<div class="card sp-empty">' + ic('school-flag') + '<p>' + (B.list.length ? 'ไม่มีโครงการในตัวกรองนี้' : 'ยังไม่มีโครงการห้องเรียนพิเศษ' + (B.canAdmin ? ' — กด "เพิ่มโครงการ" เพื่อเริ่ม' : '')) + '</p></div>');
   }
 
+  // ---------- 2.54.0: รายชื่อนักเรียน (โหมดพิมพ์ชื่อ) ----------
+  async function rosterModal() {
+    var R; try { R = await apiCall('spRosterGet', {}); } catch (e) { showToast(e.message, true); return; }
+    var cur = R.list.map(function (x) { var m = /^m(\d)_(\d+)$/.exec(x.roomId) || []; return 'ม.' + m[1] + '/' + m[2] + '\t' + (x.no || '') + '\t' + x.name + '\t' + (/^tx/.test(x.code) ? '' : x.code); }).join('\n');
+    openModal('รายชื่อนักเรียน ปีการศึกษา ' + esc(R.year), '<p class="sp-mut" style="margin-top:0">' + ic('keyboard') + ' คัดลอกจาก Excel 3–4 คอลัมน์: <b>ห้อง</b> (เช่น ม.1/1) · <b>เลขที่</b> · <b>ชื่อ-สกุล</b> · รหัสนักเรียน (ไม่บังคับ) · วางทับรายชื่อเดิมทั้งหมด</p><textarea id="spRos" rows="12" style="width:100%;font-size:.9rem">' + esc(cur) + '</textarea><p class="sp-mut" id="spRosN">มีอยู่ ' + R.list.length + ' คน</p>',
+      '<button type="button" class="btn btn-success" id="spRosOk">' + ic('check') + ' บันทึกรายชื่อ</button>');
+    var ta = document.getElementById('spRos');
+    function rows() { return ta.value.split(/\r?\n/).map(function (l) { var c = l.split('\t').map(function (x) { return x.trim(); }); if (c.length < 3) c = l.trim().split(/\s{2,}|,/).map(function (x) { return x.trim(); }); return c.length >= 3 ? { room: c[0], no: c[1], name: c[2], code: c[3] || '' } : null; }).filter(function (x) { return x && x.name; }); }
+    ta.oninput = function () { document.getElementById('spRosN').textContent = 'ตรวจพบ ' + rows().length + ' คน'; };
+    document.getElementById('spRosOk').onclick = async function () {
+      var r = await withProgress('กำลังบันทึกรายชื่อ', function () { return apiCall('spRosterSave', { rows: rows() }); }, { successLabel: 'บันทึกรายชื่อแล้ว' });
+      if (r.ok) { closeModal(); showToast('บันทึก ' + r.data.n + ' คน'); }
+    };
+  }
   // ---------- รายละเอียด ----------
   async function openProg(id) {
     st.id = id; st.tab = st.tab || 'ov'; P = {}; ED = null; PE = null;
@@ -484,6 +498,7 @@
     if ((t = e.target.closest('[data-sp-f]'))) { st.f = t.getAttribute('data-sp-f'); renderList(); return; }
     if ((t = e.target.closest('[data-sp-open]'))) { st.tab = 'ov'; openProg(t.getAttribute('data-sp-open')); return; }
     if (e.target.closest('[data-sp-back]')) { renderList(); return; }
+    if (e.target.closest('[data-sp-roster]')) { rosterModal(); return; } // 2.54.0
     if ((t = e.target.closest('[data-sp-tab]'))) { if (st.tab === 'info') sync(); if (st.tab === 'pub') peSync(); st.tab = t.getAttribute('data-sp-tab'); body.querySelectorAll('[data-sp-tab]').forEach(function (b) { b.classList.toggle('on', b === t); }); showTab(); return; }
     if (e.target.closest('[data-sp-new]')) {
       openModal('เพิ่มโครงการห้องเรียนพิเศษ', '<div class="sp-fg"><label>ชื่อโครงการ<input id="spNewName" maxlength="80" placeholder="เช่น ห้องเรียนพิเศษวิทยาศาสตร์ - คณิตศาสตร์"></label><label>ชื่อย่อ<input id="spNewShort" maxlength="24" placeholder="เช่น วิทย์-คณิต"></label>' +

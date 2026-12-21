@@ -599,7 +599,7 @@ MANUAL_TOPICS.push({
     'ใบลา: ผู้บังคับบัญชา 1 = รองฯ กลุ่มบริหารงานบุคคล · ผู้บังคับบัญชา 2 = ผู้อำนวยการ · ผู้ตรวจสอบสถิติพิมพ์ในตั้งค่าหน้าแจ้งลา',
     'ช่องชื่อที่เคยพิมพ์ไว้ (ข้อมูลหัวกระดาษ ผอ. / ตั้งค่าใบลา) จะถูกใช้เป็นผู้ลงนามแทน — ลบให้ว่างเพื่อใช้ชื่อจากบัญชี']
 });
-var MANUAL_SLOT = { special: 'special', plan: 'plan', homemenu: 'settings', attweekly: 'teach', guidance: 'guide', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', loginwait: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttver: 'timetable', ttexport: 'timetable', ttmid: 'timetable', curr: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
+var MANUAL_SLOT = { special: 'special', plan: 'plan', homemenu: 'settings', attweekly: 'teach', guidance: 'guide', gstudio: 'guide', featctl: 'settings', quota: 'home', care: 'care', managers: 'settings', start: '_first', sidenav: '_first', search: '_first', internhome: '_first', mobile: '_first', teach: 'teach', mentor: 'interns', club: 'club', supervision: 'supervision', internadmin: 'settings', devices: '_last', loginwait: '_last', home: 'home', submit: 'home', manualcheck: 'home', schoolcal: 'schoolcal', portfolio: 'home', exec: 'home', memo: 'memo', summary: 'summary', announce: 'announce', attimes: 'announce', ttver: 'timetable', ttexport: 'timetable', ttmid: 'timetable', curr: 'timetable', students: 'students', signers: 'settings', reports: 'announce',
   directory: 'directory', orders: 'orders', certs: 'certs', certstudio: 'certs', qrshare: 'events', evlook: 'events', evjudge: 'events', gallery: 'gallery', bell: '_last', report: '_last', tips: '_last' };
 // 2.34.4: คู่มือ 3 เล่ม — เว็บส่งงาน (hub) · เว็บเช็คชื่อ (att) · BNK Care Center (care) · หัวข้อที่ไม่มี book = เว็บส่งงาน
 var MANUAL_BOOKS = [
@@ -788,6 +788,30 @@ MANUAL_TOPICS.push({
     { img: 'guidance-photo', cap: 'นักเรียนขอเปลี่ยนรูป (2.12.7)', steps: ['คำขอเปลี่ยนรูป — กด "อนุมัติ" แล้วนักเรียนอัปรูปใหม่ได้ (รูปใหม่กลับมารอตรวจ) · "ไม่อนุมัติ" = ใช้รูปเดิม', 'ข้อมูลที่ตรวจผ่านแล้ว (มีแค่คำขอเปลี่ยนรูป) ไม่มีปุ่ม "ผ่าน" — ยังกด แก้ / ส่งกลับ ได้'] }
   ],
   tips: ['นักเรียนที่ "รอผล" (ยังไม่ยืนยันสิทธิ์) อัปเดตผลเองได้แม้ครูตรวจแล้ว — เพิ่มสถาบัน / เลือกที่ยืนยันสิทธิ์ แล้วข้อมูลกลับมารอครูตรวจอีกครั้ง (2.12.7)', 'รูปนักเรียน: ส่งแล้วนักเรียนเปลี่ยนเองไม่ได้ — นักเรียนกด "ขอเปลี่ยนรูป" → ครูกด อนุมัติ / ไม่อนุมัติ ในแท็บ รอตรวจ / แก้ไข · รูปไม่ผ่าน กด "ลบรูป (ให้อัปใหม่)" นักเรียนจะเห็นข้อความให้อัปรูปใหม่ (2.12.7)', 'โรงเรียนนายร้อย / พยาบาล / ทหาร / ตำรวจ — เลือก "มหาวิทยาลัย / สถาบัน" แล้วใส่ชื่อโรงเรียนนั้นในช่องสถาบัน (สรุปจะนับตามชื่อสถาบัน)', 'ปิด "ข้อมูลใหม่ต้องรอตรวจ" = นักเรียนแก้ได้ตลอดช่วงที่เปิดรับ', 'ครูแก้แทนได้เสมอ (บันทึกแล้วถือว่าผ่านการตรวจ) — ในหน้าแก้เลือกประเภท รอบ และยืนยันสิทธิ์/รอผลได้เหมือนนักเรียน', 'Super Admin เลือกผู้ดูแลงานแนะแนวที่ ตั้งค่าระบบ → จัดการผู้ดูแล → แนะแนว']
+});
+MANUAL_TOPICS.push({
+  id: 'gstudio', group: 'common', title: 'สตูดิโอแนะแนว · ป้ายแสดงความยินดี', icon: 'fa-wand-magic-sparkles', roles: 'tsea', need: function (s) { return !!s.guide; },
+  lead: '2.54.0 — แท็บ "สตูดิโอ" ในหน้าแนะแนว (เฉพาะครูที่ดูแลหน้าแนะแนว): ทำป้ายแสดงความยินดีจากรูปที่นักเรียนส่งมา ทีละคนหรือรวมกลุ่ม',
+  figs: [],
+  tips: ['เทมเพลต: เลือกขนาด (จัตุรัส · แนวตั้งโพสต์ · สตอรี่ · แนวนอน · A4 แนวตั้ง/แนวนอน) · อัปภาพพื้นหลังจาก Canva · ลากช่องรูปนักเรียน โลโก้มหาวิทยาลัย ข้อความ รูปภาพ วางตำแหน่งเอง',
+    'ตัวแปรในข้อความ: {ชื่อ} {ห้อง} {เลขที่} {มหาวิทยาลัย} {คณะ} {สาขา} {รอบ} {ปีการศึกษา} {กลุ่ม} · ข้อความยาวเกินช่องจะย่อให้พอดีเอง',
+    'ตัดพื้นหลัง: กดเองทีละคน · ครั้งแรกเครื่องจะดาวน์โหลดตัวช่วยตัดภาพประมาณ 44MB (ครั้งต่อไปไม่ต้องโหลดอีก) · ภาพประมวลผลในเครื่องของครูเท่านั้น ไม่ส่งไปที่อื่น · แปรงลบ/คืนส่วนที่ผิด · เพิ่มขอบสติ๊กเกอร์ได้',
+    'ทำป้าย: เลือกนักเรียน → เลือกเทมเพลต → ปรับรูปเฉพาะคน → "บันทึกป้าย" = เก็บไฟล์ลง Drive และสถานะเป็น "มีป้ายแล้ว" · ทำหลายคนพร้อมกันได้',
+    'มีป้ายที่ทำจากที่อื่นแล้ว: กด "อัปป้ายที่ทำแล้ว" เพื่อเก็บไว้ในระบบ',
+    'แบบรวมกลุ่ม: ติ๊ก "ใช้สำหรับแบบรวมกลุ่ม" ในเทมเพลต แล้วจัดกลุ่มตามมหาวิทยาลัย คณะ ห้อง รอบ หรือทุกคน · เลือกจำนวนคนต่อภาพ · ดาวน์โหลดทุกกลุ่มเป็น zip',
+    'คลังโลโก้มหาวิทยาลัย: อัปโลโก้ครั้งเดียว ป้ายของมหาวิทยาลัยนั้นจะใส่โลโก้ให้เอง',
+    'หน้าจอโทรศัพท์เล็กเกินไปสำหรับการออกแบบเทมเพลต แนะนำให้ใช้แท็บเล็ตหรือคอมพิวเตอร์']
+});
+MANUAL_TOPICS.push({
+  id: 'featctl', group: 'staff', title: 'ควบคุมฟีเจอร์ (เปิด/ปิดรายหน้า)', icon: 'fa-toggle-on', roles: 'a', need: function () { return true; },
+  lead: '2.54.0 — ตั้งค่าระบบ › แท็บ "ควบคุมฟีเจอร์" (เฉพาะผู้ดูแลระบบสูงสุด)',
+  figs: [],
+  tips: ['ปิดการเชื่อมต่อเว็บเช็คชื่อ / Care Center: ระบบจะแสดงหน้าที่ได้รับผลกระทบ แยกเป็น "ปิดไปด้วย" · "เปลี่ยนเป็นพิมพ์ชื่อเอง" · "ใช้ได้บางส่วน" แล้วกดปิดพร้อมกันได้เลย จะได้ไม่มีหน้าที่ขึ้น error',
+    'สถานะรายหน้า: เปิด · อ่านอย่างเดียว (ดูได้ แต่เพิ่ม/แก้/ลบไม่ได้) · ปิด · หน้าที่ปิดเลือกได้ว่าจะ "แสดงว่าปิดใช้" ในเมนู หรือ "ซ่อน" ไปเลย',
+    'ผู้ดูแลระบบสูงสุดยังเปิดและใช้ทุกหน้าได้เสมอ เพื่อตรวจสอบหรือพัฒนาต่อ',
+    'โหมดพิมพ์ชื่อ: คลังเกียรติบัตร กิจกรรมโรงเรียน ชุมนุม ห้องเรียนพิเศษ แนะแนว ใช้ชื่อที่พิมพ์หรือวางจาก Excel แทนการดึงจากเว็บเช็คชื่อ',
+    'เชื่อมต่อกลับ: กดเชื่อมต่อใหม่ และเลือกเปิดหน้าที่ปิดไว้กลับมาได้ · ข้อมูลเดิมไม่หาย',
+    'ข้อความประกาศ: ใส่ข้อความแสดงบนหน้าแรกของทุกคนได้']
 });
 MANUAL_TOPICS.push({
   id: 'homemenu', group: 'staff', title: 'จัดเมนูทั้งหมดในหน้าแรก', icon: 'fa-grip', roles: 'a',

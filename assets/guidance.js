@@ -35,6 +35,7 @@
     var t = [['list', 'fa-list', 'ผลการศึกษาต่อ']];
     if (M()) { var n = pending().length; t.push(['review', 'fa-clipboard-check', 'รอตรวจ / แก้ไข' + (n ? ' <span class="gd-badge">' + n + '</span>' : '')]); }
     t.push(['sum', 'fa-chart-column', 'สรุป']);
+    if (M()) { t.push(['studio', 'fa-wand-magic-sparkles', 'สตูดิโอ']); t.push(['roster', 'fa-address-book', 'รายชื่อ ม.6']); } // 2.54.0
     if (M()) t.push(['cfg', 'fa-gear', 'ตั้งค่า']);
     if (!t.some(function (x) { return x[0] === st.tab; })) st.tab = 'list';
     tabsEl.innerHTML = '<div class="gd-tools"><label><i class="fa-solid fa-calendar"></i> ปีการศึกษา <select id="gdYear">' + B.years.map(function (y) { return '<option value="' + y + '"' + (y === B.year ? ' selected' : '') + '>' + y + (y === B.curYear ? ' (ปัจจุบัน)' : '') + '</option>'; }).join('') + '</select></label>' + (B.role === 'a' ? '<span class="gd-mut">ครูที่ปรึกษา — เห็นเฉพาะห้องของตัวเอง</span>' : B.role === 'v' ? '<span class="gd-mut">ดูได้อย่างเดียว</span>' : '') + '</div>' +
@@ -43,7 +44,29 @@
   }
   tabsEl.addEventListener('click', function (e) { var b = e.target.closest('[data-gd-tab]'); if (b) { st.tab = b.getAttribute('data-gd-tab'); renderTabs(); } });
   tabsEl.addEventListener('change', function (e) { if (e.target.id === 'gdYear') { st.year = e.target.value; st.open = {}; boot(); } });
-  function show() { ({ list: renderList, review: renderReview, sum: renderSum, cfg: renderCfg })[st.tab](); }
+  function show() { ({ list: renderList, review: renderReview, sum: renderSum, cfg: renderCfg, roster: renderRoster, studio: renderStudio })[st.tab](); }
+  // ---------- 2.54.0: รายชื่อ ม.6 (ใช้เมื่อปิดการเชื่อมต่อเว็บเช็คชื่อ) ----------
+  async function renderRoster() {
+    body.innerHTML = '<div class="loading">กำลังโหลด...</div>';
+    var R; try { R = await apiCall('guideRosterGet', { year: B.year }); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; return; }
+    var cur = R.list.map(function (x) { var m = /^m6_(\d+)$/.exec(x.roomId) || []; return '6/' + (m[1] || '') + '\t' + (x.no || '') + '\t' + x.name + '\t' + (x.code || ''); }).join('\n');
+    body.innerHTML = '<div class="card"><h3 style="margin-top:0">' + ic('fa-address-book') + ' รายชื่อนักเรียน ม.6 · ปีการศึกษา ' + esc(R.year) + '</h3>' +
+      (R.linked ? '<p class="gd-mut">' + ic('fa-link') + ' ตอนนี้เชื่อมต่อเว็บเช็คชื่ออยู่ — รายชื่อดึงจากเว็บเช็คชื่ออัตโนมัติ (รายชื่อที่วางที่นี่ใช้เมื่อปิดการเชื่อมต่อ)</p>' :
+        R.manual ? '<p class="gd-mut">' + ic('fa-keyboard') + ' โหมดพิมพ์ชื่อ — นักเรียนเลือกห้อง → ชื่อ จากรายชื่อด้านล่าง</p>' : '<p class="gd-mut">' + ic('fa-keyboard') + ' โหมดพิมพ์ชื่อ — ยังไม่ได้วางรายชื่อ นักเรียนจะพิมพ์ชื่อ ห้อง เลขที่ เองในแบบรายงาน (มีแล้ว ' + R.list.length + ' คน)</p>') +
+      '<p class="gd-mut">คัดลอกจาก Excel 3–4 คอลัมน์: <b>ห้อง</b> (เช่น 6/1) · <b>เลขที่</b> · <b>ชื่อ-สกุล</b> · รหัสนักเรียน (ไม่บังคับ) · บันทึกแล้วแทนที่รายชื่อเดิมทั้งหมด · ลบให้ว่างแล้วบันทึก = กลับไปให้นักเรียนพิมพ์ชื่อเอง</p>' +
+      '<textarea id="gdRos" rows="14" style="width:100%;font-size:.9rem">' + esc(cur) + '</textarea><div style="display:flex;gap:8px;align-items:center;margin-top:8px"><span class="gd-mut" id="gdRosN">' + R.list.length + ' คน</span><span style="flex:1"></span><button type="button" class="btn btn-success" id="gdRosOk">' + ic('fa-check') + ' บันทึกรายชื่อ</button></div></div>';
+    var ta = document.getElementById('gdRos');
+    function rows() { return ta.value.split(/\r?\n/).map(function (l) { var c = l.split('\t').map(function (x) { return x.trim(); }); if (c.length < 3) c = l.trim().split(/\s{2,}|,/).map(function (x) { return x.trim(); }); return c.length >= 3 ? { room: c[0], no: c[1], name: c[2], code: c[3] || '' } : null; }).filter(function (x) { return x && x.name; }); }
+    ta.oninput = function () { document.getElementById('gdRosN').textContent = 'ตรวจพบ ' + rows().length + ' คน'; };
+    document.getElementById('gdRosOk').onclick = async function () {
+      var r = await withProgress('กำลังบันทึกรายชื่อ', function () { return apiCall('guideRosterSave', { rows: rows() }); }, { successLabel: 'บันทึกรายชื่อแล้ว' });
+      if (r.ok) { showToast('บันทึก ' + r.data.n + ' คน'); boot(); }
+    };
+  }
+  function renderStudio() {
+    if (!window.GStudio) { body.innerHTML = '<div class="card">' + err('โหลดสตูดิโอไม่สำเร็จ — รีเฟรชหน้าแล้วลองใหม่') + '</div>'; return; }
+    window.GStudio.mount(body, { year: B.year, list: B.list, consentOn: B.consentOn !== false, reload: boot });
+  }
 
   // ---------- ตัวช่วยแสดงผล ----------
   function conf(x) { return (x.entries || []).filter(function (e) { return e.confirmed; })[0] || null; }

@@ -275,6 +275,7 @@
       var rooms = r.rooms.filter(function (x) { return !it.levels.length || it.levels.indexOf(x.id.charAt(1)) >= 0; });
       rs.innerHTML = '<option value="">— เลือกห้อง —</option>' + rooms.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('');
       if (!r.rooms.length) nb.innerHTML = '<div class="pj-mut">ไม่พบรายชื่อนักเรียนจากเว็บเช็คชื่อ</div>';
+      else if (r.typed) nb.innerHTML = '<div class="pj-mut">เลือกห้อง แล้วพิมพ์ชื่อ (โหมดพิมพ์ชื่อ)</div>';
     } catch (e) { rs.innerHTML = '<option value="">โหลดไม่ได้</option>'; nb.innerHTML = err(e.message); }
     var taken = {}; CUR.regs.forEach(function (g) { if (g.itemId === it.id && !g.out) g.members.forEach(function (x) { taken[x.r + '|' + x.n] = 1; }); });
     rs.addEventListener('change', async function () {
@@ -282,6 +283,7 @@
       nb.innerHTML = '<div class="pj-mut">กำลังโหลด...</div>';
       try {
         var r = await apiCall('evRoster', { room: rs.value }), typ = it.kind === 'team' ? 'checkbox' : 'radio';
+        if (r.typed) { nb.innerHTML = '<textarea id="evATy" rows="' + (it.kind === 'team' ? 4 : 2) + '" style="width:100%" placeholder="พิมพ์ชื่อ-สกุล บรรทัดละ 1 คน"></textarea><div class="pj-mut">โหมดพิมพ์ชื่อ — ปิดการเชื่อมต่อเว็บเช็คชื่อแล้ว</div>'; return; } // 2.54.0
         nb.innerHTML = r.names.length ? r.names.map(function (n) { var t = taken[rs.value + '|' + n]; return '<label class="ev-nm' + (t ? ' dis' : '') + '"><input type="' + typ + '" name="evAn" value="' + esc(n) + '"' + (t ? ' disabled' : '') + '> ' + esc(n) + (t ? ' <small>(สมัครแล้ว)</small>' : '') + '</label>'; }).join('') : '<div class="pj-mut">ห้องนี้ไม่มีรายชื่อ</div>';
       } catch (e) { nb.innerHTML = err(e.message); }
     });
@@ -289,6 +291,7 @@
       if (ev.target.closest('[data-x]') || ev.target === m) return close();
       if (!ev.target.closest('[data-asave]')) return;
       var names = Array.prototype.map.call(m.querySelectorAll('input[name="evAn"]:checked'), function (x) { return x.value; }), ans = {};
+      var ty = m.querySelector('#evATy'); if (ty) names = ty.value.split(/\r?\n/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean); // 2.54.0
       m.querySelectorAll('[data-af]').forEach(function (x) { ans[x.getAttribute('data-af')] = x.value; });
       var tn = m.querySelector('#evAT');
       var r = await withProgress('กำลังเพิ่มชื่อ', function () { return apiCall('evRegAdd', { itemId: it.id, room: rs.value, names: names, team: tn ? tn.value : '', answers: ans }); }, { successLabel: 'เพิ่มชื่อแล้ว' });
@@ -1068,12 +1071,13 @@
     try { var r = await apiCall('evRoster', {}); rs.innerHTML = '<option value="">— เลือกห้อง —</option>' + r.rooms.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join(''); } catch (e) { nb.innerHTML = err(e.message); }
     rs.addEventListener('change', async function () {
       if (!rs.value) return; nb.innerHTML = '<div class="pj-mut">กำลังโหลด...</div>';
-      try { var r2 = await apiCall('evRoster', { room: rs.value }); nb.innerHTML = r2.names.map(function (n) { var h = have[rs.value + '|' + n]; return '<label class="ev-nm' + (h ? ' dis' : '') + '"><input type="checkbox" value="' + esc(n) + '"' + (h ? ' disabled' : '') + '> ' + esc(n) + (h ? ' <small>(อยู่ในค่ายแล้ว)</small>' : '') + '</label>'; }).join(''); } catch (e) { nb.innerHTML = err(e.message); }
+      try { var r2 = await apiCall('evRoster', { room: rs.value }); if (r2.typed) { nb.innerHTML = '<textarea id="rNTy" rows="5" style="width:100%" placeholder="พิมพ์ชื่อ-สกุล บรรทัดละ 1 คน (วางจาก Excel ได้)"></textarea>'; return; } nb.innerHTML = r2.names.map(function (n) { var h = have[rs.value + '|' + n]; return '<label class="ev-nm' + (h ? ' dis' : '') + '"><input type="checkbox" value="' + esc(n) + '"' + (h ? ' disabled' : '') + '> ' + esc(n) + (h ? ' <small>(อยู่ในค่ายแล้ว)</small>' : '') + '</label>'; }).join(''); } catch (e) { nb.innerHTML = err(e.message); }
     });
     m.addEventListener('click', async function (ev) {
       if (ev.target.closest('[data-x]') || ev.target === m) return close();
       if (!ev.target.closest('[data-ok]')) return;
       var add = Array.prototype.filter.call(nb.querySelectorAll('input:checked'), function () { return true; }).map(function (x) { return { room: rs.value, name: x.value }; });
+      var tyN = nb.querySelector('#rNTy'); if (tyN) add = tyN.value.split(/\r?\n/).map(function (x) { return x.split('\t')[0].replace(/\s+/g, ' ').trim(); }).filter(Boolean).map(function (n) { return { room: rs.value, name: n }; }); // 2.54.0
       if (!add.length) { showToast('ยังไม่ได้เลือกนักเรียน', true); return; }
       var r3 = await withProgress('กำลังเพิ่ม', function () { return apiCall('evCampPeople', { id: CUR.ev.id, add: add }); }, { successLabel: 'เพิ่มแล้ว' });
       if (r3.ok) { CUR = r3.data; add.forEach(function (x) { have[x.room + '|' + x.name] = 1; }); rs.dispatchEvent(new Event('change')); paintCamp(); }

@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.53.0';
-var APP_VERSION = '2.53.1.171226';
+var WORKER_MIN_VERSION = '2.54.0';
+var APP_VERSION = '2.54.0.191226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -1539,6 +1539,37 @@ function applyMemoFeatureVisibility(st) {
 
 // 1.98.1: เปิด/ปิดระบบนิเทศการสอน (settings.supEnabled) — จำไว้ใน localStorage ให้เมนูไม่กระพริบ
 try { if (localStorage.getItem('bnkah_sup_off') === '1') document.documentElement.classList.add('sup-off'); } catch (e) { /* ข้าม */ }
+// ---------- 2.54.0: ควบคุมฟีเจอร์ (ตั้งค่าระบบ › ควบคุมฟีเจอร์) ----------
+// สถานะรายหน้า: on / ro (อ่านอย่างเดียว) / off (+ offMode: show = แสดงว่าปิดใช้ · hide = ซ่อน) · Super Admin เห็นและใช้ได้เสมอ
+var FEAT_PAGES = { teach: 'teach.html', substitute: 'substitute.html', reqtime: 'reqtime.html', students: 'students.html', timetable: 'timetable.html', certs: 'certs.html', events: 'events.html', club: 'club.html', special: 'special.html', guide: 'guidance.html', interns: 'interns.html', supervision: 'supervision.html', care: 'care.html', memo: 'memo.html', plan: 'plan.html', leave: 'leave.html', orders: 'orders.html', gallery: 'gallery.html' };
+var FEAT_NAV = { judge: 'events' };
+function featState(st, key) { var f = st && st.feat; return (f && f.pages && f.pages[key]) || 'on'; }
+function featKeyOfPage(activePage) { if (FEAT_NAV[activePage]) return FEAT_NAV[activePage]; return FEAT_PAGES[activePage] ? activePage : ''; }
+function featTyped(st) { return !!(st && st.feat && st.feat.att === false); } // ปิดเว็บเช็คชื่อ = โหมดพิมพ์ชื่อ
+function applyFeatures(st, activePage) {
+  var f = st && st.feat; if (!f) return;
+  var s = getSession() || {}, sa = s.role === 'admin' && !s.hasHub, css = '';
+  Object.keys(FEAT_PAGES).forEach(function (k) {
+    var v = featState(st, k), sel = 'a[href="' + FEAT_PAGES[k] + '"]';
+    if (v === 'off' && f.offMode && f.offMode[k] === 'hide' && !sa) css += sel + '{display:none!important}';
+    else if (v === 'off') css += sel + '{opacity:.55}' + sel + ' .sidenav-label::after{content:" · ปิดใช้";font-weight:600;font-size:.82em;color:#dc2626}';
+    else if (v === 'ro') css += sel + ' .sidenav-label::after{content:" · อ่านอย่างเดียว";font-weight:600;font-size:.78em;color:#b45309}';
+  });
+  var tag = document.getElementById('featCss');
+  if (!tag) { tag = document.createElement('style'); tag.id = 'featCss'; document.head.appendChild(tag); }
+  tag.textContent = css;
+  var box = document.querySelector('.container') || document.querySelector('main');
+  if (!box || document.getElementById('featBanner')) return;
+  var k = featKeyOfPage(activePage), v = k ? featState(st, k) : 'on', h = '';
+  if (k && v === 'off' && !sa) {
+    box.innerHTML = '<div class="card feat-closed" id="featBanner"><div class="feat-ci"><i class="fa-solid fa-power-off" aria-hidden="true"></i></div><h2>หน้านี้ปิดใช้งานแล้ว</h2><p>ผู้ดูแลระบบปิดหน้านี้ไว้ · ข้อมูลเดิมยังเก็บไว้ครบ</p>' + (f.banner ? '<p class="feat-bn">' + escapeHtml(f.banner) + '</p>' : '') + '<a class="btn btn-primary" href="' + homePageFor(s) + '"><i class="fa-solid fa-house" aria-hidden="true"></i> กลับหน้าแรก</a></div>';
+    return;
+  }
+  if (k && v !== 'on') h = '<div class="feat-banner ' + v + '" id="featBanner"><i class="fa-solid ' + (v === 'ro' ? 'fa-eye' : 'fa-power-off') + '" aria-hidden="true"></i><span>' + (v === 'ro' ? 'หน้านี้เปิดแบบ <b>อ่านอย่างเดียว</b> — ดูข้อมูลเดิมได้ แต่เพิ่ม แก้ไข หรือลบไม่ได้' + (sa ? ' (ผู้ดูแลระบบยังแก้ได้)' : '') : '<b>หน้านี้ปิดใช้งานอยู่</b> — เฉพาะผู้ดูแลระบบที่เห็นหน้านี้') + '</span>' + (sa ? '<a href="settings.html#feat">ควบคุมฟีเจอร์</a>' : '') + '</div>';
+  else if (k && featTyped(st) && /^(certs|events|club|special|guide)$/.test(k)) h = '<div class="feat-banner info" id="featBanner"><i class="fa-solid fa-keyboard" aria-hidden="true"></i><span><b>โหมดพิมพ์ชื่อ</b> — ปิดการเชื่อมต่อเว็บเช็คชื่อแล้ว พิมพ์ชื่อนักเรียนเอง หรือวางรายชื่อจาก Excel</span></div>';
+  else if (f.banner && /^(dashboard|overview|executive|intern)$/.test(activePage || '')) h = '<div class="feat-banner info" id="featBanner"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><span>' + escapeHtml(f.banner) + '</span></div>';
+  if (h) box.insertAdjacentHTML('afterbegin', h);
+}
 function applySupVisibility(st) {
   var off = !!(st && st.supEnabled === false);
   try { if (off) localStorage.setItem('bnkah_sup_off', '1'); else localStorage.removeItem('bnkah_sup_off'); } catch (e) { /* ข้าม */ }
@@ -2408,6 +2439,7 @@ function mountChrome(activePage) {
       // 1.48.121026: Super Admin ปิด "จัดทำบันทึกข้อความ" -> ซ่อนเมนู/ปุ่ม/แท็บที่เกี่ยวข้อง และพาออกจากหน้า memo.html
       applyMemoFeatureVisibility(st);
       applySupVisibility(st); // 1.98.1: ปิดระบบนิเทศ = ซ่อนเมนู
+      applyFeatures(st, activePage); // 2.54.0: ควบคุมฟีเจอร์
       if (st && st.memoEnabled === false && activePage === 'memo' && !(getSession() || {}).memo) location.replace(homePageFor(session)); // 2.33.0: Super Admin เข้าได้เสมอ
     });
 

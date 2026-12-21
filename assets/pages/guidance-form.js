@@ -20,11 +20,26 @@
     }
     // ---------- เลือกตัวเอง ----------
     function renderPick() {
+      if (B.typed) return renderTyped(); // 2.54.0: โหมดพิมพ์ชื่อ
       main.innerHTML = '<div class="gf-card"><div class="gf-step"><i>1</i>เลือกห้อง</div><select id="gfRoom"><option value="">— เลือกห้อง —</option>' + B.rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === room ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>' +
         '<div class="gf-step"><i>2</i>พิมพ์ชื่อของตัวเอง</div><div id="gfName"></div>' +
         (B.verifyCode ? '<div class="gf-step"><i>3</i>รหัสนักเรียน</div><input id="gfCode" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="เลขประจำตัวนักเรียน" value="' + esc(code) + '">' : '') +
         '<button class="gf-btn" id="gfGo" disabled>ถัดไป</button><div class="gf-err" id="gfErr"></div></div>';
       paintName(); paintGo();
+    }
+    // 2.54.0: โหมดพิมพ์ชื่อ — ยังไม่มีรายชื่อ ม.6 ในระบบ นักเรียนพิมพ์ชื่อ ห้อง เลขที่ เอง (ชื่อ+ห้องเดิม = คนเดิม แก้ข้อมูลต่อได้)
+    function renderTyped() {
+      main.innerHTML = '<div class="gf-card"><div class="gf-step"><i>1</i>เลือกห้อง</div><select id="gfTRoom"><option value="">— เลือกห้อง —</option>' + B.rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === room ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>' +
+        '<div class="gf-step"><i>2</i>ชื่อ-สกุล (มีคำนำหน้า)</div><input id="gfTName" maxlength="120" autocomplete="name" placeholder="เช่น นางสาวกานต์ธิดา บุญมา">' +
+        '<div class="gf-step"><i>3</i>เลขที่</div><input id="gfTNo" inputmode="numeric" maxlength="3" placeholder="เลขที่">' +
+        '<p class="gf-mut" style="margin:6px 0 0">ครั้งต่อไปพิมพ์ชื่อและห้องให้เหมือนเดิม เพื่อแก้ไขข้อมูลของตัวเอง</p><button class="gf-btn" id="gfTGo">ถัดไป</button><div class="gf-err" id="gfErr"></div></div>';
+      document.getElementById('gfTGo').onclick = async function () {
+        var g = this, rm = document.getElementById('gfTRoom').value, nm = document.getElementById('gfTName').value.trim(), no = document.getElementById('gfTNo').value.trim();
+        if (!rm) { err('กรุณาเลือกห้อง'); return; } if (nm.replace(/\s/g, '').length < 4) { err('กรุณาพิมพ์ชื่อ-สกุล ให้ครบ'); return; }
+        g.disabled = true; g.textContent = 'กำลังตรวจสอบ…'; err(''); room = rm;
+        try { var d = await apiCall('publicGuideJoin', { roomId: rm, name: nm, no: no }); T = d.ticket; me = d.student; setForm(d.mine); show(); window.scrollTo(0, 0); }
+        catch (e) { err(e.message); g.disabled = false; g.textContent = 'ถัดไป'; }
+      };
     }
     function paintName() {
       var b = document.getElementById('gfName'); if (!b) return;
