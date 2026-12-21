@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.53.1.171226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.54.0.191226"></script>
 <title>ตั้งค่าระบบ — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.53.1.171226" />
+<link rel="stylesheet" href="assets/style.css?v=2.54.0.191226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.53.1.171226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.54.0.191226"></script>
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -63,6 +63,7 @@
       <button class="tab-btn memo-feature" data-tab="deptinfo"><i class="fa-solid fa-sitemap" aria-hidden="true"></i> ข้อมูลกลุ่มบริหารงาน</button>
       <button class="tab-btn super-admin-only" data-tab="accounts"><i class="fa-solid fa-users-gear" aria-hidden="true"></i> จัดการบัญชี</button>
       <button class="tab-btn super-admin-only" data-tab="extlinks"><i class="fa-solid fa-globe" aria-hidden="true"></i> เว็บไซต์โรงเรียน</button>
+      <button class="tab-btn super-admin-only" data-tab="feat"><i class="fa-solid fa-toggle-on" aria-hidden="true"></i> ควบคุมฟีเจอร์</button><!-- 2.54.0 -->
       <button class="tab-btn super-admin-only" data-tab="managers"><i class="fa-solid fa-user-shield" aria-hidden="true"></i> จัดการผู้ดูแล</button>
       <button class="tab-btn super-admin-only" data-tab="log"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> ประวัติการส่งงานและลบงาน</button>
       <button class="tab-btn" data-tab="systemlog"><i class="fa-solid fa-scroll" aria-hidden="true"></i> ประวัติระบบ</button>
@@ -706,6 +707,7 @@
 
     <!-- 1.98.1: นิเทศการสอน — เปิด/ปิดระบบ + สิทธิ์รายคน (จัดการ / ดูผล) -->
     <!-- 2.02.4: จัดการผู้ดูแล — รวมผู้ดูแลของแต่ละงาน (นิเทศ · ชุมนุม · คลังรูปภาพ · การแจ้งลา/ไปราชการ) ไว้ที่เดียว (เฉพาะผู้ดูแลระบบสูงสุด) -->
+    <div class="tab-panel super-admin-only" id="tab-feat"></div><!-- 2.54.0: assets/feat.js -->
     <div class="tab-panel super-admin-only" id="tab-managers">
       <p class="hint" style="margin:0 0 12px">ผู้ดูแลระบบสูงสุดเป็นผู้ดูแลทุกงานอยู่แล้ว · เพิ่มคนอื่นจากรายชื่อในระบบ แล้วกดบันทึกของแต่ละกล่อง</p>
       <div class="card">
@@ -1509,10 +1511,11 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.53.1.171226"></script>
-  <script src="assets/gallery.js?v=2.53.1.171226"></script>
-  <script src="assets/telegram.js?v=2.53.1.171226"></script>
-<script src="assets/pages/settings.js?v=2.53.1.171226"></script>
-  <script src="assets/pages/acad.js?v=2.53.1.171226"></script>
+  <script src="assets/api.js?v=2.54.0.191226"></script>
+  <script src="assets/gallery.js?v=2.54.0.191226"></script>
+  <script src="assets/telegram.js?v=2.54.0.191226"></script>
+<script src="assets/pages/settings.js?v=2.54.0.191226"></script>
+  <script src="assets/pages/acad.js?v=2.54.0.191226"></script>
+  <script src="assets/feat.js?v=2.54.0.191226"></script>
 </body>
 </html>
