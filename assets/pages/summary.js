@@ -6,7 +6,8 @@
     var _tabLoaded = {};
     var tabLoaders = {
       all: function () { return loadData(); },
-      byassignment: function () { return loadAssignmentSummary(); }
+      byassignment: function () { return loadAssignmentSummary(); },
+      history: function () { return loadHistory(); } // 2.54.3
     };
     function loadTabIfNeeded(tabKey) {
       if (_tabLoaded[tabKey]) return;
@@ -27,6 +28,82 @@
 
     var allSubs = [];
     var allUsers = [];
+    // ---------- 2.54.3: ประวัติการส่งงาน — ใครส่งงานอะไร เมื่อไร ----------
+    // ใช้ข้อมูลชุดเดียวกับแท็บ "ทั้งหมด" (adminListAllSubmissions ปีปัจจุบัน — เห็นเฉพาะงานที่บัญชีนั้นเข้าถึง) ไม่เรียก Worker เพิ่ม
+    // ไฟล์ของครูคนเดียวกัน งานเดียวกัน ส่งห่างกันไม่เกิน 10 นาที = การส่ง 1 ครั้ง
+    // "ส่งใหม่" = อัปโหลดทับไฟล์เดิม หรือเคยส่งงานนี้ (ปี/ภาคเรียน/รอบเดียวกัน) มาก่อนแล้ว
+    var HX_PAGE = 50, hxShown = HX_PAGE, hxEvents = [];
+    var HX_DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'], HX_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    function hxDayKey(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function hxDayLabel(d) {
+      var today = new Date(), y = new Date(); y.setDate(y.getDate() - 1);
+      var base = HX_DOW[d.getDay()] + ' ' + d.getDate() + ' ' + HX_MON[d.getMonth()] + ' ' + (d.getFullYear() + 543);
+      return hxDayKey(d) === hxDayKey(today) ? 'วันนี้ · ' + base : hxDayKey(d) === hxDayKey(y) ? 'เมื่อวาน · ' + base : base;
+    }
+    function hxBuild(rows) {
+      var byUserJob = {};
+      rows.slice().sort(function (a, b) { return String(a.uploadedAt).localeCompare(String(b.uploadedAt)); }).forEach(function (s) {
+        var k = s.teacherId + '|' + (s.categoryId || s.categoryName) + '|' + s.academicYear + '|' + s.semester + '|' + (s.eventId || '');
+        var list = byUserJob[k] || (byUserJob[k] = []), last = list[list.length - 1], t = new Date(s.uploadedAt).getTime();
+        if (last && t - last.t1 <= 10 * 60 * 1000) { last.files.push(s); last.t1 = t; if (s.replaced) last.again = true; return; }
+        list.push({ files: [s], t0: t, t1: t, again: !!s.replaced || list.length > 0, s: s });
+      });
+      var ev = [];
+      Object.keys(byUserJob).forEach(function (k) { ev = ev.concat(byUserJob[k]); });
+      return ev.sort(function (a, b) { return b.t1 - a.t1; });
+    }
+    async function loadHistory() {
+      var wrap = document.getElementById('hxWrap');
+      try {
+        await ensureTerm();
+        var y = String((curTerm && curTerm.year) || '');
+        var res = await Promise.all([subCache.get(y), allUsers.length ? Promise.resolve(null) : apiCall('adminListUsers', {})]);
+        if (res[1]) allUsers = res[1].filter(function (u) { return u.role === 'teacher' || u.hasHub; });
+        hxEvents = hxBuild(res[0].items || []);
+        var gs = {}; allUsers.forEach(function (u) { if (u.subjectGroup) gs[u.subjectGroup] = 1; });
+        var gSel = document.getElementById('hxGroup'), cur = gSel.value;
+        gSel.innerHTML = '<option value="">ทุกกลุ่มสาระ</option>' + Object.keys(gs).sort(function (a, b) { return a.localeCompare(b, 'th'); }).map(function (g) { return '<option value="' + escapeHtml(g) + '">' + escapeHtml(g) + '</option>'; }).join('');
+        gSel.value = cur;
+        hxShown = HX_PAGE; renderHistory();
+      } catch (err) { wrap.innerHTML = '<div class="error-box">' + escapeHtml(err.message) + '</div>'; }
+    }
+    function renderHistory() {
+      var wrap = document.getElementById('hxWrap'); if (!wrap) return;
+      var q = document.getElementById('hxSearch').value.trim().toLowerCase(), rg = document.getElementById('hxRange').value, grp = document.getElementById('hxGroup').value;
+      var sg = {}; allUsers.forEach(function (u) { sg[u.id] = u.subjectGroup || ''; });
+      var from = 0;
+      if (rg !== 'term') { var d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - (Number(rg) - 1)); from = d0.getTime(); }
+      var list = hxEvents.filter(function (e) {
+        var s = e.s;
+        if (rg === 'term') { if (!curTerm || String(s.academicYear) !== String(curTerm.year) || String(s.semester) !== String(curTerm.semester)) return false; }
+        else if (e.t1 < from) return false;
+        if (grp && sg[s.teacherId] !== grp) return false;
+        if (q && (String(s.teacherName) + ' ' + String(s.categoryName) + ' ' + e.files.map(function (f) { return f.title || f.fileName || ''; }).join(' ')).toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+      var rgLabel = document.getElementById('hxRange').selectedOptions[0].textContent;
+      var people = {}; list.forEach(function (e) { people[e.s.teacherId] = 1; });
+      if (!list.length) { wrap.innerHTML = '<div class="hx-sum">' + escapeHtml(rgLabel) + '</div><div class="empty-state">ยังไม่มีการส่งงาน' + (q || grp ? 'ที่ตรงกับตัวกรอง' : 'ในช่วงนี้') + '</div>'; return; }
+      var html = '<div class="hx-sum">' + escapeHtml(rgLabel) + ' · ส่งงาน ' + list.length + ' ครั้ง · ครู ' + Object.keys(people).length + ' คน</div>', lastDay = '';
+      list.slice(0, hxShown).forEach(function (e) {
+        var s = e.s, d = new Date(e.t1), dk = hxDayKey(d);
+        if (dk !== lastDay) { html += '<div class="hx-day">' + hxDayLabel(d) + '</div>'; lastDay = dk; }
+        var nm = String(s.teacherName || ''), ini = nm.replace(/^(นางสาว|นาง|นาย|ว่าที่ร้อยตรี|ว่าที่ ร\.ต\.|ดร\.)\s*/, '').charAt(0) || '?';
+        var f0 = e.files[0], ttl = f0.title || f0.fileName || '', more = e.files.length > 1 ? ' และอีก ' + (e.files.length - 1) + ' ไฟล์' : '';
+        var term = s.semester === 'summer' ? 'ภาคฤดูร้อน' : 'ภาคเรียนที่ ' + s.semester;
+        html += '<div class="hx-row"><div class="hx-t">' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="hx-av" aria-hidden="true">' + escapeHtml(ini) + '</div>' +
+          '<div class="hx-b"><div><b>' + escapeHtml(nm) + '</b> ' + (e.again ? '<span class="hx-again">ส่งใหม่</span>' : 'ส่ง') + ' <span class="hx-ty">' + categoryDotHtml(categoryColorMap[s.categoryId]) + escapeHtml(s.categoryName || '') + '</span></div>' +
+          '<div class="hx-s">' + escapeHtml(ttl) + escapeHtml(more) + ' · ' + term + '/' + escapeHtml(s.academicYear) + (sg[s.teacherId] ? ' · ' + escapeHtml(sg[s.teacherId]) : '') + '</div></div></div>';
+      });
+      if (list.length > hxShown) html += '<div class="hx-more"><button type="button" class="btn btn-ghost btn-sm" id="hxMore"><i class="fa-solid fa-chevron-down ui-icon" aria-hidden="true"></i> ดูเพิ่มเติม (เหลือ ' + (list.length - hxShown) + ')</button></div>';
+      wrap.innerHTML = html;
+      var mb = document.getElementById('hxMore'); if (mb) mb.onclick = function () { hxShown += HX_PAGE; renderHistory(); };
+    }
+    ['hxSearch', 'hxRange', 'hxGroup'].forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      el.addEventListener(id === 'hxSearch' ? 'input' : 'change', function () { hxShown = HX_PAGE; renderHistory(); });
+    });
+
     // { categoryId: color } — ใช้แสดงจุดสีหน้าชื่อประเภทงานในตาราง/การ์ดของหน้านี้ (ตั้งแต่ V9.7)
     // ใช้ calendarListWorkCategories แทน adminListWorkCategories เพราะหน้านี้เข้าได้ทั้ง Super Admin และเจ้าหน้าที่ฝ่ายวิชาการ
     // (adminListWorkCategories จำกัดเฉพาะ Super Admin เท่านั้น ใช้ตรงนี้จะพังสำหรับบัญชีเจ้าหน้าที่)
@@ -1244,6 +1321,7 @@
       var activeBtn = document.querySelector('.tab-btn.active');
       var activeTabKey = activeBtn ? activeBtn.getAttribute('data-tab') : 'all';
       resetSettingsCache();
+      subCache.clear(); // 2.54.3: แท็บประวัติใช้ข้อมูลชุดเดียวกับ "ทั้งหมด"
       _tabLoaded = {}; // เคลียร์สถานะทุกแท็บ ให้แท็บอื่นที่เคยเปิดไปแล้วโหลดข้อมูลใหม่ตอนสลับกลับไปดูอีกครั้ง
       return Promise.all([applyBranding(), loadTabIfNeeded(activeTabKey), refreshCategoryColors()]);
     };

@@ -6441,3 +6441,19 @@ body.login-page .login-wrap { justify-content: center; }
 [data-theme="dark"] .load-err { background: rgba(127, 29, 29, .25); border-color: rgba(248, 113, 113, .35); color: #fecaca; }
 [data-theme="dark"] .load-err > div span { color: #fca5a5; }
 [data-theme="dark"] .load-err > i { color: #f87171; }
+/* 2.54.3: สรุปการส่งงาน › ประวัติการส่งงาน */
+.hx-sum { color: var(--muted, #64748b); margin: 6px 0 4px; font-size: .95em; }
+.hx-day { margin: 16px 0 4px; font-weight: 700; font-size: .95em; color: var(--muted, #64748b); }
+.hx-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 4px; border-bottom: 1px solid var(--border, #e2e8f0); }
+.hx-t { width: 44px; flex: none; color: var(--muted, #64748b); font-variant-numeric: tabular-nums; padding-top: 6px; }
+.hx-av { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #ede9fe; color: #6d28d9; font-weight: 700; }
+.hx-b { flex: 1; min-width: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.hx-ty { color: #7c3aed; font-weight: 700; }
+.hx-again { display: inline-block; padding: 0 8px; border-radius: 999px; background: #ffedd5; color: #c2410c; font-weight: 700; font-size: .88em; }
+.hx-s { color: var(--muted, #64748b); font-size: .92em; }
+.hx-more { text-align: center; margin-top: 12px; }
+:root[data-theme="dark"] .hx-av { background: rgba(124, 58, 237, .25); color: #c4b5fd; }
+:root[data-theme="dark"] .hx-ty { color: #c4b5fd; }
+:root[data-theme="dark"] .hx-again { background: rgba(234, 88, 12, .2); color: #fdba74; }
+:root[data-theme="dark"] .hx-row { border-color: rgba(148, 163, 184, .2); }
+@media (max-width: 560px) { .hx-row { gap: 8px; } .hx-t { width: 40px; font-size: .9em; } .hx-av { width: 30px; height: 30px; } }
