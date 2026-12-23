@@ -19,7 +19,7 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
 var WORKER_MIN_VERSION = '2.54.2';
-var APP_VERSION = '2.54.3.231226';
+var APP_VERSION = '2.54.4.231226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -2204,6 +2204,55 @@ var NAV_FAV_KEY = 'bnkah_navfav', NAV_FAV_MAX = 6, _snLinks = null, _snActive = 
 function getNavFav() { try { var v = JSON.parse(localStorage.getItem(NAV_FAV_KEY) || '[]'); return Array.isArray(v) ? v.slice(0, NAV_FAV_MAX) : []; } catch (e) { return []; } }
 function storeNavFav(list) { try { localStorage.setItem(NAV_FAV_KEY, JSON.stringify((list || []).slice(0, NAV_FAV_MAX))); } catch (e) { /* ไม่เป็นไร */ } }
 function setNavFav(list) { storeNavFav(list); reorderSideNav(); try { if (getToken()) apiCall('setMyNavFav', { list: list }).catch(function () {}); } catch (e) { /* ข้าม */ } }
+// 2.54.4: จำว่ายุบกลุ่มไหนไว้ (ต่อเครื่อง)
+var NAV_GC_KEY = 'bnkah_nav_gc';
+function _navGroupClosed() { try { var v = JSON.parse(localStorage.getItem(NAV_GC_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function _navGroupSet(key, closed) {
+  var v = _navGroupClosed().filter(function (k) { return k !== key; }); if (closed) v.push(key);
+  try { localStorage.setItem(NAV_GC_KEY, JSON.stringify(v.slice(-30))); } catch (e) { /* ไม่เป็นไร */ }
+}
+// 2.54.4: ย่อเมนู (แถบไอคอน) — กด/ชี้ไอคอนกลุ่ม = เด้งรายการในกลุ่มออกมาข้าง ๆ
+function bindSideNavGroups(aside) {
+  var fly = null, hideT = null, showT = null, flyKey = '';
+  function railMode() { return !aside.classList.contains('is-open') && !_navIsMobile(); }
+  function closeFly() { clearTimeout(hideT); clearTimeout(showT); if (fly) { fly.remove(); fly = null; flyKey = ''; } aside.querySelectorAll('.sn-grp.fly-on').forEach(function (g) { g.classList.remove('fly-on'); }); }
+  function openFly(g) {
+    var key = g.getAttribute('data-gk'); if (fly && flyKey === key) return;
+    closeFly();
+    var gp = g.querySelector('.sn-gp'), r = gp.getBoundingClientRect();
+    fly = document.createElement('div'); fly.className = 'sn-fly no-print'; fly.setAttribute('role', 'menu'); flyKey = key;
+    fly.innerHTML = '<div class="sn-fly-h">' + gp.querySelector('.sidenav-icon').innerHTML + '<span>' + escapeHtml(gp.title) + '</span></div><div class="sn-fly-l"></div>';
+    var l = fly.querySelector('.sn-fly-l');
+    g.querySelectorAll('.sn-gl > a.sidenav-item').forEach(function (a) {
+      var c = document.createElement('a'); c.href = a.href; c.className = 'sn-fly-i' + (a.classList.contains('active') ? ' active' : ''); c.setAttribute('role', 'menuitem');
+      if (a.classList.contains('active')) c.setAttribute('aria-current', 'page');
+      c.innerHTML = a.querySelector('.sidenav-icon').innerHTML + '<span>' + escapeHtml(a.title) + '</span>'; l.appendChild(c);
+    });
+    document.body.appendChild(fly); g.classList.add('fly-on');
+    var top = Math.max(8, Math.min(r.top - 6, window.innerHeight - fly.offsetHeight - 8));
+    fly.style.top = top + 'px'; fly.style.left = (aside.getBoundingClientRect().right + 8) + 'px';
+    fly.addEventListener('mouseenter', function () { clearTimeout(hideT); });
+    fly.addEventListener('mouseleave', function () { hideT = setTimeout(closeFly, 250); });
+  }
+  aside.addEventListener('click', function (e) {
+    var gp = e.target.closest('.sn-gp'); if (!gp) return;
+    e.preventDefault(); var g = gp.parentNode;
+    if (railMode()) { if (fly && flyKey === g.getAttribute('data-gk')) closeFly(); else openFly(g); return; }
+    var closed = !g.classList.contains('closed'); g.classList.toggle('closed', closed); gp.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    _navGroupSet(g.getAttribute('data-gk'), closed);
+  });
+  aside.addEventListener('mouseover', function (e) {
+    if (!railMode() || !window.matchMedia('(hover: hover)').matches) return;
+    var gp = e.target.closest('.sn-gp'); clearTimeout(hideT);
+    if (gp) { clearTimeout(showT); showT = setTimeout(function () { openFly(gp.parentNode); }, 120); }
+  });
+  aside.addEventListener('mouseleave', function () { clearTimeout(showT); hideT = setTimeout(closeFly, 250); });
+  document.addEventListener('click', function (e) { if (fly && !fly.contains(e.target) && !e.target.closest('.sn-gp')) closeFly(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeFly(); });
+  window.addEventListener('resize', closeFly);
+  aside.addEventListener('scroll', closeFly);
+  return closeFly;
+}
 function sideNavGroups() {
   var s = _settingsCache && !_settingsCache.__fallback ? _settingsCache : cachedBrand();
   try { return homeMenuConf(s || {}).groups || []; } catch (e) { return []; }
@@ -2218,17 +2267,27 @@ function sideNavListHtml() {
       '<span class="sidenav-icon">' + icon(l.icon, 19) + '</span><span class="sidenav-label">' + escapeHtml(l.label) + '</span>' +
       (k !== 'home' && k !== 'settings' ? '<span class="sn-star" role="button" tabindex="0" data-nav-star="' + escapeHtml(k) + '" title="' + (f ? 'เลิกปักหมุด' : 'ปักหมุดเป็นรายการโปรด') + '" aria-label="' + (f ? 'เลิกปักหมุด ' : 'ปักหมุด ') + escapeHtml(l.label) + '"><i class="fa-solid fa-star" aria-hidden="true"></i></span><span class="sn-more" role="button" tabindex="0" data-nav-more="' + escapeHtml(k) + '" aria-label="ตัวเลือกเมนู ' + escapeHtml(l.label) + '"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></span>' : '') + '</a>';
   }
-  function head(t, c, cls) { return '<div class="sn-gh' + (cls ? ' ' + cls : '') + '" style="--gc:' + escapeHtml(c || '#94a3b8') + '"><span class="sn-dot"></span><span class="sidenav-label">' + t + '</span></div>'; }
+  // 2.54.4: เมนูแบบ YouTube — หัวกลุ่ม = ปุ่ม (ไอคอน + ชื่อ + ลูกศร) กดยุบ/ขยาย · รายการในกลุ่มมีเส้นเชื่อม · ย่อเมนู = ไอคอนกลุ่ม + เมนูเด้ง
+  var gClosed = _navGroupClosed();
+  function grp(key, name, ic, c, itemsHtml, cls) {
+    var hasAct = itemsHtml.indexOf(' active') !== -1, closed = !hasAct && gClosed.indexOf(key) !== -1;
+    var short = String(name).replace(/<[^>]*>/g, '').replace(/^งาน/, '').replace(/\s*\/\s*/g, '/').trim();
+    return '<div class="sn-grp' + (cls ? ' ' + cls : '') + (closed ? ' closed' : '') + (hasAct ? ' has-act' : '') + '" data-gk="' + escapeHtml(key) + '" style="--gc:' + escapeHtml(c || '#94a3b8') + '">' +
+      '<button type="button" class="sn-gp" aria-expanded="' + (closed ? 'false' : 'true') + '" title="' + escapeHtml(String(name).replace(/<[^>]*>/g, '').trim()) + '">' +
+      '<span class="sidenav-icon"><i class="fa-solid fa-' + escapeHtml(ic || 'folder') + ' ui-icon" style="font-size:18px" aria-hidden="true"></i></span>' +
+      '<span class="sidenav-label">' + name + '</span><span class="sn-gs" aria-hidden="true">' + escapeHtml(short) + '</span>' +
+      '<i class="fa-solid fa-chevron-up sn-gc" aria-hidden="true"></i></button><div class="sn-gl">' + itemsHtml + '</div></div>';
+  }
   var used = { home: 1, settings: 1 }, h = by.home ? item('home') : '';
-  if (fav.length) h += '<div class="sn-fav">' + head('<i class="fa-solid fa-star" aria-hidden="true"></i> รายการโปรด', '#f59e0b', 'fav') + fav.map(function (k) { return item(k, ' in-fav" draggable="true'); }).join('') + '</div>';
+  if (fav.length) h += grp('__fav', 'รายการโปรด', 'star', '#f59e0b', fav.map(function (k) { return item(k, ' in-fav" draggable="true'); }).join(''), 'sn-fav');
   sideNavGroups().forEach(function (g) {
     var ks = (g.items || []).filter(function (k) { return typeof k === 'string' && by[k] && !used[k]; });
     if (!ks.length) return;
     ks.forEach(function (k) { used[k] = 1; });
-    h += head(escapeHtml(g.n || ''), g.c) + ks.map(function (k) { return item(k, fav.indexOf(k) !== -1 ? ' fav-dup' : ''); }).join('');
+    h += grp(String(g.n || ''), escapeHtml(g.n || ''), g.i || 'folder-open', g.c, ks.map(function (k) { return item(k, fav.indexOf(k) !== -1 ? ' fav-dup' : ''); }).join(''));
   });
   var rest = order.filter(function (k) { return !used[k]; });
-  if (rest.length) h += (h.indexOf('sn-gh') !== -1 ? head('อื่น ๆ', '#94a3b8') : '') + rest.map(function (k) { return item(k, fav.indexOf(k) !== -1 ? ' fav-dup' : ''); }).join('');
+  if (rest.length) { var rh = rest.map(function (k) { return item(k, fav.indexOf(k) !== -1 ? ' fav-dup' : ''); }).join(''); h += h.indexOf('sn-grp') !== -1 ? grp('__rest', 'อื่น ๆ', 'ellipsis', '#94a3b8', rh) : rh; }
   if (by.settings) h += '<div class="sn-sep"></div>' + item('settings');
   return h;
 }
@@ -2291,6 +2350,7 @@ function mountSideNav(links, activePage) {
   _snLinks = links; _snActive = activePage;
   aside.innerHTML = '<nav class="sidenav-list sn-grouped">' + sideNavListHtml() + '</nav>';
   bindSideNavFav(aside);
+  var closeFly = bindSideNavGroups(aside); // 2.54.4
   var backdrop = document.createElement('div');
   backdrop.id = 'app-sidenav-backdrop';
   backdrop.className = 'sidenav-backdrop no-print';
@@ -2311,6 +2371,7 @@ function mountSideNav(links, activePage) {
     document.body.classList.toggle('nav-pinned', !mobile && !compact && pinned);
     document.body.classList.toggle('nav-mobile-open', mobile && mobileOpen);
     document.body.classList.toggle('nav-temp-open', compact && tempOpen);
+    if (aside.classList.contains('is-open') !== open) closeFly();
     aside.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', (mobile ? mobileOpen : compact ? tempOpen : pinned) ? 'true' : 'false');
   }
@@ -2327,10 +2388,7 @@ function mountSideNav(links, activePage) {
   backdrop.addEventListener('click', function () { mobileOpen = false; tempOpen = false; render(); });
   document.addEventListener('bnkah:menu-open', function (e) { if (e.detail !== 'nav' && mobileOpen) { mobileOpen = false; render(); } }); // 1.79.2: เปิดเมนูอื่น = ปิดเมนูข้าง (มือถือ)
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (mobileOpen || tempOpen)) { mobileOpen = false; tempOpen = false; render(); } });
-  aside.addEventListener('mouseenter', function () { if (!_navIsMobile() && window.matchMedia('(hover: hover)').matches) { hovering = true; render(); } });
-  aside.addEventListener('mouseleave', function () { hovering = false; render(); });
-  aside.addEventListener('focusin', function () { if (!_navIsMobile()) { hovering = true; render(); } });
-  aside.addEventListener('focusout', function () { hovering = false; render(); });
+  // 2.54.4: เลิกกางเมนูเมื่อชี้เมาส์ (แบบ YouTube) — ตอนย่อ ชี้/กดไอคอนกลุ่ม = เมนูเด้ง (bindSideNavGroups)
   window.addEventListener('resize', function () { if (!_navIsMobile()) mobileOpen = false; syncTopbarHeight(); render(); });
   syncTopbarHeight();
   if (window.ResizeObserver) { var tbEl = document.querySelector('.topbar'); if (tbEl) new ResizeObserver(syncTopbarHeight).observe(tbEl); }

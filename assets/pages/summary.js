@@ -88,10 +88,10 @@
       list.slice(0, hxShown).forEach(function (e) {
         var s = e.s, d = new Date(e.t1), dk = hxDayKey(d);
         if (dk !== lastDay) { html += '<div class="hx-day">' + hxDayLabel(d) + '</div>'; lastDay = dk; }
-        var nm = String(s.teacherName || ''), ini = nm.replace(/^(นางสาว|นาง|นาย|ว่าที่ร้อยตรี|ว่าที่ ร\.ต\.|ดร\.)\s*/, '').charAt(0) || '?';
+        var nm = String(s.teacherName || ''); /* 2.54.4: ไม่มีวงกลมตัวอักษรหน้าชื่อ */
         var f0 = e.files[0], ttl = f0.title || f0.fileName || '', more = e.files.length > 1 ? ' และอีก ' + (e.files.length - 1) + ' ไฟล์' : '';
         var term = s.semester === 'summer' ? 'ภาคฤดูร้อน' : 'ภาคเรียนที่ ' + s.semester;
-        html += '<div class="hx-row"><div class="hx-t">' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</div><div class="hx-av" aria-hidden="true">' + escapeHtml(ini) + '</div>' +
+        html += '<div class="hx-row"><div class="hx-t">' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + '</div>' +
           '<div class="hx-b"><div><b>' + escapeHtml(nm) + '</b> ' + (e.again ? '<span class="hx-again">ส่งใหม่</span>' : 'ส่ง') + ' <span class="hx-ty">' + categoryDotHtml(categoryColorMap[s.categoryId]) + escapeHtml(s.categoryName || '') + '</span></div>' +
           '<div class="hx-s">' + escapeHtml(ttl) + escapeHtml(more) + ' · ' + term + '/' + escapeHtml(s.academicYear) + (sg[s.teacherId] ? ' · ' + escapeHtml(sg[s.teacherId]) : '') + '</div></div></div>';
       });
