@@ -139,3 +139,5 @@ input[type="search"].sb-in { min-width: 200px; }
 .sb-row.st { flex-direction: column; align-items: stretch; gap: 8px; }
 .sb-row.st .r { white-space: normal; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .sb-row .switch { margin-left: 4px; }
+/* 2.54.5: ป้ายข้อความยาวไม่ดันหน้าเกินจอ (หน้าข้อมูลนักเรียนบนมือถือ) */
+.sb-chip { max-width: 100%; box-sizing: border-box; white-space: normal; line-height: 1.35; }

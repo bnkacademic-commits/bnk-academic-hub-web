@@ -54,7 +54,7 @@
   // ---------- รายชื่อ (รายห้อง) ----------
   function roomRows() { if (!ed.rows) ed.rows = D.students.map(function (x) { return Object.assign({}, x); }); return ed.rows; }
   function showList() {
-    if (!D.rooms.length) { body.innerHTML = '<div class="card">' + err(D.role === 'i' ? 'ยังไม่พบห้องที่คุณหรือครูพี่เลี้ยงสอนในตารางเว็บเช็คชื่อ' : 'ยังไม่ได้ตั้งจำนวนห้อง — ไปที่แท็บ "ห้องและครูที่ปรึกษา"') + '</div>'; return; }
+    if (!D.rooms.length) { body.innerHTML = '<div class="card">' + err(D.role === 'i' ? 'ยังไม่พบห้องที่คุณหรือครูพี่เลี้ยงสอนในตารางเว็บเช็คชื่อ' : (D.role === 'v' ? 'ผู้ดูแลยังไม่ได้ตั้งจำนวนห้องของปีการศึกษานี้' : 'ยังไม่ได้ตั้งจำนวนห้อง — ไปที่แท็บ "ห้องและครูที่ปรึกษา"')) + '</div>'; return; }
     // 2.40.1: ค้นหาจากชื่อ / เลขประจำตัว (ทุกห้อง) — ไม่พิมพ์ = รายห้องเหมือนเดิม
     var q = String(st.q || '').replace(/\s+/g, '').toLowerCase(), rk = function (r) { var m = /m(\d)_(\d+)/.exec(r || ''); return m ? +m[1] * 100 + +m[2] : 0; };
     var all = roomRows(), L = all.filter(function (x) { return !ed.del[x.id] && (q ? (String(x.name || '') + String(x.code || '')).replace(/\s+/g, '').toLowerCase().indexOf(q) !== -1 : x.roomId === st.room); }).sort(function (a, b) { return (q ? rk(a.roomId) - rk(b.roomId) : 0) || hk(a) - hk(b) || (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });

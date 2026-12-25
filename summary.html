@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.54.4.231226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.54.6.251226"></script>
 <title>สรุปการส่งงาน — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,9 +39,9 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.54.4.231226" />
+<link rel="stylesheet" href="assets/style.css?v=2.54.6.251226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.54.4.231226"></script>
+<script src="assets/pages/common-2ec322a4.js?v=2.54.6.251226"></script>
 <style>
   .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 20px; }
   .stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
@@ -62,6 +62,7 @@
       <button class="tab-btn active" data-tab="all"><i class="fa-solid fa-table-list" aria-hidden="true"></i> ทั้งหมด</button>
       <button class="tab-btn" data-tab="byassignment"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> สรุปแยกแต่ละงาน</button>
       <button class="tab-btn" data-tab="history"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> ประวัติการส่งงาน</button>
+      <button class="tab-btn" data-tab="report"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> รายงานการส่งงาน</button>
     </div>
 
     <!-- 2.54.3: ประวัติการส่งงาน — ใครส่งงานอะไร เมื่อไร -->
@@ -80,6 +81,14 @@
           <select id="hxGroup"><option value="">ทุกกลุ่มสาระ</option></select>
         </div>
         <div id="hxWrap"><div class="loading">กำลังโหลด…</div></div>
+      </div>
+    </div>
+
+    <!-- 2.54.6: รายงานการส่งงาน (เจ้าหน้าที่ / ผู้ดูแลระบบ) -->
+    <div class="tab-panel" id="tab-report">
+      <div class="card">
+        <div class="section-title"><i class="fa-solid fa-file-lines ui-icon" style="font-size:17px" aria-hidden="true"></i> รายงานการส่งงาน</div>
+        <div id="srWrap"><div class="loading">กำลังโหลด…</div></div>
       </div>
     </div>
 
@@ -223,9 +232,10 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.54.4.231226"></script>
+  <script src="assets/api.js?v=2.54.6.251226"></script>
   <script src="assets/html2canvas.min.js"></script>
   <script src="assets/jspdf.umd.min.js"></script>
-  <script src="assets/pages/summary.js?v=2.54.4.231226"></script>
+  <script src="assets/subreport.js?v=2.54.6.251226"></script>
+  <script src="assets/pages/summary.js?v=2.54.6.251226"></script>
 </body>
 </html>

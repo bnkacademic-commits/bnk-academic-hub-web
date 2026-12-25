@@ -208,3 +208,7 @@ table.tt-grid.sp-tt td.tt-day { vertical-align: middle; padding-top: 0; }
 @media (max-width: 900px) { .sp-two, .sp-two-dates { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .sp-qi { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 2px; } .sp-rate { width: 100%; gap: 6px; } .sp-rate button { flex: 1; height: 46px; font-size: 1.05rem; } .sp-evact { position: sticky; bottom: 0; background: var(--surface); padding: 8px 0; z-index: 3; box-shadow: 0 -6px 12px -8px rgba(0,0,0,.25); } .sp-evact .btn { flex: 1; justify-content: center; min-height: 46px; } .sp-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; } .sp-tabs button { white-space: nowrap; flex: 0 0 auto; } .sp-photos { grid-template-columns: 1fr 1fr; } .sp-ph.f img { height: 130px; } .sp-frow input[data-fi="label"] { min-width: 100%; order: 3; } }
 @media (max-width: 640px) { .sp-satc { min-width: 0; width: 100%; } }
+/* 2.54.5: ช่วงวันที่ (2 ช่อง) เรียงบน–ล่าง ไม่ให้ตัวเลขวันที่ถูกตัด ทั้งคอมพิวเตอร์และมือถือ */
+.sp-inl:has(input[type="date"]) { flex-direction: column; align-items: stretch; gap: 6px; }
+.sp-inl:has(input[type="date"]) > span { display: none; }
+.sp-inl:has(input[type="date"]) > input[type="date"] { flex: none; width: 100%; min-width: 0; }

@@ -18,15 +18,15 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.54.2';
-var APP_VERSION = '2.54.4.231226';
+var WORKER_MIN_VERSION = '2.54.6';
+var APP_VERSION = '2.54.6.251226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
 var SESSION_LOGIN_AT_KEY = 'bnkah_login_at';
 var THEME_KEY = 'bnkah_theme';
 // 1.69: ออกจากระบบเมื่อ "ไม่มีการใช้งาน" ครบ 60 นาที (เดิม = ครบ 1 ชั่วโมงหลังล็อกอินเสมอ) · เตือนล่วงหน้า 2 นาที
-var SESSION_TIMEOUT_MS = 60 * 60 * 1000;
+var SESSION_TIMEOUT_MS = 3 * 60 * 60 * 1000; // 2.54.5: ไม่มีการใช้งานครบ 3 ชั่วโมง (เดิม 60 นาที) — token ฝั่ง Worker อยู่ได้ 8 ชั่วโมง
 var SESSION_IDLE_WARN_MS = 2 * 60 * 1000;
 var SESSION_ACTIVE_KEY = 'bnkah_last_active'; // เด้งออกอัตโนมัติเมื่ออยู่ในระบบครบ 1 ชั่วโมง (ฝั่งหน้าเว็บ แยกจากอายุ token ฝั่ง backend)
 
@@ -1688,7 +1688,7 @@ function ensureSharedModals() {
         '<button type="button" class="modal-close-x" id="sharedExpireCloseX" aria-label="ปิด">✕</button>' +
         '<h3>หมดเวลาการใช้งาน</h3>' +
         '<!-- 1.69: ไม่มีการใช้งานครบ 60 นาที -->' +
-        '<p style="color:var(--text-muted); font-size:0.9rem;">ไม่มีการใช้งานต่อเนื่องครบ 60 นาที เพื่อความปลอดภัยระบบได้นำคุณออกจากระบบแล้ว กรุณาเข้าสู่ระบบอีกครั้ง</p>' +
+        '<p style="color:var(--text-muted); font-size:0.9rem;">ไม่มีการใช้งานต่อเนื่องครบ 3 ชั่วโมง เพื่อความปลอดภัยระบบได้นำคุณออกจากระบบแล้ว กรุณาเข้าสู่ระบบอีกครั้ง</p>' +
         '<div class="modal-actions">' +
           '<button type="button" class="btn btn-primary" id="sharedExpireOk">เข้าสู่ระบบอีกครั้ง</button>' +
         '</div>' +

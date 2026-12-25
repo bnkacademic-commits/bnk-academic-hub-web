@@ -7,7 +7,8 @@
     var tabLoaders = {
       all: function () { return loadData(); },
       byassignment: function () { return loadAssignmentSummary(); },
-      history: function () { return loadHistory(); } // 2.54.3
+      history: function () { return loadHistory(); }, // 2.54.3
+      report: function () { return window.SubReport ? window.SubReport.load() : null; } // 2.54.6: รายงานการส่งงาน
     };
     function loadTabIfNeeded(tabKey) {
       if (_tabLoaded[tabKey]) return;

@@ -134,6 +134,7 @@
     var t = slowLoading(main, 'กำลังโหลดการเช็คชื่อ...');
     var ns; try { ns = await apiCall('teachSubject', TY(Object.assign({ subjectId: id }, st.forUser ? { forUser: st.forUser } : {}))); } catch (e) { clearTimeout(t); if (tok === loadTok) main.innerHTML = err(e.message); return; }
     clearTimeout(t);
+    if (!ns || !ns.subject) { if (tok === loadTok) main.innerHTML = err('ไม่พบข้อมูลวิชานี้ในเว็บเช็คชื่อ — วิชาอาจถูกลบหรือย้ายภาคเรียน ลองกดรีเฟรช หรือเลือกภาคเรียนให้ตรง'); return; } // 2.54.5: กันหน้าพัง
     cache[id] = ns; if (tok !== loadTok) return;
     S = ns; _occ = null; render();
     if (deep && deep.sub === st.sub && deep.date) { var o = occs().filter(function (x) { return x.date === deep.date && String(x.period) === String(deep.period); })[0]; deep = null; if (o) openOcc(o); }
