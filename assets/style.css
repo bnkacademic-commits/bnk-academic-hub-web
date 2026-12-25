@@ -6562,3 +6562,7 @@ body.login-page .login-wrap { justify-content: center; }
   .sr-chip { flex: 1; }
   .sr-chip em { display: none; }
 }
+/* 2.54.7: รายงานการส่งงาน — แยกส่วนตามประเภทงาน */
+.sr-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 20px 0 2px; padding: 8px 14px; border-radius: 10px; background: #7c3aed; color: #fff; font-weight: 800; }
+.sr-sec small { font-weight: 600; opacity: .9; }
+.sr-per input[type="checkbox"] { width: 17px; height: 17px; accent-color: #7c3aed; }
