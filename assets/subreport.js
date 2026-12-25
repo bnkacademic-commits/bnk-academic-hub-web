@@ -109,7 +109,7 @@
       '<label>ภาคเรียน<select id="srSem"><option value="1"' + (S.sem === '1' ? ' selected' : '') + '>ภาคเรียนที่ 1</option><option value="2"' + (S.sem === '2' ? ' selected' : '') + '>ภาคเรียนที่ 2</option><option value="summer"' + (S.sem === 'summer' ? ' selected' : '') + '>ภาคฤดูร้อน</option><option value=""' + (!S.sem ? ' selected' : '') + '>ทั้งปีการศึกษา</option></select></label>' +
       '<label>กลุ่มสาระ<select id="srGroup"><option value="">ทุกกลุ่มสาระ (แยกหัวข้อ)</option>' + Object.keys(groupsAll).sort(function (a, b) { return a.localeCompare(b, 'th'); }).map(function (g) { var v = g === 'ไม่ระบุกลุ่มสาระ' ? '' : g; return v ? '<option value="' + esc(v) + '"' + (S.group === v ? ' selected' : '') + '>' + esc(g) + '</option>' : ''; }).join('') + '</select></label></div>' +
       '<div class="sr-tys"><span>ประเภทงานในรายงาน (เลือกได้หลายงาน)</span><div>' + (S.types.length ? S.types.map(function (t) { return '<label class="sr-t' + (S.pick[t.id] ? ' on' : '') + '"><input type="checkbox" data-sr-type="' + esc(t.id) + '"' + (S.pick[t.id] ? ' checked' : '') + '> ' + esc(t.name) + '</label>'; }).join('') : '<span class="sr-none">ยังไม่มีประเภทงานที่ส่งไฟล์</span>') + '</div></div>' +
-      '<div class="sr-hint">' + ic('fa-circle-info') + ' ติ๊กไฟล์ที่ต้องการให้ <b>หน้าปก</b> ไปอยู่ในภาคผนวก · กด ' + ic('fa-eye') + ' เพื่อดูไฟล์ก่อนเลือก · ใช้ได้ทั้ง PDF และ Word</div>';
+      '<div class="sr-hint">' + ic('fa-circle-info') + ' ติ๊กไฟล์ที่ต้องการให้ <b>หน้าปก</b> ไปอยู่ในภาคผนวก · กด ' + ic('fa-eye') + ' เพื่อดูหน้าแรกก่อนเลือก · ใช้ได้ทั้ง PDF และ Word</div>';
     if (!B.types.length) h += '<div class="empty-state">เลือกประเภทงานอย่างน้อย 1 งาน</div>';
     else if (!B.nItems) h += '<div class="empty-state">ยังไม่มีการส่งงานที่เลือกใน' + esc(semText(S.sem)) + ' ปีการศึกษา ' + esc(S.year) + '</div>';
     else {
@@ -119,12 +119,12 @@
         sec.groups.forEach(function (g) {
           h += '<div class="sr-g"><div class="sr-gh"><span>' + esc(groupTitle(g.name)) + '</span><span class="sr-gc">' + g.n + ' ไฟล์</span></div>';
           g.rows.forEach(function (r) {
-            h += '<div class="sr-r"><div class="sr-who"><b>' + esc(r.teacher) + '</b></div><div class="sr-files">';
+            h += '<div class="sr-r"><div class="sr-who"><b>' + esc(r.teacher) + '</b>' + (r.files.filter(canCover).length > 1 ? '<button type="button" class="sr-all" data-sr-all="' + esc(rowKey(r)) + '" data-cat="' + esc(sec.t.id) + '">' + ic('fa-images') + ' ดูหน้าแรกทุกไฟล์</button>' : '') + '</div><div class="sr-files">';
             r.files.forEach(function (x) {
               var on = !!S.cover[x.id], ok = canCover(x);
               h += '<span class="sr-file"><label class="sr-chip' + (on ? ' on' : '') + (ok ? '' : ' dis') + '" title="' + (ok ? 'ใส่หน้าปกในภาคผนวก' : 'ไฟล์ชนิดนี้ดึงหน้าปกไม่ได้') + '"><input type="checkbox" data-sr-cover="' + esc(x.id) + '"' + (on ? ' checked' : '') + (ok ? '' : ' disabled') + '>' +
                 '<i class="fa-regular ' + (x.pdf ? 'fa-file-pdf' : /\.docx?$/i.test(x.fileName) ? 'fa-file-word' : 'fa-file') + '" aria-hidden="true"></i><span>' + esc(fileTitle(x)) + (x.subs.length ? '<small>' + esc(x.subs.join(' / ')) + '</small>' : '') + '</span></label>' +
-                '<button type="button" class="sr-eye" data-sr-view="' + esc(x.id) + '" title="ดูไฟล์" aria-label="ดูไฟล์ ' + esc(fileTitle(x)) + '">' + ic('fa-eye') + '</button></span>';
+                '<button type="button" class="sr-eye" data-sr-view="' + esc(x.id) + '" title="ดูหน้าแรก" aria-label="ดูหน้าแรก ' + esc(fileTitle(x)) + '">' + ic('fa-eye') + '</button></span>';
             });
             h += '</div></div>';
           });
@@ -141,6 +141,7 @@
   function groupTitle(g) { return g === 'ไม่ระบุกลุ่มสาระ' || /^กลุ่มสาระ/.test(g) ? g : 'กลุ่มสาระการเรียนรู้' + g; }
   // ติ๊ก/เอาออก = อัปเดตเฉพาะกล่องนั้น + ตัวนับ (ไม่วาดรายการใหม่ทั้งหมด)
   function syncCover() {
+    var gm = document.getElementById('srGallery'); if (gm && gm.__sync) gm.__sync();
     var w = wrap(); if (!w) return;
     w.querySelectorAll('[data-sr-cover]').forEach(function (el) { var on = !!S.cover[el.getAttribute('data-sr-cover')]; el.checked = on; el.parentNode.classList.toggle('on', on); });
     var n = coverCount(), bar = w.querySelector('.sr-bar > span');
@@ -149,15 +150,83 @@
   function coverCount() { return S.items.filter(function (x) { return S.cover[x.id] && canCover(x) && S.pick[x.categoryId] && (!S.group || (x.subjectGroup || '') === S.group); }).length; }
   function itemById(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
 
+  // 2.54.8: กดรูปตา = ภาพหน้าแรก (ภาพเดียวกับที่ลงในภาคผนวก) · ปุ่ม "ดูทั้งไฟล์" ค่อยเปิดตัวแสดงของ Google (บางไฟล์ Word ฝังแล้วขึ้นหน้าเทา)
   function view(id) {
     var x = itemById(id); if (!x) return;
-    openFilePreview(drivePreviewUrl(x.fileUrl), x.teacherName + ' — ' + fileTitle(x), x.fileUrl);
-    var bar = document.querySelector('#filePreviewOverlay .file-preview-bar'); if (!bar || !canCover(x)) return;
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm ' + (S.cover[id] ? 'btn-secondary' : 'btn-success'); b.id = 'srUseCover';
+    var ok = canCover(x), url = drivePreviewUrl(x.fileUrl);
+    openFilePreview(url, x.teacherName + ' — ' + fileTitle(x), x.fileUrl, undefined, null, ok && driveId(x) ? 'image' : undefined);
+    var ov = document.getElementById('filePreviewOverlay'), bar = ov && ov.querySelector('.file-preview-bar'); if (!bar || !ok) return;
+    var closeBtn = bar.querySelector('.file-preview-close');
+    var img = ov.querySelector('.file-preview-img'), box = ov.querySelector('.file-preview-imgwrap');
+    if (img && box) firstPage(ov, bar, closeBtn, img, box, url);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'srUseCover';
     var paint = function () { b.className = 'btn btn-sm ' + (S.cover[id] ? 'btn-secondary' : 'btn-success'); b.innerHTML = S.cover[id] ? ic('fa-xmark') + '<span class="fp-lbl"> เอาหน้าปกนี้ออก</span>' : ic('fa-check') + '<span class="fp-lbl"> ใช้หน้าปกนี้ในภาคผนวก</span>'; };
     paint();
     b.addEventListener('click', function () { if (S.cover[id]) delete S.cover[id]; else S.cover[id] = 1; paint(); syncCover(); });
-    bar.insertBefore(b, bar.querySelector('.file-preview-close'));
+    bar.insertBefore(b, closeBtn);
+  }
+  function firstPage(ov, bar, closeBtn, img, box, url) {
+    var full = false, frame = null, note = null;
+    var wait = document.createElement('span'); wait.className = 'sr-wait'; wait.textContent = 'กำลังโหลดหน้าแรก…'; box.appendChild(wait);
+    var t = document.createElement('button'); t.type = 'button'; t.id = 'srFull'; t.className = 'btn btn-secondary btn-sm';
+    var paint = function () { t.innerHTML = ic(full ? 'fa-image' : 'fa-book-open') + '<span class="fp-lbl"> ' + (full ? 'ดูหน้าแรก' : 'ดูทั้งไฟล์') + '</span>'; t.title = full ? 'ดูหน้าแรก' : 'ดูทั้งไฟล์'; t.setAttribute('aria-label', t.title); };
+    var show = function (v) {
+      full = v; paint();
+      if (v && !frame) {
+        note = document.createElement('div'); note.className = 'sr-note'; note.innerHTML = 'ถ้าขึ้นเป็นหน้าเทา ให้กด <b>เปิดไฟล์</b> แทน (หน้าปกในรายงานไม่กระทบ)';
+        frame = document.createElement('iframe'); frame.className = 'file-preview-iframe'; frame.src = url; frame.title = 'พรีวิวไฟล์';
+        box.parentNode.appendChild(note); box.parentNode.appendChild(frame);
+      }
+      box.style.display = v ? 'none' : '';
+      if (frame) { frame.style.display = note.style.display = v ? '' : 'none'; }
+    };
+    paint();
+    t.addEventListener('click', function () { show(!full); });
+    img.addEventListener('load', function () { wait.remove(); if (img.naturalWidth < 300) { show(true); t.remove(); } }); /* เล็กมาก = ไอคอน ไม่ใช่หน้าแรก */
+    img.addEventListener('error', function () { if (!ov.contains(img)) t.remove(); }); /* ตัวกลางเปลี่ยนเป็นตัวแสดงของ Google ให้แล้ว */
+    bar.insertBefore(t, closeBtn);
+  }
+
+  // 2.54.8: ภาพหน้าแรกทุกไฟล์ของครู 1 คน (ในงานนั้น) เรียงเป็นตาราง ติ๊กเลือกจากภาพได้
+  function rowKey(r) { return String(r.files[0].id); }
+  function gallery(catId, key0) {
+    var row = null, sec = null;
+    build().secs.forEach(function (s) { if (String(s.t.id) === catId) s.groups.forEach(function (g) { g.rows.forEach(function (r) { if (rowKey(r) === key0) { row = r; sec = s; } }); }); });
+    if (!row) return;
+    var files = row.files.filter(canCover), old = document.getElementById('srGallery'); if (old) old.remove();
+    var m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'srGallery'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'หน้าแรกทุกไฟล์');
+    m.innerHTML = '<div class="modal-box sr-gal"><button type="button" class="modal-close-x" aria-label="ปิด">✕</button><h3>' + esc(row.teacher) + '</h3>' +
+      '<div class="sr-gsub">' + esc(sec.t.name) + ' · ' + files.length + ' ไฟล์ · กดที่ภาพเพื่อเลือกเป็นหน้าปก</div><div class="sr-grid">' +
+      files.map(function (x) {
+        var id = driveId(x), n = fileTitle(x), u = 'https://lh3.googleusercontent.com/d/' + id + '=w400';
+        return '<div class="sr-card" data-id="' + esc(x.id) + '"><button type="button" class="sr-pick" aria-label="เลือก ' + esc(n) + '"><span class="sr-th">' +
+          (id ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' + esc(u) + '">' : '<em>ไม่มีภาพ</em>') +
+          '<i class="fa-solid fa-circle-check sr-tick" aria-hidden="true"></i></span><span class="sr-cn">' + esc(n) + '</span></button>' +
+          '<button type="button" class="sr-eye" title="ดูขนาดใหญ่" aria-label="ดูขนาดใหญ่ ' + esc(n) + '">' + ic('fa-eye') + '</button></div>';
+      }).join('') + '</div><div class="modal-actions"><span class="sr-gn"></span><button type="button" class="btn btn-success sr-ok">' + ic('fa-check') + ' เสร็จแล้ว</button></div></div>';
+    document.body.appendChild(m);
+    m.__sync = function () {
+      var n = 0;
+      m.querySelectorAll('.sr-card').forEach(function (c) { var on = !!S.cover[c.getAttribute('data-id')]; if (on) n++; c.classList.toggle('on', on); c.querySelector('.sr-pick').setAttribute('aria-pressed', String(on)); });
+      m.querySelector('.sr-gn').textContent = 'เลือกแล้ว ' + n + ' ไฟล์';
+    };
+    var none = function (im) { var e = document.createElement('em'); e.textContent = 'Google ยังไม่มีภาพ'; im.replaceWith(e); };
+    m.querySelectorAll('img').forEach(function (im) {
+      im.addEventListener('load', function () { if (im.naturalWidth < 200) none(im); else im.classList.add('ok'); });
+      im.addEventListener('error', function () { if (im.__again) { none(im); return; } im.__again = true; setTimeout(function () { im.src = im.src.replace('=w400', '=w500'); }, 1500); }); /* ลองซ้ำ 1 ครั้ง */
+    });
+    var key = function (e) { if (e.key === 'Escape' && !document.getElementById('filePreviewOverlay')) close(); };
+    var close = function () { document.removeEventListener('keydown', key, true); m.classList.remove('show'); setTimeout(function () { m.remove(); }, 200); };
+    document.addEventListener('keydown', key, true);
+    m.addEventListener('click', function (e) {
+      if (e.target.closest('.modal-close-x, .sr-ok')) { close(); return; }
+      var c = e.target.closest('.sr-card'); if (!c) return;
+      var id = c.getAttribute('data-id');
+      if (e.target.closest('.sr-eye')) { view(id); return; }
+      if (e.target.closest('.sr-pick')) { if (S.cover[id]) delete S.cover[id]; else S.cover[id] = 1; syncCover(); }
+    });
+    m.__sync(); requestAnimationFrame(function () { m.classList.add('show'); });
+    m.querySelector('.sr-ok').focus({ preventScroll: true });
   }
 
   // ---------- PDF ----------
@@ -340,8 +409,9 @@
     if (t.id === 'srPer') { S.per = Number(t.value) || 4; savePrefs(); }
   });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('#srWrap [data-sr-view], #srWrap #srMake, #srWrap #srClear'); if (!t) return;
+    var t = e.target.closest && e.target.closest('#srWrap [data-sr-view], #srWrap [data-sr-all], #srWrap #srMake, #srWrap #srClear'); if (!t) return;
     if (t.id === 'srMake') { if (!coverCount()) { askConfirm('ยังไม่ได้เลือกหน้าปกสำหรับภาคผนวก<br>สร้างรายงานโดยไม่มีภาคผนวก?', 'สร้างรายงาน').then(function (ok) { if (ok) make(); }); } else make(); return; }
+    if (t.hasAttribute('data-sr-all')) { gallery(t.getAttribute('data-cat'), t.getAttribute('data-sr-all')); return; }
     if (t.id === 'srClear') { S.cover = {}; syncCover(); return; }
     view(t.getAttribute('data-sr-view'));
   });

@@ -6566,3 +6566,30 @@ body.login-page .login-wrap { justify-content: center; }
 .sr-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 20px 0 2px; padding: 8px 14px; border-radius: 10px; background: #7c3aed; color: #fff; font-weight: 800; }
 .sr-sec small { font-weight: 600; opacity: .9; }
 .sr-per input[type="checkbox"] { width: 17px; height: 17px; accent-color: #7c3aed; }
+
+/* 2.54.8: รายงานการส่งงาน — ภาพหน้าแรกทุกไฟล์ */
+.sr-all { align-self: flex-start; margin-top: 5px; border: 1px solid #ddd6fe; background: #f5f3ff; color: #6d28d9; border-radius: 999px; padding: 4px 11px; font: inherit; font-size: .84em; font-weight: 700; cursor: pointer; }
+.sr-all:hover { background: #ede9fe; }
+.modal-box.sr-gal { max-width: 940px; width: 100%; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; text-align: left; overflow: hidden; }
+.sr-gsub { color: var(--text-muted, #64748b); font-size: .92em; margin: -6px 0 10px; }
+.sr-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; gap: 12px; padding: 4px; align-content: start; }
+.sr-card { position: relative; border: 2px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.sr-card.on { border-color: #16a34a; box-shadow: 0 0 0 2px rgba(22, 163, 74, .25); }
+.sr-pick { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sr-pick:focus-visible { outline: 3px solid #a78bfa; outline-offset: -3px; }
+.sr-th { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 210 / 297; background: #fff; border-bottom: 1px solid var(--border); overflow: hidden; }
+.sr-th img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .2s; }
+.sr-th img.ok { opacity: 1; }
+.sr-th em { font-style: normal; font-size: .84em; color: #64748b; text-align: center; padding: 8px; }
+.sr-tick { position: absolute; left: 8px; top: 8px; font-size: 1.6rem; color: #16a34a; background: #fff; border-radius: 999px; display: none; }
+.sr-card.on .sr-tick { display: block; }
+.sr-cn { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 7px 9px 8px; font-size: .84em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.sr-card > .sr-eye { position: absolute; right: 7px; top: 7px; background: rgba(255, 255, 255, .94); border-color: #cbd5e1; }
+.sr-gal .modal-actions { align-items: center; justify-content: space-between; margin-top: 12px; }
+.sr-gn { font-weight: 700; }
+.file-preview-imgwrap { position: relative; }
+.sr-wait { position: absolute; color: #cbd5e1; font-size: .95rem; }
+.sr-note { padding: 6px 14px; font-size: .86rem; background: #fef9c3; color: #713f12; text-align: center; }
+:root[data-theme="dark"] .sr-all { background: rgba(124, 58, 237, .2); border-color: rgba(167, 139, 250, .35); color: #ddd6fe; }
+@media (max-width: 760px) { #srUseCover .fp-lbl { display: inline !important; } }
+@media (max-width: 640px) { .sr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } }
