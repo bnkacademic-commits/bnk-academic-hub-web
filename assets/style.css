@@ -6593,3 +6593,24 @@ body.login-page .login-wrap { justify-content: center; }
 :root[data-theme="dark"] .sr-all { background: rgba(124, 58, 237, .2); border-color: rgba(167, 139, 250, .35); color: #ddd6fe; }
 @media (max-width: 760px) { #srUseCover .fp-lbl { display: inline !important; } }
 @media (max-width: 640px) { .sr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } }
+
+/* 2.54.9: รายงานการส่งงาน — แถบชื่อกลุ่มเด่นขึ้น + ย่อ/ขยาย */
+.sr-g { margin-top: 8px; }
+.sr-gb[hidden], .sr-pk[hidden] { display: none; }
+button.sr-gh { width: 100%; align-items: center; justify-content: flex-start; gap: 10px; padding: 11px 14px; border: 0; border-left: 6px solid #6d28d9; border-radius: 0 8px 8px 0; background: #ddd6fe; color: #2e1065; font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
+button.sr-gh:hover { background: #c4b5fd; }
+button.sr-gh:focus-visible, button.sr-secbtn:focus-visible { outline: 3px solid #a78bfa; outline-offset: 2px; }
+.sr-gt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sr-chev { flex: none; width: 14px; text-align: center; transition: transform .15s; }
+[aria-expanded="true"] > .sr-chev { transform: rotate(90deg); }
+button.sr-gh .sr-gc { flex: none; background: #6d28d9; color: #fff; border-radius: 999px; padding: 2px 11px; font-size: .82em; font-weight: 700; }
+.sr-pk { flex: none; background: #15803d; color: #fff; border-radius: 999px; padding: 2px 11px; font-size: .82em; font-weight: 700; white-space: nowrap; }
+button.sr-secbtn { width: 100%; align-items: center; border: 0; margin-top: 12px; padding: 12px 14px; font: inherit; font-weight: 800; text-align: left; cursor: pointer; flex-wrap: nowrap; }
+button.sr-secbtn .sr-gc { flex: none; color: #fff; font-size: .86em; }
+.sr-tools { margin-left: auto; display: inline-flex; gap: 6px; }
+.sr-tools button { border: 1px solid rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .12); color: #fff; border-radius: 8px; padding: 4px 11px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.sr-tools button:hover { background: rgba(255, 255, 255, .26); }
+.sr-gb { padding: 0 6px 6px; }
+:root[data-theme="dark"] button.sr-gh { background: #3b2a6b; color: #ede9fe; border-left-color: #a78bfa; }
+:root[data-theme="dark"] button.sr-gh:hover { background: #4a3688; }
+@media (max-width: 640px) { button.sr-gh, button.sr-secbtn { gap: 8px; padding: 10px; } .sr-tools { margin-left: 0; } button.sr-gh, button.sr-secbtn { flex-wrap: wrap; } .sr-gt { flex: 1 0 calc(100% - 30px); max-width: calc(100% - 30px); } .sr-chev { align-self: flex-start; margin-top: .35em; } .sr-pk { margin-left: 22px; } .sr-pk[hidden] + .sr-gc { margin-left: 22px; } }

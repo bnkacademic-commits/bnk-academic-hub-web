@@ -6,15 +6,15 @@
   'use strict';
   var PW = 794, PH = 1123, PT = 595.28 / PW;
   // 2.54.7: ปก = ภาพหน้าแรกที่ Google Drive ทำไว้ (โหลดตรงจาก Google พร้อมกันหลายไฟล์ ไม่ผ่าน Worker · ใช้กับ Word ได้) · ไม่ได้ผลค่อยดึง PDF ทั้งไฟล์แบบเดิม
-  var S = { names: false, types: [], items: [], pick: {}, cover: {}, year: '', sem: '', group: '', per: 4, loaded: false };
+  var S = { by: 'subject', open: {}, names: false, types: [], items: [], pick: {}, cover: {}, year: '', sem: '', group: '', per: 4, loaded: false };
   var loadTok = 0;
   var LS_KEY = 'bnkah_subrep';
   function esc(s) { return escapeHtml(String(s == null ? '' : s)); }
   function ic(n) { return '<i class="fa-solid ' + n + ' ui-icon" aria-hidden="true"></i>'; }
   function isStaff() { var s = getSession(); return !!s && s.role === 'admin'; }
   function semText(sem) { return sem === 'summer' ? 'ภาคฤดูร้อน' : sem ? 'ภาคเรียนที่ ' + sem : 'ทั้งปีการศึกษา'; }
-  function loadPrefs() { try { var o = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); if (o && typeof o === 'object') { if (o.pick) S.pick = o.pick; if (o.per) S.per = o.per; S.names = !!o.names; } } catch (e) { /* ข้าม */ } }
-  function savePrefs() { try { localStorage.setItem(LS_KEY, JSON.stringify({ pick: S.pick, per: S.per, names: S.names })); } catch (e) { /* ข้าม */ } }
+  function loadPrefs() { try { var o = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); if (o && typeof o === 'object') { if (o.pick) S.pick = o.pick; if (o.per) S.per = o.per; S.names = !!o.names; if (/^(subject|dept|none)$/.test(o.by || '')) S.by = o.by; } } catch (e) { /* ข้าม */ } }
+  function savePrefs() { try { localStorage.setItem(LS_KEY, JSON.stringify({ pick: S.pick, per: S.per, names: S.names, by: S.by })); } catch (e) { /* ข้าม */ } }
 
   // ---------- จัดกลุ่ม: แยกส่วนตามประเภทงาน → กลุ่มสาระ → ครู (แต่ละงานมีช่องข้อมูลไม่เหมือนกัน) ----------
   function entries(v) { return (typeof fieldEntries === 'function' ? fieldEntries(v) : []).filter(function (e) { return e.type !== 'file'; }); }
@@ -30,10 +30,13 @@
   function driveId(x) { var m = /\/d\/([\w-]+)|[?&]id=([\w-]+)/.exec(x.fileUrl || ''); return m ? m[1] || m[2] : ''; }
   function canCover(x) { return x.pdf || (!!driveId(x) && /\.(docx?|pptx?|jpe?g|png)$/i.test(x.fileName || '')); }
   function norm(v) { return String(v || '').toLowerCase().replace(/[\s\-–—_.·]+/g, ''); }
+  // 2.54.9: แยกตาม กลุ่มสาระ / กลุ่มบริหารงาน / ไม่แยก (ไม่แยก: ตัวกรองยังเลือกกลุ่มสาระได้)
+  function groupVal(x) { return (S.by === 'dept' ? x.department : x.subjectGroup) || ''; }
+  function noGroup() { return S.by === 'dept' ? 'ไม่ระบุกลุ่มบริหารงาน' : 'ไม่ระบุกลุ่มสาระ'; }
   function build() {
     var types = S.types.filter(function (t) { return S.pick[t.id]; });
-    var items = S.items.filter(function (x) { return S.pick[x.categoryId] && (!S.group || (x.subjectGroup || '') === S.group); });
-    var NOG = 'ไม่ระบุกลุ่มสาระ', people = {}, count = {};
+    var items = S.items.filter(function (x) { return S.pick[x.categoryId] && (!S.group || groupVal(x) === S.group); });
+    var NOG = noGroup(), people = {}, count = {};
     items.forEach(function (x) { count[x.categoryId] = (count[x.categoryId] || 0) + 1; people[x.teacherId] = 1; x.ex = entries(x.values).filter(function (e) { return e.x; }); x.subs = subjectsOf(x.ex); });
     var secs = types.filter(function (t) { return count[t.id]; }).map(function (t) {
       var G = {}, labels = [], ppl = {};
@@ -41,7 +44,7 @@
         if (x.categoryId !== t.id) return;
         ppl[x.teacherId] = 1;
         x.ex.forEach(function (e) { var l = colName(e); if (labels.indexOf(l) === -1) labels.push(l); });
-        var g = x.subjectGroup || NOG, R = G[g] || (G[g] = {}), r = R[x.teacherId] || (R[x.teacherId] = { teacher: x.teacherName, files: [] });
+        var g = S.by === 'none' ? '' : groupVal(x) || NOG, R = G[g] || (G[g] = {}), r = R[x.teacherId] || (R[x.teacherId] = { teacher: x.teacherName, files: [] });
         r.files.push(x);
       });
       var groups = Object.keys(G).sort(function (a, b) { return a === NOG ? 1 : b === NOG ? -1 : a.localeCompare(b, 'th'); }).map(function (g) {
@@ -102,22 +105,29 @@
   function render() {
     var w = wrap(); if (!w) return;
     var B = build(), y = Number(S.year) || 0, years = [y, y - 1, y - 2].filter(Boolean);
-    var groupsAll = {}; S.items.forEach(function (x) { if (S.pick[x.categoryId]) groupsAll[x.subjectGroup || 'ไม่ระบุกลุ่มสาระ'] = 1; });
+    var groupsAll = {}; S.items.forEach(function (x) { if (S.pick[x.categoryId]) groupsAll[groupVal(x) || noGroup()] = 1; });
     var nCover = coverCount();
     var h = '<div class="sr-set">' +
       '<label>ปีการศึกษา<select id="srYear">' + years.map(function (v) { return '<option' + (String(v) === S.year ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select></label>' +
       '<label>ภาคเรียน<select id="srSem"><option value="1"' + (S.sem === '1' ? ' selected' : '') + '>ภาคเรียนที่ 1</option><option value="2"' + (S.sem === '2' ? ' selected' : '') + '>ภาคเรียนที่ 2</option><option value="summer"' + (S.sem === 'summer' ? ' selected' : '') + '>ภาคฤดูร้อน</option><option value=""' + (!S.sem ? ' selected' : '') + '>ทั้งปีการศึกษา</option></select></label>' +
-      '<label>กลุ่มสาระ<select id="srGroup"><option value="">ทุกกลุ่มสาระ (แยกหัวข้อ)</option>' + Object.keys(groupsAll).sort(function (a, b) { return a.localeCompare(b, 'th'); }).map(function (g) { var v = g === 'ไม่ระบุกลุ่มสาระ' ? '' : g; return v ? '<option value="' + esc(v) + '"' + (S.group === v ? ' selected' : '') + '>' + esc(g) + '</option>' : ''; }).join('') + '</select></label></div>' +
+      '<label>แยกตาม<select id="srBy">' + [['subject', 'กลุ่มสาระ'], ['dept', 'กลุ่มบริหารงาน'], ['none', 'ไม่แยกกลุ่ม']].map(function (o) { return '<option value="' + o[0] + '"' + (S.by === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label>แสดงเฉพาะ<select id="srGroup"><option value="">' + (S.by === 'dept' ? 'ทุกกลุ่มบริหารงาน' : 'ทุกกลุ่มสาระ') + '</option>' + Object.keys(groupsAll).sort(function (a, b) { return a.localeCompare(b, 'th'); }).map(function (g) { var v = g === noGroup() ? '' : g; return v ? '<option value="' + esc(v) + '"' + (S.group === v ? ' selected' : '') + '>' + esc(g) + '</option>' : ''; }).join('') + '</select></label></div>' +
       '<div class="sr-tys"><span>ประเภทงานในรายงาน (เลือกได้หลายงาน)</span><div>' + (S.types.length ? S.types.map(function (t) { return '<label class="sr-t' + (S.pick[t.id] ? ' on' : '') + '"><input type="checkbox" data-sr-type="' + esc(t.id) + '"' + (S.pick[t.id] ? ' checked' : '') + '> ' + esc(t.name) + '</label>'; }).join('') : '<span class="sr-none">ยังไม่มีประเภทงานที่ส่งไฟล์</span>') + '</div></div>' +
-      '<div class="sr-hint">' + ic('fa-circle-info') + ' ติ๊กไฟล์ที่ต้องการให้ <b>หน้าปก</b> ไปอยู่ในภาคผนวก · กด ' + ic('fa-eye') + ' เพื่อดูหน้าแรกก่อนเลือก · ใช้ได้ทั้ง PDF และ Word</div>';
+      '<div class="sr-hint">' + ic('fa-circle-info') + ' ติ๊กไฟล์ที่ต้องการให้ <b>หน้าปก</b> ไปอยู่ในภาคผนวก · กดแถบชื่อกลุ่มเพื่อขยาย · กด ' + ic('fa-eye') + ' เพื่อดูหน้าแรกก่อนเลือก · ใช้ได้ทั้ง PDF และ Word</div>';
     if (!B.types.length) h += '<div class="empty-state">เลือกประเภทงานอย่างน้อย 1 งาน</div>';
     else if (!B.nItems) h += '<div class="empty-state">ยังไม่มีการส่งงานที่เลือกใน' + esc(semText(S.sem)) + ' ปีการศึกษา ' + esc(S.year) + '</div>';
     else {
       h += '<div class="sr-sum">' + esc(sumLine(B)) + '</div>';
+      if (S.by === 'dept' && S.items.length && !('department' in S.items[0])) h += '<div class="error-box">ยังไม่มีข้อมูลกลุ่มบริหารงาน — ต้องอัป Worker เป็นรุ่น 2.54.9 ก่อน</div>';
+      var flat = S.by === 'none', bars = B.secs.reduce(function (a, x) { return a + x.groups.length; }, 0);
       B.secs.forEach(function (sec, si) {
-        h += '<div class="sr-sec"><span>' + (B.secs.length > 1 ? 'ส่วนที่ ' + (si + 1) + ' ' : '') + esc(sec.t.name) + '</span><small>' + sec.n + ' ไฟล์ · ครู ' + sec.people + ' คน</small></div>';
+        if (!flat) h += '<div class="sr-sec"><span>' + (B.secs.length > 1 ? 'ส่วนที่ ' + (si + 1) + ' ' : '') + esc(sec.t.name) + '</span><small>' + sec.n + ' ไฟล์ · ครู ' + sec.people + ' คน</small>' +
+          (sec.groups.length > 1 ? '<span class="sr-tools"><button type="button" data-sr-all-open="1">ขยายทั้งหมด</button><button type="button" data-sr-all-open="0">ย่อทั้งหมด</button></span>' : '') + '</div>';
+        h += '<div class="sr-secb">';
         sec.groups.forEach(function (g) {
-          h += '<div class="sr-g"><div class="sr-gh"><span>' + esc(groupTitle(g.name)) + '</span><span class="sr-gc">' + g.n + ' ไฟล์</span></div>';
+          var key = barKey(sec, g), open = key in S.open ? S.open[key] : bars === 1;
+          h += '<div class="sr-g">' + (flat ? barHtml('sr-sec sr-secbtn', key, (B.secs.length > 1 ? 'ส่วนที่ ' + (si + 1) + ' ' : '') + sec.t.name, sec.n + ' ไฟล์ · ครู ' + sec.people + ' คน', open)
+            : barHtml('sr-gh', key, groupTitle(g.name), g.n + ' ไฟล์', open)) + '<div class="sr-gb"' + (open ? '' : ' hidden') + '>';
           g.rows.forEach(function (r) {
             h += '<div class="sr-r"><div class="sr-who"><b>' + esc(r.teacher) + '</b>' + (r.files.filter(canCover).length > 1 ? '<button type="button" class="sr-all" data-sr-all="' + esc(rowKey(r)) + '" data-cat="' + esc(sec.t.id) + '">' + ic('fa-images') + ' ดูหน้าแรกทุกไฟล์</button>' : '') + '</div><div class="sr-files">';
             r.files.forEach(function (x) {
@@ -128,26 +138,45 @@
             });
             h += '</div></div>';
           });
-          h += '</div>';
+          h += '</div></div>';
         });
+        h += '</div>';
       });
       h += '<div class="sr-bar"><span>' + ic('fa-images') + ' เลือกหน้าปกแล้ว <b>' + nCover + '</b> ไฟล์' + (nCover ? ' <button type="button" class="btn btn-ghost btn-sm" id="srClear">ล้าง</button>' : '') + '</span><div class="sr-acts">' +
         '<label class="sr-per"><input type="checkbox" id="srNames"' + (S.names ? ' checked' : '') + '> แสดงชื่อไฟล์ในรายงาน</label>' +
         '<label class="sr-per">ภาคผนวก <select id="srPer"><option value="4"' + (S.per === 4 ? ' selected' : '') + '>4 ปกต่อหน้า</option><option value="2"' + (S.per === 2 ? ' selected' : '') + '>2 ปกต่อหน้า</option><option value="1"' + (S.per === 1 ? ' selected' : '') + '>1 ปกต่อหน้า</option></select></label>' +
         '<button type="button" class="btn btn-success btn-sm" id="srMake">' + ic('fa-file-pdf') + ' สร้างรายงาน PDF</button></div></div>';
     }
-    w.innerHTML = h;
+    w.innerHTML = h; syncBars();
   }
-  function groupTitle(g) { return g === 'ไม่ระบุกลุ่มสาระ' || /^กลุ่มสาระ/.test(g) ? g : 'กลุ่มสาระการเรียนรู้' + g; }
+  function groupTitle(g) {
+    if (!g || g === noGroup()) return g;
+    if (S.by === 'dept') return /^กลุ่ม/.test(g) ? g : (/^บริหาร/.test(g) ? 'กลุ่ม' : /^งาน/.test(g) ? 'กลุ่มบริหาร' : 'กลุ่มบริหารงาน') + g;
+    return /^กลุ่มสาระ/.test(g) ? g : 'กลุ่มสาระการเรียนรู้' + g;
+  }
+  // ย่อ/ขยาย: เริ่มต้นย่อทุกกลุ่ม (ถ้ามีหัวข้อเดียวให้เปิดไว้) · จำเฉพาะระหว่างเปิดหน้านี้ · ไม่มีผลกับ PDF
+  function barKey(sec, g) { return S.by + '|' + sec.t.id + '|' + g.name; }
+  function barHtml(cls, key, title, info, open) {
+    return '<button type="button" class="' + cls + '" data-sr-bar="' + esc(key) + '" aria-expanded="' + open + '"><i class="fa-solid fa-chevron-right sr-chev" aria-hidden="true"></i><span class="sr-gt">' + esc(title) + '</span><span class="sr-pk"></span><span class="sr-gc">' + info + '</span></button>';
+  }
+  function syncBars() {
+    var w = wrap(); if (!w) return;
+    w.querySelectorAll('.sr-g').forEach(function (g) {
+      var n = g.querySelectorAll('[data-sr-cover]:checked').length, p = g.querySelector('.sr-pk');
+      if (p) { p.textContent = n ? 'เลือก ' + n + ' ปก' : ''; p.hidden = !n; }
+    });
+  }
+  function setBar(b, open) { S.open[b.getAttribute('data-sr-bar')] = open; b.setAttribute('aria-expanded', String(open)); var body = b.nextElementSibling; if (body) body.hidden = !open; }
   // ติ๊ก/เอาออก = อัปเดตเฉพาะกล่องนั้น + ตัวนับ (ไม่วาดรายการใหม่ทั้งหมด)
   function syncCover() {
     var gm = document.getElementById('srGallery'); if (gm && gm.__sync) gm.__sync();
     var w = wrap(); if (!w) return;
     w.querySelectorAll('[data-sr-cover]').forEach(function (el) { var on = !!S.cover[el.getAttribute('data-sr-cover')]; el.checked = on; el.parentNode.classList.toggle('on', on); });
+    syncBars();
     var n = coverCount(), bar = w.querySelector('.sr-bar > span');
     if (bar) bar.innerHTML = ic('fa-images') + ' เลือกหน้าปกแล้ว <b>' + n + '</b> ไฟล์' + (n ? ' <button type="button" class="btn btn-ghost btn-sm" id="srClear">ล้าง</button>' : '');
   }
-  function coverCount() { return S.items.filter(function (x) { return S.cover[x.id] && canCover(x) && S.pick[x.categoryId] && (!S.group || (x.subjectGroup || '') === S.group); }).length; }
+  function coverCount() { return S.items.filter(function (x) { return S.cover[x.id] && canCover(x) && S.pick[x.categoryId] && (!S.group || groupVal(x) === S.group); }).length; }
   function itemById(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
 
   // 2.54.8: กดรูปตา = ภาพหน้าแรก (ภาพเดียวกับที่ลงในภาคผนวก) · ปุ่ม "ดูทั้งไฟล์" ค่อยเปิดตัวแสดงของ Google (บางไฟล์ Word ฝังแล้วขึ้นหน้าเทา)
@@ -233,7 +262,7 @@
   var PAGE_CSS = '.sr-pg{width:' + PW + 'px;height:' + PH + 'px;background:#fff;color:#111;box-sizing:border-box;padding:64px 64px 56px;position:relative;font-family:Sarabun,"Noto Sans Thai",sans-serif;overflow:hidden}' +
     '.sr-pg *{box-sizing:border-box}.sr-cv{text-align:center;padding-top:120px}.sr-cv img{width:150px;height:auto}.sr-cv h1{font-size:30px;line-height:1.5;margin:40px 0 8px}.sr-cv h2{font-size:22px;font-weight:400;margin:0 0 90px}.sr-cv p{font-size:19px;margin:4px 0}' +
     '.sr-pg h3{font-size:20px;margin:0 0 4px}.sr-pg .sub{color:#475569;font-size:14px;margin-bottom:12px;line-height:1.5}' +
-    '.sr-pg th.c{text-align:center}.sr-pg table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:13.5px}.sr-pg th,.sr-pg td{border:1px solid #94a3b8;padding:5px 7px;vertical-align:top;text-align:left;line-height:1.45;overflow-wrap:break-word}.sr-pg td small{color:#64748b;font-size:12px}.sr-pg th{background:#ede9fe;color:#111;font-size:13.5px;font-weight:700;letter-spacing:0;text-transform:none;border-radius:0;white-space:normal}.sr-pg td{color:#111;letter-spacing:0;border-radius:0;font-size:13.5px}.sr-pg table{border-radius:0;box-shadow:none;border-spacing:0}.sr-pg td.c{text-align:center}.sr-pg tr.g td,.sr-pg tr.g:hover td{background:#f5f3ff;font-weight:700}.sr-pg .dash{color:#94a3b8;text-align:center}' +
+    '.sr-pg th.c{text-align:center}.sr-pg table{table-layout:fixed;width:100%;border-collapse:collapse;font-size:13.5px}.sr-pg th,.sr-pg td{border:1px solid #94a3b8;padding:5px 7px;vertical-align:top;text-align:left;line-height:1.45;overflow-wrap:break-word}.sr-pg td small{color:#64748b;font-size:12px}.sr-pg th{background:#ede9fe;color:#111;font-size:13.5px;font-weight:700;letter-spacing:0;text-transform:none;border-radius:0;white-space:normal}.sr-pg td{color:#111;letter-spacing:0;border-radius:0;font-size:13.5px}.sr-pg table{border-radius:0;box-shadow:none;border-spacing:0}.sr-pg td.c{text-align:center}.sr-pg tr.g td,.sr-pg tr.g:hover td{background:#d6ccfd;color:#2e1065;font-weight:700;font-size:14.5px;border-left:5px solid #6d28d9}.sr-pg .dash{color:#94a3b8;text-align:center}' +
     '.sr-pg .pno{position:absolute;right:64px;bottom:26px;font-size:12px;color:#64748b}.sr-pg .stamp{position:absolute;left:64px;bottom:26px;font-size:12px;color:#94a3b8}' +
     '.sr-ax h3{margin-bottom:14px}.sr-slot{position:absolute;border:1px solid #cbd5e1;background:#fff}.sr-lab{position:absolute;font-size:13px;font-weight:700;text-align:center;color:#5b21b6;line-height:20px;white-space:nowrap;overflow:hidden}.sr-cap{position:absolute;font-size:12.5px;text-align:center;line-height:1.4;color:#334155}';
   function slotsFor(n) {
@@ -295,7 +324,7 @@
         if (!S.names && listy) tail = ''; // กรอกเป็นรายการวิชา: จำนวนไฟล์ต่อวิชาบอกไม่ได้
         var head = '<tr><th style="width:36px">ที่</th><th style="width:' + (L.length ? 212 : 280) + 'px">ชื่อครู</th>' + L.map(function (l) { return '<th' + cw(l) + '>' + esc(l) + '</th>'; }).join('') + tail + '</tr>', ncol = 2 + L.length + (tail ? 1 : 0);
         sec.groups.forEach(function (g) {
-          rows.push({ g: 1, html: function () { return '<tr class="g"><td colspan="' + ncol + '">' + esc(groupTitle(g.name)) + ' · ' + g.n + ' ไฟล์ · ครู ' + g.rows.length + ' คน</td></tr>'; } });
+          if (g.name) rows.push({ g: 1, html: function () { return '<tr class="g"><td colspan="' + ncol + '">' + esc(groupTitle(g.name)) + ' · ' + g.n + ' ไฟล์ · ครู ' + g.rows.length + ' คน</td></tr>'; } });
           g.rows.forEach(function (r) {
             lines(r, L).forEach(function (o, q) {
               if (!q) n++;
@@ -336,7 +365,7 @@
           var html = '<div class="sr-pg sr-ax"><h3>ภาคผนวก ตัวอย่างหน้าปก' + (sel.length > per ? ' (' + (j / per + 1) + '/' + Math.ceil(sel.length / per) + ')' : '') + '</h3>', slots = [];
           sel.slice(j, j + per).forEach(function (s, q) {
             var b = sl[q], sub = S.names ? fileTitle(s.x) : s.x.subs.slice(0, 2).join(' / ') + (s.x.subs.length > 2 ? ' …' : '');
-            html += '<div class="sr-lab" style="left:' + b.capX + 'px;top:' + (b.y - 24) + 'px;width:' + b.capW + 'px">' + esc(groupTitle(s.g)) + '</div><div class="sr-slot" style="left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px"></div>' +
+            html += '<div class="sr-lab" style="left:' + b.capX + 'px;top:' + (b.y - 24) + 'px;width:' + b.capW + 'px">' + esc(s.g ? groupTitle(s.g) : '') + '</div><div class="sr-slot" style="left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px"></div>' +
               '<div class="sr-cap" style="left:' + b.capX + 'px;top:' + b.capY + 'px;width:' + b.capW + 'px"><b>' + esc(s.t) + '</b>' + (sub ? ' · ' + esc(sub) : '') + '<br>' + esc(s.x.teacherName) + '</div>';
             slots.push({ id: s.x.id, name: fileTitle(s.x), b: b });
           });
@@ -404,13 +433,16 @@
     if (t.hasAttribute('data-sr-cover')) { var id = t.getAttribute('data-sr-cover'); if (t.checked) S.cover[id] = 1; else delete S.cover[id]; syncCover(); return; }
     if (t.id === 'srYear') { S.year = t.value; S.cover = {}; load(); return; }
     if (t.id === 'srSem') { S.sem = t.value; S.cover = {}; load(); return; }
+    if (t.id === 'srBy') { var was = S.by; S.by = t.value; if ((was === 'dept') !== (S.by === 'dept')) S.group = ''; savePrefs(); render(); var sb = document.getElementById('srBy'); if (sb) sb.focus(); return; }
     if (t.id === 'srGroup') { S.group = t.value; render(); return; }
     if (t.id === 'srNames') { S.names = t.checked; savePrefs(); return; }
     if (t.id === 'srPer') { S.per = Number(t.value) || 4; savePrefs(); }
   });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('#srWrap [data-sr-view], #srWrap [data-sr-all], #srWrap #srMake, #srWrap #srClear'); if (!t) return;
+    var t = e.target.closest && e.target.closest('#srWrap [data-sr-bar], #srWrap [data-sr-all-open], #srWrap [data-sr-view], #srWrap [data-sr-all], #srWrap #srMake, #srWrap #srClear'); if (!t) return;
     if (t.id === 'srMake') { if (!coverCount()) { askConfirm('ยังไม่ได้เลือกหน้าปกสำหรับภาคผนวก<br>สร้างรายงานโดยไม่มีภาคผนวก?', 'สร้างรายงาน').then(function (ok) { if (ok) make(); }); } else make(); return; }
+    if (t.hasAttribute('data-sr-bar')) { setBar(t, t.getAttribute('aria-expanded') !== 'true'); return; }
+    if (t.hasAttribute('data-sr-all-open')) { t.closest('.sr-sec').nextElementSibling.querySelectorAll('[data-sr-bar]').forEach(function (b) { setBar(b, t.getAttribute('data-sr-all-open') === '1'); }); return; }
     if (t.hasAttribute('data-sr-all')) { gallery(t.getAttribute('data-cat'), t.getAttribute('data-sr-all')); return; }
     if (t.id === 'srClear') { S.cover = {}; syncCover(); return; }
     view(t.getAttribute('data-sr-view'));
