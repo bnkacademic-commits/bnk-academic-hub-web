@@ -6715,3 +6715,6 @@ button.sr-secbtn .sr-gc { flex: none; color: #fff; font-size: .86em; }
 @media (max-width:560px){.stu-strip{gap:4px 6px;padding:10px 11px;font-size:.78rem}.stu-strip b{font-size:.9rem}.ss-ic,.ss-w{display:none}.stu-strip{flex-wrap:nowrap;justify-content:space-between;white-space:nowrap}.ss-go{margin-left:0}.cal-nav{flex-wrap:wrap;justify-content:center;width:100%}.cal-mtag{display:none}}
 @media (max-width:380px){.stu-strip{gap:4px;padding:10px 9px;font-size:.74rem}.stu-strip b{font-size:.84rem}}
 @media (max-width:560px){.cal-title-wrap .cl-open-btn{order:1;margin-left:auto}.cal-title-wrap .term-badge{order:2}}
+/* 2.54.14: สีปุ่มตอนกด — ปุ่มที่ปิดใช้ไม่เปลี่ยนสีตามเมาส์ · จอสัมผัสสีไม่ค้างหลังแตะ */
+.btn-secondary:disabled:hover{background:var(--primary-light);color:var(--primary-dark)}.btn-success:disabled:hover{background:#16a34a}
+@media (hover:none){.btn-secondary:hover{background:var(--primary-light);color:var(--primary-dark)}.btn-secondary:active{background:var(--primary);color:#fff}}

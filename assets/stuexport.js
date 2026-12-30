@@ -13,12 +13,12 @@
     '.sx-c .w{display:flex;align-items:center;gap:10px;margin:7px 0}.sx-c .l{width:46px;font-weight:700}.sx-c .b{flex:1;display:flex;gap:2px;height:24px}.sx-c .b i{display:block;background:#0284c7;color:#fff;font-style:normal;font-size:13px;font-weight:700;line-height:24px;text-align:center;border-radius:4px 0 0 4px}.sx-c .b u{display:block;background:#db2777;color:#fff;text-decoration:none;font-size:13px;font-weight:700;line-height:24px;text-align:center;border-radius:0 4px 4px 0}.sx-c .v{width:52px;text-align:right;font-weight:800}' +
     '.sx-lg{display:flex;gap:18px;font-size:14px;color:#334155}.sx-lg span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:#0284c7}.sx-lg span+span:before{background:#db2777}' +
     '.sx-sg{display:flex;justify-content:flex-end;margin-top:40px}.sx-sg div{text-align:center;width:300px;line-height:1.9}.sx-ft{position:absolute;left:48px;right:48px;bottom:20px;display:flex;justify-content:space-between;font-size:13px;color:#64748b}';
-  var ITEMS = [['kpi', 'ยอดรวม ชาย หญิง จำนวนห้อง'], ['chart', 'กราฟแยกระดับชั้น'], ['lvl', 'ตารางระดับชั้น'], ['half', 'ยอดรวม ม.ต้น / ม.ปลาย'], ['room', 'ตารางรายห้อง'], ['adv', 'ครูที่ปรึกษา (ในตารางรายห้อง)'], ['plan', 'แผนการเรียน (ในตารางรายห้อง)'], ['sign', 'ช่องลงนาม'], ['stamp', 'วันที่ออกเอกสาร']];
+  var ITEMS = [['kpi', 'กล่องยอดรวม'], ['chart', 'กราฟแยกระดับชั้น'], ['lvl', 'ตารางระดับชั้น'], ['half', 'ยอดรวม ม.ต้น / ม.ปลาย'], ['sign', 'ช่องลงนาม'], ['stamp', 'วันที่ออกเอกสาร']];
   window.openStuExport = function (D, on0, STS, sex, rn) {
     if (!document.getElementById('sxCss')) { var s = document.createElement('style'); s.id = 'sxCss'; s.textContent = CSS; document.head.appendChild(s); }
-    var ST = { mode: 'basic', on: Object.assign({}, on0), title: '', orient: 'p', pg: 0, g: {}, it: { kpi: 1, chart: 1, lvl: 1, half: 1, room: 1, adv: 1, stamp: 1 } };
+    var ST = { mode: 'basic', on: Object.assign({}, on0), title: '', orient: 'p', sex: 'y', room: 'y', adv: 'y', plan: 'n', pg: 0, g: {}, it: { kpi: 1, chart: 1, lvl: 1, half: 1, stamp: 1 } };
     var GS = D.rooms.map(function (r) { return r.charAt(1); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); GS.forEach(function (g) { ST.g[g] = 1; });
-    function cfg() { return ST.mode === 'basic' ? { kpi: 1, chart: 1, lvl: 1, half: 1, stamp: 1 } : ST.mode === 'full' ? { kpi: 1, room: 1, adv: 1, stamp: 1 } : ST.it; }
+    function cfg() { return ST.mode === 'basic' ? { kpi: 1, chart: 1, lvl: 1, half: 1, stamp: 1 } : ST.mode === 'full' ? { kpi: 1, room: 1, adv: ST.adv === 'y' ? 1 : 0, stamp: 1 } : Object.assign({}, ST.it, { room: ST.room === 'y' ? 1 : 0, adv: ST.adv === 'y' ? 1 : 0, plan: ST.plan === 'y' ? 1 : 0, nosex: ST.sex === 'n' ? 1 : 0 }); }
     function data() {
       var known = {}; STS.forEach(function (s) { known[s[0]] = 1; }); var by = {}, z = function () { return { m: 0, f: 0, u: 0 }; }, g = {}, T = z(), rooms = D.rooms.filter(function (r) { return ST.mode !== 'pick' || ST.g[r.charAt(1)]; });
       rooms.forEach(function (r) { by[r] = z(); });
@@ -29,13 +29,13 @@
     }
     var sum = function (o) { return o.m + o.f + o.u; };
     function pages() {
-      var c = cfg(), d = data(), all = sum(d.T), hu = d.T.u > 0, ks = Object.keys(d.g).sort(), pc = function (n) { return all ? (Math.round(n * 1000 / all) / 10) + '%' : ''; };
-      var N = function (o) { return '<td class="n">' + F(o.m) + '</td><td class="n">' + F(o.f) + '</td>' + (hu ? '<td class="n">' + F(o.u) + '</td>' : '') + '<td class="n t">' + F(sum(o)) + '</td>'; }, H = '<th class="n">ชาย</th><th class="n">หญิง</th>' + (hu ? '<th class="n">ไม่ระบุ</th>' : '') + '<th class="n">รวม</th>';
+      var c = cfg(), d = data(), all = sum(d.T), ns = !!c.nosex, hu = d.T.u > 0 && !ns, ks = Object.keys(d.g).sort(), pc = function (n) { return all ? (Math.round(n * 1000 / all) / 10) + '%' : ''; };
+      var N = function (o) { return (ns ? '' : '<td class="n">' + F(o.m) + '</td><td class="n">' + F(o.f) + '</td>') + (hu ? '<td class="n">' + F(o.u) + '</td>' : '') + '<td class="n t">' + F(sum(o)) + '</td>'; }, H = (ns ? '' : '<th class="n">ชาย</th><th class="n">หญิง</th>') + (hu ? '<th class="n">ไม่ระบุ</th>' : '') + '<th class="n">' + (ns ? 'จำนวน' : 'รวม') + '</th>';
       var sts = STS.filter(function (s) { return ST.on[s[0]]; }).map(function (s) { return s[1]; }).join(' + '), only = ks.length < GS.length ? ' ชั้น ' + ks.map(function (k) { return 'ม.' + k; }).join(', ') : '';
       var head = '<div class="sx-h"><img src="assets/school-logo.png" alt=""><div><h1>' + escapeHtml(ST.title || 'ข้อมูลจำนวนนักเรียน' + only) + '</h1><p>โรงเรียนบุ่งคล้านคร · ภาคเรียนที่ ' + escapeHtml(D.term || '-') + ' ปีการศึกษา ' + escapeHtml(D.year) + (ST.on.active && Object.keys(ST.on).length === 1 ? '' : ' · นับสถานะ ' + escapeHtml(sts)) + '</p></div></div>';
       var A = '', B = '', B2 = '';
-      if (c.kpi) A += '<div class="sx-k"><div><small>นักเรียนทั้งหมด</small><b>' + F(all) + '</b><em>คน</em></div><div class="m"><small>ชาย</small><b>' + F(d.T.m) + '</b><em>' + pc(d.T.m) + '</em></div><div class="f"><small>หญิง</small><b>' + F(d.T.f) + '</b><em>' + pc(d.T.f) + '</em></div><div class="r"><small>ห้องเรียน</small><b>' + d.rooms.length + '</b><em>ห้อง</em></div></div>';
-      if (c.chart) { var mx = Math.max.apply(null, ks.map(function (k) { return sum(d.g[k].t); }).concat([1])); A += '<section class="sx-c"><h2>จำนวนนักเรียนแต่ละระดับชั้น</h2>' + ks.map(function (k) { var t = d.g[k].t; return '<div class="w"><span class="l">ม.' + k + '</span><span class="b">' + (t.m ? '<i style="width:' + t.m * 100 / mx + '%">' + (t.m / mx > .05 ? t.m : '') + '</i>' : '') + (t.f ? '<u style="width:' + t.f * 100 / mx + '%">' + (t.f / mx > .05 ? t.f : '') + '</u>' : '') + '</span><span class="v">' + F(sum(t)) + '</span></div>'; }).join('') + '<div class="sx-lg"><span>ชาย</span><span>หญิง</span></div></section>'; }
+      if (c.kpi) A += '<div class="sx-k"><div><small>นักเรียนทั้งหมด</small><b>' + F(all) + '</b><em>คน</em></div>' + (ns ? '' : '<div class="m"><small>ชาย</small><b>' + F(d.T.m) + '</b><em>' + pc(d.T.m) + '</em></div><div class="f"><small>หญิง</small><b>' + F(d.T.f) + '</b><em>' + pc(d.T.f) + '</em></div>') + '<div class="r"><small>ห้องเรียน</small><b>' + d.rooms.length + '</b><em>ห้อง</em></div></div>';
+      if (c.chart) { var mx = Math.max.apply(null, ks.map(function (k) { return sum(d.g[k].t); }).concat([1])); A += '<section class="sx-c"><h2>จำนวนนักเรียนแต่ละระดับชั้น</h2>' + ks.map(function (k) { var t = d.g[k].t; return '<div class="w"><span class="l">ม.' + k + '</span><span class="b">' + (ns ? '<i style="border-radius:4px;width:' + sum(t) * 100 / mx + '%"></i>' : '') + (t.m && !ns ? '<i style="width:' + t.m * 100 / mx + '%">' + (t.m / mx > .05 ? t.m : '') + '</i>' : '') + (t.f && !ns ? '<u style="width:' + t.f * 100 / mx + '%">' + (t.f / mx > .05 ? t.f : '') + '</u>' : '') + '</span><span class="v">' + F(sum(t)) + '</span></div>'; }).join('') + (ns ? '' : '<div class="sx-lg"><span>ชาย</span><span>หญิง</span></div>') + '</section>'; }
       if (c.lvl) {
         var hf = function (l, n) { var t = { m: 0, f: 0, u: 0 }, r = 0; ks.forEach(function (k) { if (l.indexOf(k) < 0) return; r += d.g[k].rooms.length; ['m', 'f', 'u'].forEach(function (q) { t[q] += d.g[k].t[q]; }); }); return r && c.half ? '<tr class="s"><td>รวม ' + n + '</td><td class="n">' + r + '</td>' + N(t) + '</tr>' : ''; };
         var row = function (k) { return '<tr><td>มัธยมศึกษาปีที่ ' + k + '</td><td class="n">' + d.g[k].rooms.length + '</td>' + N(d.g[k].t) + '</tr>'; }, lo = ks.filter(function (k) { return k < '4'; }), hi = ks.filter(function (k) { return k > '3'; });
@@ -57,9 +57,12 @@
     function fit(root) { root.querySelectorAll('.sx').forEach(function (p) { var i = p.querySelector('.sx-in'), H = p.clientHeight - (p.classList.contains('l') ? 80 : 98); i.style.cssText = ''; for (var k = 1; k > .4 && i.scrollHeight * k > H; ) { k -= .02; i.style.width = 100 / k + '%'; i.style.transform = 'scale(' + k + ')'; } }); }
     var m = document.createElement('div'); m.className = 'modal-backdrop';
     function rd(n, v, l, s) { return '<label class="sx-md' + (ST[n] === v ? ' on' : '') + '"><input type="radio" name="sx_' + n + '" value="' + v + '"' + (ST[n] === v ? ' checked' : '') + '> <span><b>' + l + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</span></label>'; }
+    function ck(x) { return '<label class="tt-ck"><input type="checkbox" data-it="' + x[0] + '"' + (ST.it[x[0]] ? ' checked' : '') + '> ' + x[1] + '</label>'; }
+    function seg(n, L) { return '<div class="sx-seg">' + L.map(function (x) { return '<label><input type="radio" name="sx_' + n + '" value="' + x[0] + '"' + (ST[n] === x[0] ? ' checked' : '') + '><span>' + x[1] + '</span></label>'; }).join('') + '</div>'; }
     function opts() {
-      return '<div class="sp-opt"><b>รูปแบบ</b>' + rd('mode', 'basic', 'เบื้องต้น', 'ทั้งโรงเรียน + ระดับชั้น') + rd('mode', 'full', 'ละเอียด', 'ทุกห้อง + ครูที่ปรึกษา') + rd('mode', 'pick', 'เลือกเอง', 'เลือกหัวข้อและระดับชั้น') +
-        (ST.mode === 'pick' ? '<b>หัวข้อที่ต้องการ</b>' + ITEMS.map(function (x) { return '<label class="tt-ck"><input type="checkbox" data-it="' + x[0] + '"' + (ST.it[x[0]] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '<b>ระดับชั้น</b><div class="sx-gs">' + GS.map(function (g) { return '<label class="tt-ck"><input type="checkbox" data-g="' + g + '"' + (ST.g[g] ? ' checked' : '') + '> ม.' + g + '</label>'; }).join('') + '</div><b>ชื่อเอกสาร</b><input class="sb-in" data-title maxlength="70" placeholder="ข้อมูลจำนวนนักเรียน" value="' + escapeHtml(ST.title) + '">' : '') +
+      var advOpt = '<b>ครูที่ปรึกษา</b>' + seg('adv', [['y', 'แสดง'], ['n', 'ไม่แสดง']]);
+      return '<div class="sp-opt"><b>รูปแบบ</b>' + rd('mode', 'basic', 'เบื้องต้น', 'ทั้งโรงเรียน + ระดับชั้น') + rd('mode', 'full', 'ละเอียด', 'ทุกห้องเรียน') + rd('mode', 'pick', 'เลือกเอง', 'เลือกหัวข้อและระดับชั้น') +
+        (ST.mode === 'full' ? advOpt : '') + (ST.mode === 'pick' ? '<b>ชาย - หญิง</b>' + seg('sex', [['y', 'แยกชาย-หญิง'], ['n', 'ไม่แยก']]) + '<b>ห้องเรียน</b>' + seg('room', [['y', 'แยกรายห้อง'], ['n', 'ไม่แยก']]) + (ST.room === 'y' ? advOpt + '<b>แผนการเรียน</b>' + seg('plan', [['y', 'แสดง'], ['n', 'ไม่แสดง']]) : '') + '<b>หัวข้อที่ต้องการ</b>' + ITEMS.map(ck).join('') + '<b>ระดับชั้น</b><div class="sx-gs">' + GS.map(function (g) { return '<label class="tt-ck"><input type="checkbox" data-g="' + g + '"' + (ST.g[g] ? ' checked' : '') + '> ม.' + g + '</label>'; }).join('') + '</div><b>ชื่อเอกสาร</b><input class="sb-in" data-title maxlength="70" placeholder="ข้อมูลจำนวนนักเรียน" value="' + escapeHtml(ST.title) + '">' : '') +
         '<b>นับสถานะ</b>' + STS.map(function (s) { return '<label class="tt-ck"><input type="checkbox" data-s="' + s[0] + '"' + (ST.on[s[0]] ? ' checked' : '') + '> ' + s[1] + '</label>'; }).join('') +
         '<b>กระดาษ A4</b><div class="sp-row"><label class="tt-ck"><input type="radio" name="sx_orient" value="p"' + (ST.orient === 'p' ? ' checked' : '') + '> แนวตั้ง</label><label class="tt-ck"><input type="radio" name="sx_orient" value="l"' + (ST.orient === 'l' ? ' checked' : '') + '> แนวนอน</label></div></div>';
     }
@@ -73,17 +76,17 @@
     m.addEventListener('input', function (e) { if (e.target.hasAttribute('data-title')) { ST.title = e.target.value; pv(); } });
     m.addEventListener('change', function (e) {
       var t = e.target, k, re = false;
-      if (t.name === 'sx_mode') { ST.mode = t.value; ST.pg = 0; re = true; } else if (t.name === 'sx_orient') ST.orient = t.value;
+      if (t.name === 'sx_mode') { ST.mode = t.value; ST.pg = 0; re = true; } else if (t.name === 'sx_orient') ST.orient = t.value; else if (t.name === 'sx_sex') ST.sex = t.value; else if (t.name === 'sx_adv') ST.adv = t.value; else if (t.name === 'sx_plan') ST.plan = t.value; else if (t.name === 'sx_room') { ST.room = t.value; re = true; }
       else if ((k = t.getAttribute('data-it'))) { if (t.checked) ST.it[k] = 1; else delete ST.it[k]; } else if ((k = t.getAttribute('data-g'))) { if (t.checked) ST.g[k] = 1; else delete ST.g[k]; if (!Object.keys(ST.g).length) { ST.g[k] = 1; t.checked = true; } }
       else if ((k = t.getAttribute('data-s'))) { if (t.checked) ST.on[k] = 1; else delete ST.on[k]; if (!Object.keys(ST.on).length) { ST.on[k] = 1; t.checked = true; } } else return;
-      if (re) m.querySelector('.sp-left').innerHTML = opts(); pv();
+      if (re) { var le = m.querySelector('.sp-left'), y = le.scrollTop; le.innerHTML = opts(); le.scrollTop = y; var fo = t.name && le.querySelector('[name="' + t.name + '"]:checked'); if (fo) fo.focus({ preventScroll: true }); } pv();
     });
     m.addEventListener('click', async function (e) {
       var b; if (e.target.closest('[data-x]')) { hideModalEl(m); setTimeout(function () { m.remove(); }, 300); return; }
       if ((b = e.target.closest('[data-pg]'))) { ST.pg += +b.getAttribute('data-pg'); pv(); return; }
       if (!(b = e.target.closest('[data-out]'))) return;
-      if (ST.mode === 'pick' && !['kpi', 'chart', 'lvl', 'room'].some(function (k) { return ST.it[k]; })) { showToast('เลือกหัวข้อที่ต้องการอย่างน้อย 1 อย่าง', true); return; }
-      var bs = m.querySelectorAll('[data-out]'); bs.forEach(function (q) { q.disabled = true; }); showToast('กำลังสร้างไฟล์...');
+      if (ST.mode === 'pick' && ST.room !== 'y' && !['kpi', 'chart', 'lvl'].some(function (k) { return ST.it[k]; })) { showToast('เลือกหัวข้อที่ต้องการอย่างน้อย 1 อย่าง', true); return; }
+      var bs = m.querySelectorAll('[data-out]'), b0 = b.innerHTML; bs.forEach(function (q) { q.disabled = true; }); b.classList.add('sx-busy'); b.innerHTML = ic('fa-spinner fa-spin') + ' กำลังสร้าง...'; await new Promise(function (r) { setTimeout(r, 60); }); /* ให้ปุ่มเปลี่ยนก่อนเริ่มสร้างไฟล์ */
       var box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-20000px;top:0'; box.innerHTML = pages().join(''); document.body.appendChild(box);
       try {
         await document.fonts.ready; await Promise.all([].map.call(box.querySelectorAll('img'), function (i) { return i.decode().catch(function () {}); })); fit(box);
@@ -91,7 +94,7 @@
         if (b.getAttribute('data-out') === 'pdf') { await loadScriptOnce('assets/jspdf.umd.min.js'); pdf = new window.jspdf.jsPDF({ orientation: L ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true }); }
         for (var i = 0; i < E.length; i++) { var cv = await html2canvas(E[i], { scale: 2, backgroundColor: '#ffffff', logging: false }); if (pdf) { if (i) pdf.addPage('a4', L ? 'landscape' : 'portrait'); pdf.addImage(cv.toDataURL('image/jpeg', .93), 'JPEG', 0, 0, L ? 297 : 210, L ? 210 : 297); } else downloadBlob(await new Promise(function (r) { cv.toBlob(r, 'image/png'); }), nm + (E.length > 1 ? '-หน้า' + (i + 1) : '') + '.png'); }
         if (pdf) downloadBlob(pdf.output('blob'), nm + '.pdf'); showToast('ดาวน์โหลดแล้ว');
-      } catch (x) { showToast('ส่งออกไม่สำเร็จ: ' + x.message, true); } finally { box.remove(); bs.forEach(function (q) { q.disabled = false; }); }
+      } catch (x) { showToast('ส่งออกไม่สำเร็จ: ' + x.message, true); } finally { box.remove(); b.classList.remove('sx-busy'); b.innerHTML = b0; bs.forEach(function (q) { q.disabled = false; }); }
     });
   };
 })();
