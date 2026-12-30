@@ -8,7 +8,7 @@
   if (!session) return;
   mountChrome('students'); if (typeof mountFooter === 'function') mountFooter();
   var body = document.getElementById('stBody'), tabsEl = document.getElementById('stTabs'), barEl = document.getElementById('stBar');
-  var D = null, st = { tab: 'list', year: '', term: '', room: '' }, ed = { rows: null, del: {}, dirty: false }, IMP = { rows: [], scope: 'rooms', missing: 'keep', pv: null }, PR = { from: '', to: '', m3: 'grad', pv: null }, RS = null;
+  var D = null, st = { tab: /overview/.test(location.hash) ? 'ov' : 'list', year: '', term: '', room: '' }, ed = { rows: null, del: {}, dirty: false }, IMP = { rows: [], scope: 'rooms', missing: 'keep', pv: null }, PR = { from: '', to: '', m3: 'grad', pv: null }, RS = null;
   var STS = [['active', 'ปกติ'], ['hidden', 'ไม่ขึ้นหน้าเช็คชื่อ'], ['resigned', 'ย้ายออก']];
   function esc(s) { return escapeHtml(s == null ? '' : String(s)); }
   function ic(n) { return '<i class="fa-solid ' + n + '" aria-hidden="true"></i>'; }
@@ -22,6 +22,7 @@
   async function load(year, term) {
     body.innerHTML = '<div class="loading">กำลังโหลดข้อมูลนักเรียน...</div>';
     try { D = await apiCall('stuGet', { year: year || '', term: term || '' }); } catch (e) { body.innerHTML = '<div class="card">' + err(e.message) + '</div>'; tabsEl.innerHTML = ''; barEl.innerHTML = ''; return; }
+    try { localStorage.removeItem('bnkah_stucnt'); } catch (e) { /* ข้าม */ }
     st.year = D.year; st.term = D.term; if (D.rooms.indexOf(st.room) === -1) st.room = D.rooms[0] || '';
     ed = { rows: null, del: {}, dirty: false }; RS = null; IMP.pv = null; PR.pv = null;
     show();
@@ -29,7 +30,7 @@
   function paintBar() {
     var ys = D.years.map(function (y) { return [y.year, 'ปีการศึกษา ' + y.year + (y.status === 'archived' ? ' (จัดเก็บแล้ว)' : '') + (y.year === D.curYear ? ' · ปีปัจจุบัน' : '')]; });
     barEl.innerHTML = '<div class="card st-bar">' + ic('fa-id-card st-bic') + sel('id="stYear" aria-label="ปีการศึกษา"', ys, st.year) +
-      '<span class="sb-chip gr">' + D.students.filter(function (x) { return x.status !== 'resigned'; }).length + ' คน · ' + D.rooms.length + ' ห้อง</span>' +
+      '<span class="sb-chip gr">' + D.students.filter(function (x) { return x.status === 'active'; }).length + ' คน · ' + D.rooms.length + ' ห้อง</span>' +
       (D.hubStudents || D.role !== 'm' ? '' : '<span class="sb-chip wt">' + ic('fa-circle-info') + ' บันทึกจากที่นี่ครั้งแรกแล้ว เว็บเช็คชื่อจะแก้ส่วนนี้ไม่ได้ (แก้ที่นี่ที่เดียว)</span>') +
       (D.localEdit ? '<span class="sb-chip wt">' + ic('fa-triangle-exclamation') + ' เว็บเช็คชื่อเปิดแก้ชั่วคราวอยู่</span>' : '') +
       (D.role === 'v' || D.role === 'i' ? '<span class="sb-chip">' + ic('fa-eye') + ' ดูอย่างเดียว' + (D.role === 'i' ? ' · ห้องที่สอน' : '') + '</span>' : '') +
@@ -37,11 +38,11 @@
   }
   function show() {
     paintBar();
-    var T = [['list', 'fa-users', 'รายชื่อ'], ['import', 'fa-file-import', 'นำเข้า'], ['promote', 'fa-arrow-up-wide-short', 'เลื่อนชั้น'], ['rooms', 'fa-door-open', 'ห้องและครูที่ปรึกษา']];
-    if (D.role === 'v') { T = T.filter(function (x) { return x[0] === 'list'; }); st.tab = 'list'; } // 2.38.0: ดูอย่างเดียว · 2.40.4: ไม่แสดงแท็บห้องและครูที่ปรึกษา (เฉพาะผู้ดูแล)
-    if (D.role === 'i') { T = T.filter(function (x) { return x[0] === 'list'; }); st.tab = 'list'; } // 2.40.2: นักศึกษาฝึกสอน = รายชื่อห้องที่สอน
+    var T = [['ov', 'fa-chart-column', 'ภาพรวม'], ['list', 'fa-users', 'รายชื่อ'], ['import', 'fa-file-import', 'นำเข้า'], ['promote', 'fa-arrow-up-wide-short', 'เลื่อนชั้น'], ['rooms', 'fa-door-open', 'ห้องและครูที่ปรึกษา']];
+    if (D.role === 'v') { T = T.filter(function (x) { return x[0] === 'list' || x[0] === 'ov'; }); if (st.tab !== 'ov') st.tab = 'list'; } // 2.38.0: ดูอย่างเดียว · 2.40.4: ไม่แสดงแท็บห้องและครูที่ปรึกษา (เฉพาะผู้ดูแล)
+    if (D.role === 'i') { T = T.filter(function (x) { return x[0] === 'list' || x[0] === 'ov'; }); if (st.tab !== 'ov') st.tab = 'list'; } // 2.40.2: นักศึกษาฝึกสอน = รายชื่อห้องที่สอน
     tabsEl.innerHTML = T.map(function (x) { return '<button type="button" class="tab-btn' + (x[0] === st.tab ? ' active' : '') + '" data-st-tab="' + x[0] + '" role="tab">' + ic(x[1] + ' ui-icon') + ' ' + x[2] + '</button>'; }).join('');
-    ({ list: showList, import: showImport, promote: showPromote, rooms: showRooms })[st.tab]();
+    ({ ov: showOv, list: showList, import: showImport, promote: showPromote, rooms: showRooms })[st.tab]();
     roLock();
   }
   // ดูอย่างเดียว: ปิดช่องแก้ทั้งหมด (ยกเว้นเลือกห้อง / ภาคเรียน) · ซ่อนปุ่มบันทึก / เพิ่ม / ลบ — เซิร์ฟเวอร์ปฏิเสธการบันทึกอยู่แล้ว
@@ -50,6 +51,39 @@
     body.querySelectorAll('input, select, textarea').forEach(function (x) { if (!/^(stRoom|rsTerm|stTerm|stQ)$/.test(x.id || '')) x.disabled = true; });
     body.querySelectorAll('[data-st-save], [data-st-add], [data-st-del], [data-st-renum], [data-rs-adv], [data-rs-rc], [data-rs-th]').forEach(function (b) { b.remove(); });
   }
+
+  // ---------- ภาพรวม: จำนวนนักเรียน แยกชาย-หญิง / ระดับชั้น / ห้อง ----------
+  var OV = { on: { active: 1 }, open: {} };
+  function showOv() {
+    var cnt = {}; STS.forEach(function (s) { cnt[s[0]] = 0; });
+    var by = {}, T = { m: 0, f: 0, u: 0 }, un = [];
+    var RR = D.rooms.slice(); D.students.forEach(function (x) { if (x.roomId && RR.indexOf(x.roomId) === -1 && OV.on[cnt[x.status] == null ? 'active' : x.status]) RR.push(x.roomId); }); /* ห้องที่ไม่ได้ตั้งไว้แต่มีนักเรียน — ไม่ให้ยอดหาย */
+    RR.forEach(function (r) { by[r] = { m: 0, f: 0, u: 0 }; });
+    D.students.forEach(function (x) { var s = cnt[x.status] == null ? 'active' : x.status; cnt[s]++; if (!OV.on[s] || !by[x.roomId]) return; var k = sex(x.name) || 'u'; by[x.roomId][k]++; T[k]++; if (k === 'u') un.push(x); });
+    var f = function (n) { return Number(n).toLocaleString('en-US'); }, sum = function (o) { return o.m + o.f + o.u; }, all = sum(T), pc = function (n) { return all ? Math.round(n * 1000 / all) / 10 + '%' : ''; }, hu = T.u > 0;
+    var G = {}; RR.forEach(function (r) { var g = (/m(\d)_/.exec(r) || [])[1] || '?'; (G[g] = G[g] || []).push(r); });
+    var cells = function (o) { return '<td class="n ov-m">' + f(o.m) + '</td><td class="n ov-f">' + f(o.f) + '</td>' + (hu ? '<td class="n ov-u">' + (o.u ? f(o.u) : '–') + '</td>' : '') + '<td class="n ov-s">' + f(sum(o)) + '</td><td class="ovr-bar"><span title="ชาย ' + o.m + ' หญิง ' + o.f + '"><i style="width:' + (sum(o) ? o.m * 100 / sum(o) : 0) + '%"></i><b style="width:' + (sum(o) ? o.f * 100 / sum(o) : 0) + '%"></b></span></td>'; };
+    var gs = Object.keys(G).sort(), allOpen = gs.every(function (g) { return OV.open[g]; });
+    var rows = gs.map(function (g) {
+      var t = { m: 0, f: 0, u: 0 }; G[g].forEach(function (r) { ['m', 'f', 'u'].forEach(function (k) { t[k] += by[r][k]; }); });
+      return '<tr class="ov-g"><td><button type="button" data-ov-g="' + g + '" aria-expanded="' + !!OV.open[g] + '">' + ic(OV.open[g] ? 'fa-chevron-down' : 'fa-chevron-right') + ' ม.' + g + '<small>' + G[g].length + ' ห้อง</small></button></td>' + cells(t) + '</tr>' +
+        (OV.open[g] ? G[g].map(function (r) { return '<tr class="ov-r"><td><button type="button" data-ov-r="' + r + '" title="ดูรายชื่อห้องนี้">' + rn(r) + '</button></td>' + cells(by[r]) + '</tr>'; }).join('') : '');
+    }).join('');
+    var tile = function (c, i, l, n, s) { return '<div class="ov-k ' + c + '"><span>' + ic(i) + '</span><div><small>' + l + '</small><b>' + f(n) + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div></div>'; };
+    body.innerHTML = '<div class="card"><div class="ov-top"><span class="ov-lb">นับสถานะ</span>' + STS.map(function (s) { var on = !!OV.on[s[0]]; return '<button type="button" class="ov-chip' + (on ? ' on' : '') + '" data-ov-s="' + s[0] + '" aria-pressed="' + on + '">' + ic(on ? 'fa-check' : 'fa-plus') + ' ' + s[1] + ' <b>' + f(cnt[s[0]]) + '</b></button>'; }).join('') + '</div>' +
+      '<div class="ov-ks">' + tile('a', 'fa-users', 'ทั้งหมด', all, 'คน') + tile('m', 'fa-mars', 'ชาย', T.m, pc(T.m)) + tile('f', 'fa-venus', 'หญิง', T.f, pc(T.f)) + tile('r', 'fa-door-open', 'ห้องเรียน', RR.length, 'ห้อง') + '</div>' +
+      (hu ? '<div class="st-warn">' + ic('fa-triangle-exclamation') + ' ไม่ระบุเพศ ' + un.length + ' คน เพราะชื่อไม่มีคำนำหน้า: ' + un.slice(0, 5).map(function (x) { return '<button type="button" class="ov-un" data-ov-un="' + esc(x.id) + '">' + esc(x.name) + ' (' + rn(x.roomId) + ')</button>'; }).join(' ') + (un.length > 5 ? ' และอีก ' + (un.length - 5) + ' คน' : '') + '</div>' : '') +
+      '<div class="ov-th"><h3>' + ic('fa-layer-group ui-icon') + ' แยกชั้น / ห้อง</h3><button type="button" class="btn btn-ghost btn-sm" data-ov-all>' + ic(allOpen ? 'fa-angles-up' : 'fa-angles-down') + (allOpen ? ' ย่อทั้งหมด' : ' ขยายทุกห้อง') + '</button></div>' +
+      '<div class="ov-tw"><table class="ov-tb"><thead><tr><th>ระดับชั้น</th><th class="n">ชาย</th><th class="n">หญิง</th>' + (hu ? '<th class="n">ไม่ระบุ</th>' : '') + '<th class="n">รวม</th><th class="ovr-bar">สัดส่วนชาย / หญิง</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td>รวมทั้งหมด</td>' + cells(T) + '</tr></tfoot></table></div></div>';
+  }
+  body.addEventListener('click', function (e) {
+    if (st.tab !== 'ov') return; var b;
+    if ((b = e.target.closest('[data-ov-s]'))) { var k = b.getAttribute('data-ov-s'); if (OV.on[k]) delete OV.on[k]; else OV.on[k] = 1; if (!Object.keys(OV.on).length) OV.on.active = 1; showOv(); }
+    else if ((b = e.target.closest('[data-ov-g]'))) { var g = b.getAttribute('data-ov-g'); OV.open[g] = !OV.open[g]; showOv(); }
+    else if ((b = e.target.closest('[data-ov-r]'))) { st.room = b.getAttribute('data-ov-r'); st.q = ''; st.tab = 'list'; show(); }
+    else if ((b = e.target.closest('[data-ov-un]'))) { var ux = D.students.filter(function (x) { return x.id === b.getAttribute('data-ov-un'); })[0]; if (ux) { st.room = ux.roomId; st.q = ux.name; st.tab = 'list'; show(); } }
+    else if (e.target.closest('[data-ov-all]')) { var c = !!body.querySelector('[data-ov-g][aria-expanded="false"]'); body.querySelectorAll('[data-ov-g]').forEach(function (z) { OV.open[z.getAttribute('data-ov-g')] = c; }); showOv(); }
+  });
 
   // ---------- รายชื่อ (รายห้อง) ----------
   function roomRows() { if (!ed.rows) ed.rows = D.students.map(function (x) { return Object.assign({}, x); }); return ed.rows; }
@@ -60,7 +94,7 @@
     var all = roomRows(), L = all.filter(function (x) { return !ed.del[x.id] && (q ? (String(x.name || '') + String(x.code || '')).replace(/\s+/g, '').toLowerCase().indexOf(q) !== -1 : x.roomId === st.room); }).sort(function (a, b) { return (q ? rk(a.roomId) - rk(b.roomId) : 0) || hk(a) - hk(b) || (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
     // 2.40.5: "ไม่ขึ้นหน้าเช็คชื่อ" (แขวนลอย) ไม่นับเลขซ้ำ + อยู่ท้ายรายชื่อ · ปุ่ม ↑ ↓ สลับเลขที่กับคนติดกัน
     var nums = {}, dupN = {}; L.forEach(function (x) { if (x.status === 'resigned' || x.status === 'hidden' || !x.number) return; if (nums[x.number]) dupN[x.number] = 1; nums[x.number] = 1; });
-    var roomOpts = D.rooms.map(function (r) { var n = all.filter(function (x) { return x.roomId === r && !ed.del[x.id] && x.status !== 'resigned'; }).length; return [r, rn(r) + ' (' + n + ')']; });
+    var roomOpts = D.rooms.map(function (r) { var n = all.filter(function (x) { return x.roomId === r && !ed.del[x.id] && x.status === 'active'; }).length; return [r, rn(r) + ' (' + n + ')']; });
     var h = '<div class="card"><div class="sb-bar"><h3 style="margin:0">' + ic('fa-users ui-icon') + ' รายชื่อนักเรียน</h3>' + sel('id="stRoom" aria-label="ห้อง"', roomOpts, st.room) + '<input type="search" id="stQ" class="sb-in st-q" placeholder="ค้นหาชื่อ / เลขประจำตัว (ทุกห้อง)" value="' + esc(st.q || '') + '" aria-label="ค้นหานักเรียน" />' + (q ? '<span class="sb-chip gr">พบ ' + L.length + ' คน</span>' : '') +
       '<span class="sb-sp"></span><button type="button" class="btn btn-primary btn-sm" data-st-print>' + ic('fa-print') + ' พิมพ์รายชื่อ</button><button type="button" class="btn btn-ghost btn-sm" data-st-renum>' + ic('fa-arrow-down-1-9') + ' เรียงเลขที่ใหม่</button><button type="button" class="btn btn-secondary btn-sm" data-st-add>' + ic('fa-user-plus') + ' เพิ่มนักเรียน</button>' +
       '<button type="button" class="btn btn-success btn-sm" data-st-save' + (ed.dirty ? '' : ' disabled') + '>' + ic('fa-floppy-disk') + ' บันทึก</button></div>' +
@@ -93,7 +127,7 @@
     var del = Object.keys(ed.del).filter(function (id) { return !all.some(function (x) { return x.id === id && x._new; }); });
     if (up.some(function (x) { return !String(x.name).trim(); })) { showToast('มีนักเรียนที่ยังไม่มีชื่อ', true); return; }
     var r = await withProgress('กำลังบันทึกที่เว็บเช็คชื่อ', function () { return apiCall('stuSave', { year: st.year, upsert: up, del: del }); }, { successLabel: 'บันทึกแล้ว' });
-    if (r.ok) { D.students = r.data.students || []; D.hubStudents = true; ed = { rows: null, del: {}, dirty: false }; show(); }
+    if (r.ok) { D.students = r.data.students || []; D.hubStudents = true; try { localStorage.removeItem('bnkah_stucnt'); } catch (e) { /* ข้าม */ } ed = { rows: null, del: {}, dirty: false }; show(); }
   }
 
   // ---------- 2.40.2: พิมพ์รายชื่อนักเรียน (ตัวอย่างก่อนพิมพ์ · พิมพ์ / PDF · ห้องละ 1 หน้า A4) ----------
@@ -110,7 +144,7 @@
   (function () { if (document.getElementById('spCss')) return; var x = document.createElement('style'); x.id = 'spCss'; x.textContent = SP_CSS; document.head.appendChild(x); })();
   function poRooms() { return PO.scope === 'all' ? D.rooms.slice() : PO.scope === 'grade' ? D.rooms.filter(function (r) { return r.indexOf('m' + PO.grade + '_') === 0; }) : [PO.room || st.room]; }
   function poPages() { var o = []; poRooms().forEach(function (r) { pagesOf(r).forEach(function (h, i, a) { o.push({ r: r, i: i, n: a.length, h: h }); }); }); return o; }
-  function sex(n) { n = String(n || '').trim(); return /^(ด\.ช\.|ด\.ช|เด็กชาย|นาย)/.test(n) ? 'm' : /^(ด\.ญ\.|ด\.ญ|เด็กหญิง|นางสาว|น\.ส\.|นาง)/.test(n) ? 'f' : ''; }
+  function sex(n) { n = String(n || '').trim(); return /^(ด\.?\s*ช\.|ด\.ช|เด็กชาย|นาย|สามเณร)/.test(n) ? 'm' : /^(ด\.?\s*ญ\.|ด\.ญ|เด็กหญิง|นางสาว|น\.?\s*ส\.|นาง)/.test(n) ? 'f' : ''; } // 2.54.12: รับ "ด. ช." ด้วย (ให้ตรงกับ Worker stuCount)
   function pagesOf(r) {
     var L = roomRows().filter(function (x) { return x.roomId === r && !ed.del[x.id] && (PO.out || x.status !== 'resigned'); }).sort(function (a, b) { return (+a.number || 999) - (+b.number || 999) || a.name.localeCompare(b.name, 'th'); });
     var m = /m(\d)_(\d+)/.exec(r) || [], adv = ((D.advisors || {})[r] || []).filter(Boolean), pl = (D.roomPlan || {})[r], act = L.filter(function (x) { return x.status !== 'resigned'; });

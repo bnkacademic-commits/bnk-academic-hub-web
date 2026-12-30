@@ -6701,3 +6701,17 @@ button.sr-secbtn .sr-gc { flex: none; color: #fff; font-size: .86em; }
 @media (max-width: 640px) { .cert-kind-pick button { flex: 1 1 calc(50% - 8px); } }
 @media (max-width: 760px) { .cert-prow .cert-rm { grid-column: 1 / -1; width: auto; min-width: 0; } .cert-prow .cert-rm input { width: 100%; min-width: 0; box-sizing: border-box; } }
 @media (max-width: 760px) { .cert-prow.cert-prow:has(> .cert-rm) { grid-template-columns: minmax(0, 1fr) 30px !important; } .cert-prow > .cert-rm.cert-sw { grid-column: 1 / 3; } }
+
+/* 2.54.12: แถบจำนวนนักเรียน + ปฏิทิน 2 สัปดาห์ */
+.cal-nav{flex-wrap:wrap}.cal-title-wrap{flex-wrap:wrap}.cal-title-wrap .cl-open-btn{margin:0}
+.stu-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;padding:10px 16px;margin-bottom:16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);text-decoration:none;font-size:.95rem}
+.stu-strip[hidden]{display:none}.stu-strip:hover{border-color:var(--primary)}
+.stu-strip b{font-weight:800;font-size:1.08rem}.ss-ic{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--primary-light);color:var(--primary-dark)}
+.ss-m i{color:#0284c7}.ss-f i{color:#db2777}.ss-r i{color:var(--text-muted)}.ss-go{margin-left:auto;color:var(--primary-dark);font-weight:700;font-size:.86rem}
+[data-theme="dark"] .ss-m i{color:#7dd3fc}[data-theme="dark"] .ss-f i{color:#f9a8d4}
+.cal-mtag{position:absolute;left:32px;top:8px;font-size:.68rem;font-weight:700;color:var(--text-muted)}
+.calendar-cell.cal-past .day-num{color:var(--text-muted)}
+@media (max-width:1100px){.dash-cal-layout.cal-2w #calActList{max-height:236px;overflow:auto}}
+@media (max-width:560px){.stu-strip{gap:4px 6px;padding:10px 11px;font-size:.78rem}.stu-strip b{font-size:.9rem}.ss-ic,.ss-w{display:none}.stu-strip{flex-wrap:nowrap;justify-content:space-between;white-space:nowrap}.ss-go{margin-left:0}.cal-nav{flex-wrap:wrap;justify-content:center;width:100%}.cal-mtag{display:none}}
+@media (max-width:380px){.stu-strip{gap:4px;padding:10px 9px;font-size:.74rem}.stu-strip b{font-size:.84rem}}
+@media (max-width:560px){.cal-title-wrap .cl-open-btn{order:1;margin-left:auto}.cal-title-wrap .term-badge{order:2}}

@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.54.11.291226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.54.12.301226"></script>
 <title>Hub ของฉัน — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -39,10 +39,10 @@
 <!-- Font Awesome ฝังไฟล์ไว้ในเว็บเอง (ไม่พึ่ง CDN ภายนอก ตามแนวทางเดิมของโปรเจกต์ เหมือนฟอนต์ Sarabun) -->
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.54.11.291226" />
+<link rel="stylesheet" href="assets/style.css?v=2.54.12.301226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.54.11.291226"></script>
-<link rel="stylesheet" href="assets/qrstudio.css?v=2.54.11.291226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.54.12.301226"></script>
+<link rel="stylesheet" href="assets/qrstudio.css?v=2.54.12.301226" />
 </head>
 <body>
   <div id="app-topbar"></div>
@@ -92,6 +92,7 @@
     </div>
 
 
+    <a class="stu-strip" id="stuStrip" href="students.html#overview" hidden></a>
     <div class="card sup-up-card" id="supUpCard" hidden></div><!-- 1.98.2: การนิเทศที่จะถึง -->
     <div class="card">
       <!-- ปฏิทิน (ซ้าย) + ปุ่ม "หน้าผลงานของฉัน" + เช็คลิสต์การส่งงาน (ขวา) วางติดกัน (ตั้งแต่ V9.8, ปรับคอลัมน์ขวาใน V9.9) -->
@@ -102,12 +103,14 @@
             <div class="cal-title-wrap">
               <div class="section-title" style="margin-bottom:0;"><i class="fas fa-calendar-days ui-icon" style="font-size:17px" aria-hidden="true"></i> ปฏิทิน</div>
               <div class="term-badge" id="currentTermBadge">-</div>
+              <button type="button" class="cl-open-btn cal-cl-chip" id="clOpenBtn" aria-haspopup="dialog" title="เช็คลิสต์การส่งงาน"><i class="fas fa-list-check" aria-hidden="true"></i> <span class="cl-open-tx">เช็คลิสต์การส่งงาน</span><span class="cl-open-n" id="clOpenN" hidden>0</span></button><!-- 2.54.12: ย้ายมาแถวหัวปฏิทิน -->
             </div>
             <div class="cal-nav">
               <button class="cal-rb" id="calPrev" aria-label="เดือนก่อนหน้า">‹</button>
               <button type="button" class="month-label month-pick-btn" id="calLabel" data-big="1" aria-haspopup="dialog" aria-expanded="false" title="เลือกเดือนและปี">-</button>
               <button class="cal-rb" id="calNext" aria-label="เดือนถัดไป">›</button>
               <button type="button" class="cal-today-btn" id="calToday" title="กลับมาเดือนปัจจุบัน"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i> วันนี้</button>
+              <button type="button" class="cal-today-btn cal-view-btn" id="calViewBtn"></button>
               <div class="cal-mpick" id="calMonthPicker" role="dialog" aria-label="เลือกเดือนและปี" hidden>
                 <div class="cal-mpick-head">
                   <button type="button" class="cal-mpick-arrow" data-mp-year="-1" aria-label="ปีก่อนหน้า"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -123,9 +126,7 @@
           <div id="calActDetail"></div><!-- 1.96.5: รายละเอียดกิจกรรมที่เลือกจากแผงขวา -->
           <!-- 1.65: ป้ายกรองตามกลุ่มบริหารงาน (สีของกลุ่ม) — กรองจุดในปฏิทิน คำอธิบายสี ป็อปอัปรายวัน กำหนดส่งงาน และเช็คลิสต์ -->
           <!-- 1.81: กรองชนิด ทั้งหมด / กำหนดส่ง / กิจกรรม -->
-          <div class="cal-kinds-row"><div class="cal-gdd" id="calGroups" hidden></div><span class="cal-kinds-sep" aria-hidden="true"></span><div class="cal-kinds" id="calKinds" role="group" aria-label="กรองชนิดกำหนดการ"></div><span class="cal-kinds-sep" aria-hidden="true"></span>
-              <!-- 1.93.1: เช็คลิสต์การส่งงานย่อเป็นปุ่ม → ป็อปอัป #clModal -->
-              <button type="button" class="cl-open-btn cal-cl-chip" id="clOpenBtn" aria-haspopup="dialog" title="เช็คลิสต์การส่งงาน"><i class="fas fa-list-check" aria-hidden="true"></i> <span class="cl-open-tx">เช็คลิสต์การส่งงาน</span><span class="cl-open-n" id="clOpenN" hidden>0</span></button>
+          <div class="cal-kinds-row"><div class="cal-gdd" id="calGroups" hidden></div><span class="cal-kinds-sep" aria-hidden="true"></span><div class="cal-kinds" id="calKinds" role="group" aria-label="กรองชนิดกำหนดการ"></div>
           </div>
           <div class="calendar-grid" id="calGrid"></div>
           <div class="cal-legend" id="calLegend"></div>
@@ -288,10 +289,11 @@
 
   <div id="app-footer"></div>
 
-  <script src="assets/api.js?v=2.54.11.291226"></script>
+  <script src="assets/api.js?v=2.54.12.301226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/homeroom.js?v=2.54.11.291226"></script>
-  <script src="assets/qrstudio.js?v=2.54.11.291226"></script>
-  <script src="assets/pages/dashboard.js?v=2.54.11.291226"></script>
+  <script src="assets/homeroom.js?v=2.54.12.301226"></script>
+  <script src="assets/qrstudio.js?v=2.54.12.301226"></script>
+  <script src="assets/pages/dashboard.js?v=2.54.12.301226"></script>
+  <script src="assets/pages/stustrip.js?v=2.54.12.301226"></script>
 </body>
 </html>

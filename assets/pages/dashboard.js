@@ -1357,19 +1357,42 @@
       });
     })();
 
+    /* ปฏิทิน 2 สัปดาห์ (สัปดาห์นี้ + สัปดาห์หน้า) / ทั้งเดือน — เครื่องจำแบบที่เลือก */
+    var CAL_VIEW_KEY = 'bnkah_cal_view';
+    var calView = (function () { try { return localStorage.getItem(CAL_VIEW_KEY) === 'month' ? 'month' : '2w'; } catch (e) { return '2w'; } })();
+    function calSunday(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()); }
+    function calGo(d) { calState.year = d.getFullYear(); calState.month = d.getMonth(); calState.start = calSunday(d); }
+    calGo(new Date());
+    function calRange() {
+      if (calView === '2w') { var s = calState.start; return { from: s, n: 14, pad: 0 }; }
+      var f = new Date(calState.year, calState.month, 1); return { from: f, n: new Date(calState.year, calState.month + 1, 0).getDate(), pad: f.getDay() };
+    }
+    function calMove(k) {
+      if (calView === '2w') { var s = calState.start; calGo(new Date(s.getFullYear(), s.getMonth(), s.getDate() + 14 * k)); } else calGo(new Date(calState.year, calState.month + k, 1));
+      renderCalendar();
+    }
+    function calYmd(x) { return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+    document.getElementById('calViewBtn').addEventListener('click', function () {
+      var r = calRange(), t = new Date(), has = calYmd(t) >= calYmd(r.from) && calYmd(t) <= calYmd(new Date(r.from.getFullYear(), r.from.getMonth(), r.from.getDate() + r.n - 1));
+      calView = calView === '2w' ? 'month' : '2w'; try { localStorage.setItem(CAL_VIEW_KEY, calView); } catch (e) { /* ข้าม */ }
+      calGo(has ? t : r.from); renderCalendar();
+    });
     function renderCalendar() {
-      document.getElementById('calLabel').textContent = thaiMonths[calState.month] + ' ' + (calState.year + 543);
+      var RG = calRange(), CM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'], RE = new Date(RG.from.getFullYear(), RG.from.getMonth(), RG.from.getDate() + RG.n - 1), two = calView === '2w';
+      document.querySelector('.dash-cal-layout').classList.toggle('cal-2w', two);
+      document.getElementById('calViewBtn').innerHTML = two ? '<i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i> ดูทั้งเดือน' : '<i class="fa-solid fa-down-left-and-up-right-to-center" aria-hidden="true"></i> ดู 2 สัปดาห์';
+      document.getElementById('calLabel').textContent = two ? RG.from.getDate() + (RG.from.getMonth() !== RE.getMonth() ? ' ' + CM[RG.from.getMonth()] : '') + ' – ' + RE.getDate() + ' ' + CM[RE.getMonth()] + ' ' + (RE.getFullYear() + 543) : thaiMonths[calState.month] + ' ' + (calState.year + 543);
       var grid = document.getElementById('calGrid');
       grid.innerHTML = '';
       thaiDow.forEach(function (d) {
         var el = document.createElement('div'); el.className = 'dow d' + thaiDow.indexOf(d); el.textContent = d; grid.appendChild(el);
       });
-      var firstDay = new Date(calState.year, calState.month, 1).getDay();
-      var daysInMonth = new Date(calState.year, calState.month + 1, 0).getDate();
+      var firstDay = RG.pad;
+      var daysInMonth = RG.n;
       var todayStr = todayYmd(); // 1.58: วันที่ตามเวลาเครื่อง (เดิม toISOString เป็นเวลา UTC — ช่วง 00:00-07:00 ไฮไลต์ผิดวัน)
       var pad2 = function (n) { return String(n).padStart(2, '0'); };
-      var monthStartStr = calState.year + '-' + pad2(calState.month + 1) + '-01';
-      var monthEndStr = calState.year + '-' + pad2(calState.month + 1) + '-' + pad2(daysInMonth);
+      var monthStartStr = calYmd(RG.from);
+      var monthEndStr = calYmd(RE);
       var laneOf = computeEventLanes(calState.events, monthStartStr, monthEndStr);
       renderCalGroups(monthStartStr, monthEndStr);
 
@@ -1378,18 +1401,18 @@
       for (var i = 0; i < firstDay; i++) {
         var pad = document.createElement('div'); pad.className = 'calendar-cell empty'; grid.appendChild(pad);
       }
-      for (var d = 1; d <= daysInMonth; d++) {
-        var dateStr = calState.year + '-' + pad2(calState.month + 1) + '-' + pad2(d);
+      for (var di = 1; di <= daysInMonth; di++) {
+        var DD = new Date(RG.from.getFullYear(), RG.from.getMonth(), RG.from.getDate() + di - 1), d = DD.getDate(), dateStr = calYmd(DD);
         var isToday = dateStr === todayStr;
         var cell = document.createElement('div');
         cell.className = 'calendar-cell' + (isToday ? ' is-today' : '');
         // 1.58: กดวันได้ทุกวัน -> ป็อปอัปรายละเอียดงานของวันนั้น
         cell.setAttribute('data-date', dateStr); cell.setAttribute('role', 'button'); cell.tabIndex = 0;
-        cell.setAttribute('aria-label', d + ' ' + thaiMonths[calState.month] + (isToday ? ' (วันนี้)' : ''));
+        cell.setAttribute('aria-label', d + ' ' + thaiMonths[DD.getMonth()] + (isToday ? ' (วันนี้)' : ''));
         var evs = eventsOnDate(dateStr);
         if (evs.length > 0) { cell.className += ' has-event'; cell.title = evs.map(function (e) { return e.title; }).join(', '); }
         // ตำแหน่งคอลัมน์ (0=อาทิตย์...6=เสาร์) ของวันนี้ในกริด — ใช้ตัดสินว่าต้องแสดงชื่อกำหนดการซ้ำในแถบหรือไม่ (ดูด้านล่าง)
-        var colIndex = (firstDay + d - 1) % 7;
+        var colIndex = (firstDay + di - 1) % 7;
         // แถบสีของกำหนดการ (ตั้งแต่ V10.0, ปรับสไตล์ให้เหมือนปฏิทินทั่วไปอีกครั้งตามที่ผู้ใช้ขอ): ลากยาวเต็มความกว้างช่องแบบไร้ขอบ (ชิดขอบซ้าย-ขวาของช่อง)
         // ต่อเนื่องข้ามวันตามช่วงวันที่ (date-endDate) มนหัวเฉพาะวันเริ่ม/วันจบจริงเพื่อให้ดูเป็นแท่งเดียวยาวต่อกัน และแสดง "ชื่อกำหนดการ" เป็นตัวหนังสือในแถบด้วย
         // (แสดงชื่อเฉพาะวันเริ่มต้นจริง หรือวันแรกของแถวใหม่ที่แถบยังลากต่อเนื่องมา ไม่งั้นจะซ้ำทุกวัน) ไม่ผูกประเภทงาน (กำหนดการทั่วไป) ใช้สีเทาอ่อนแทนสีประเภทงาน
@@ -1403,7 +1426,8 @@
         }).join('') + (dls.length > 4 ? '<span class="cal-dot-more">+' + (dls.length - 4) + '</span>' : '');
         dls.forEach(function (e) { if (e.categoryId) legendCats[e.categoryId] = e.categoryName || e.title; else legendCats['__none'] = 'กำหนดการทั่วไป'; });
 var cc = calCellC(d, dateStr, acts); cell.className += cc.cls + (calSelDate === dateStr ? ' is-sel' : ''); if (cc.style) cell.style.cssText = cc.style; // 1.96.2: แบบ C + วันหยุด
-cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันนี้</span>' : '') + cc.label + (dotsHtml ? '<div class="cal-dots">' + dotsHtml + '</div>' : '');
+if (two && dateStr < todayStr) cell.className += ' cal-past';
+cell.innerHTML = cc.num + (two && (di === 1 || d === 1) ? '<span class="cal-mtag">' + CM[DD.getMonth()] + '</span>' : '') + (isToday ? '<span class="cal-today-label">วันนี้</span>' : '') + cc.label + (dotsHtml ? '<div class="cal-dots">' + dotsHtml + '</div>' : '');
         grid.appendChild(cell);
       }
       var legend = document.getElementById('calLegend');
@@ -1545,7 +1569,7 @@ cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันน
       if (ev.target.closest('[data-cas-open]')) casSet(false);
     }, true);
     document.getElementById('calToday').addEventListener('click', function () { // 1.96.4: ปุ่มวันนี้
-      var n = new Date(); calSelDate = ''; showActDetail(null); calState.year = n.getFullYear(); calState.month = n.getMonth(); renderCalendar();
+      calSelDate = ''; showActDetail(null); calGo(new Date()); renderCalendar();
     });
     function showActDetail(e) {
       var box = document.getElementById('calActDetail');
@@ -1563,7 +1587,7 @@ cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันน
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-cas]'); if (!b) return;
       var e = calState.events.filter(function (x) { return x.id === b.getAttribute('data-cas'); })[0]; if (!e) return;
-      calSelDate = e.date; calState.year = +e.date.slice(0, 4); calState.month = +e.date.slice(5, 7) - 1;
+      calSelDate = e.date; calGo(new Date(e.date + 'T00:00:00'));
       renderCalendar(); showActDetail(null); openActPopup(e); // 2.33.3: เลื่อนปฏิทินไปวันนั้น + ป็อปอัป (ไม่ใช้แถบเหนือปฏิทินแล้ว)
       var cell = document.querySelector('#calGrid [data-date="' + e.date + '"]'); if (cell && cell.scrollIntoView) cell.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
@@ -1921,7 +1945,7 @@ cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันน
       }
       function open() { mpYear = calState.year; draw(); box.hidden = false; btn.setAttribute('aria-expanded', 'true'); var f = box.querySelector('[data-mp-month].on') || box.querySelector('[data-mp-month]'); if (f) f.focus(); }
       function close() { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
-      function go(y, m) { calState.year = y; calState.month = m; renderCalendar(); close(); }
+      function go(y, m) { var n = new Date(); calGo(calView === '2w' && y === n.getFullYear() && m === n.getMonth() ? n : new Date(y, m, 1)); renderCalendar(); close(); }
       btn.addEventListener('click', function (e) { e.stopPropagation(); if (box.hidden) open(); else close(); });
       box.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -1933,12 +1957,10 @@ cell.innerHTML = cc.num + (isToday ? '<span class="cal-today-label">วันน
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) { close(); btn.focus(); } });
     })();
     document.getElementById('calPrev').addEventListener('click', function () {
-      calState.month--; if (calState.month < 0) { calState.month = 11; calState.year--; }
-      renderCalendar();
+      calMove(-1);
     });
     document.getElementById('calNext').addEventListener('click', function () {
-      calState.month++; if (calState.month > 11) { calState.month = 0; calState.year++; }
-      renderCalendar();
+      calMove(1);
     });
 
     currentTermLabel().then(function (label) { document.getElementById('currentTermBadge').textContent = label; });
