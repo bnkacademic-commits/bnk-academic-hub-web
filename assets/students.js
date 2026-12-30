@@ -70,7 +70,7 @@
         (OV.open[g] ? G[g].map(function (r) { return '<tr class="ov-r"><td><button type="button" data-ov-r="' + r + '" title="ดูรายชื่อห้องนี้">' + rn(r) + '</button></td>' + cells(by[r]) + '</tr>'; }).join('') : '');
     }).join('');
     var tile = function (c, i, l, n, s) { return '<div class="ov-k ' + c + '"><span>' + ic(i) + '</span><div><small>' + l + '</small><b>' + f(n) + '</b>' + (s ? '<em>' + s + '</em>' : '') + '</div></div>'; };
-    body.innerHTML = '<div class="card"><div class="ov-top"><span class="ov-lb">นับสถานะ</span>' + STS.map(function (s) { var on = !!OV.on[s[0]]; return '<button type="button" class="ov-chip' + (on ? ' on' : '') + '" data-ov-s="' + s[0] + '" aria-pressed="' + on + '">' + ic(on ? 'fa-check' : 'fa-plus') + ' ' + s[1] + ' <b>' + f(cnt[s[0]]) + '</b></button>'; }).join('') + '</div>' +
+    body.innerHTML = '<div class="card"><div class="ov-top"><span class="ov-lb">นับสถานะ</span>' + STS.map(function (s) { var on = !!OV.on[s[0]]; return '<button type="button" class="ov-chip' + (on ? ' on' : '') + '" data-ov-s="' + s[0] + '" aria-pressed="' + on + '">' + ic(on ? 'fa-check' : 'fa-plus') + ' ' + s[1] + ' <b>' + f(cnt[s[0]]) + '</b></button>'; }).join('') + '<button type="button" class="btn btn-secondary btn-sm ov-out" data-ov-out>' + ic('fa-file-export') + ' ส่งออก</button></div>' +
       '<div class="ov-ks">' + tile('a', 'fa-users', 'ทั้งหมด', all, 'คน') + tile('m', 'fa-mars', 'ชาย', T.m, pc(T.m)) + tile('f', 'fa-venus', 'หญิง', T.f, pc(T.f)) + tile('r', 'fa-door-open', 'ห้องเรียน', RR.length, 'ห้อง') + '</div>' +
       (hu ? '<div class="st-warn">' + ic('fa-triangle-exclamation') + ' ไม่ระบุเพศ ' + un.length + ' คน เพราะชื่อไม่มีคำนำหน้า: ' + un.slice(0, 5).map(function (x) { return '<button type="button" class="ov-un" data-ov-un="' + esc(x.id) + '">' + esc(x.name) + ' (' + rn(x.roomId) + ')</button>'; }).join(' ') + (un.length > 5 ? ' และอีก ' + (un.length - 5) + ' คน' : '') + '</div>' : '') +
       '<div class="ov-th"><h3>' + ic('fa-layer-group ui-icon') + ' แยกชั้น / ห้อง</h3><button type="button" class="btn btn-ghost btn-sm" data-ov-all>' + ic(allOpen ? 'fa-angles-up' : 'fa-angles-down') + (allOpen ? ' ย่อทั้งหมด' : ' ขยายทุกห้อง') + '</button></div>' +
@@ -78,6 +78,7 @@
   }
   body.addEventListener('click', function (e) {
     if (st.tab !== 'ov') return; var b;
+    if (e.target.closest('[data-ov-out]')) { var xr = D.rooms.slice(); D.students.forEach(function (x) { if (x.roomId && xr.indexOf(x.roomId) === -1) xr.push(x.roomId); }); /* ยอดต้องตรงกับหน้าภาพรวม */ openStuExport(Object.assign({}, D, { rooms: xr, rooms0: D.rooms }), OV.on, STS, sex, rn); return; }
     if ((b = e.target.closest('[data-ov-s]'))) { var k = b.getAttribute('data-ov-s'); if (OV.on[k]) delete OV.on[k]; else OV.on[k] = 1; if (!Object.keys(OV.on).length) OV.on.active = 1; showOv(); }
     else if ((b = e.target.closest('[data-ov-g]'))) { var g = b.getAttribute('data-ov-g'); OV.open[g] = !OV.open[g]; showOv(); }
     else if ((b = e.target.closest('[data-ov-r]'))) { st.room = b.getAttribute('data-ov-r'); st.q = ''; st.tab = 'list'; show(); }

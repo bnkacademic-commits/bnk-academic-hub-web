@@ -245,7 +245,7 @@ body {
 }
 
 a { color: var(--primary); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { text-decoration: none; } /* 2.54.13: ลิงก์ทั้งเว็บไม่มีเส้นใต้ (ครูขอ) — ห้ามใส่กลับ */
 
 .container {
   /* เดิม max-width คงที่ 1080px — แต่ก่อนหน้านี้สคริปต์ Tailwind CDN ที่ค้างอยู่ในหน้าเว็บ (ลบออกแล้วใน V11.8.3) มี
@@ -512,7 +512,7 @@ body.login-page .login-wrap { flex-direction: column; }
 @media (max-width: 380px) { .login-card .hint.login-contact { font-size: 0.68rem; letter-spacing: -0.2px; } }
 @media (max-width: 320px) { .login-card .hint.login-contact { white-space: normal; } }
 /* footer แบบย่อ (หน้าล็อกอิน) — กด "เกี่ยวกับระบบ" ขยายบรรทัดที่เหลือ */
-.site-footer .footer-about-btn { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; width: auto; box-shadow: none; }
+.site-footer .footer-about-btn { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-decoration: none; cursor: pointer; width: auto; box-shadow: none; }
 .site-footer .footer-about-btn:hover { color: var(--primary); }
 .site-footer .footer-more { margin: 6px auto 0; max-width: 340px; border-top: 1px solid var(--border); padding-top: 6px; }
 .site-footer .footer-more[hidden] { display: none; }
@@ -917,7 +917,7 @@ tbody tr:hover { background: var(--surface-2); }
 .cat-accordion-tools { text-align: right; margin: -4px 0 10px; font-size: 0.85rem; }
 .cat-accordion-tools .link-btn {
   background: none; border: none; color: var(--primary); cursor: pointer; font-size: inherit; padding: 2px 4px;
-  font-family: inherit; text-decoration: underline; text-underline-offset: 2px;
+  font-family: inherit; text-decoration: none;
 }
 .cat-accordion { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 10px; overflow: hidden; background: var(--surface-2); }
 .cat-accordion:last-child { margin-bottom: 0; }
@@ -1212,7 +1212,7 @@ tbody tr:hover { background: var(--surface-2); }
   line-height: 1.5;
 }
 .site-footer .footer-school { font-weight: 700; }
-.site-footer .footer-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.site-footer .footer-links a { color: inherit; text-decoration: none; }
 .site-footer .footer-links a:hover { color: var(--primary); }
 /* หน้าล็อกอินต้องพอดีจอมือถือเตี้ย (ดู body.login-page ด้านบน) — footer มี 6 บรรทัดตั้งแต่ 1.29.091026 จึงบีบช่องไฟเพิ่มเฉพาะหน้านี้ */
 body.login-page .site-footer { padding: 6px 12px 8px; line-height: 1.4; }
@@ -1464,7 +1464,7 @@ button.checklist-group-toggle:hover, button.checklist-group-toggle:focus-visible
 body.file-preview-open { overflow: hidden; }
 @media (max-width: 640px) { .file-preview-overlay { padding: 8px; } }
 .sub-preview-btn { border: 0; background: none; padding: 0; color: var(--primary); font: inherit; cursor: pointer; }
-.sub-preview-btn:hover { text-decoration: underline; }
+.sub-preview-btn:hover { text-decoration: none; }
 .sub-preview-btn .fa-solid { font-size: 0.85em; }
 
 /* ---------- คลังคำสั่ง (ตั้งแต่ 1.43.111026) ---------- */
@@ -2114,7 +2114,7 @@ table.sum-files td.a { width: 1%; }
 .cert-similar[hidden] { display: none; }
 :root[data-theme="dark"] .cert-similar { color: var(--warn); border-color: var(--border); }
 .cert-sim-item { margin: 4px 0; }
-.cert-keep { margin-top: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-decoration: underline; cursor: pointer; }
+.cert-keep { margin-top: 4px; border: 0; background: none; padding: 0; font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--primary-dark); text-decoration: none; cursor: pointer; }
 .cert-add-link { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 0.84rem; font-weight: 800; color: var(--primary-dark); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .cert-award-sugg { display: flex; gap: 6px; flex-wrap: wrap; margin: -6px 0 12px; }
 .cert-award-sugg button { border: 1px dashed #fcd34d; background: none; color: #b45309; border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
@@ -2386,7 +2386,7 @@ table.cert-items tr.off .cert-no, table.cert-items tr.off .cert-it-name { text-d
 .list-more { display: flex; justify-content: center; margin: 12px 0 4px; }
 .year-scope-hint { font-size: 0.8rem; color: var(--text-muted); margin: -4px 0 8px; }
 .year-scope-hint[hidden] { display: none; }
-.year-scope-hint button { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--primary-dark); text-decoration: underline; cursor: pointer; }
+.year-scope-hint button { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--primary-dark); text-decoration: none; cursor: pointer; }
 
 /* ===== 1.64: ปุ่มส่วนหัวแบบเล็ก · จองเลขโดยยังไม่ใส่ชื่อ · วางรายชื่อครูแล้วจับคู่ ===== */
 .cert-hbtn { color: #fff; border: 0; font-weight: 700; white-space: nowrap; }
@@ -2922,7 +2922,7 @@ table.cert-items tr.off .cert-no, table.cert-items tr.off .cert-it-name { text-d
 
 /* ---------- 1.75: เลขเวอร์ชัน (footer) = เมนูโหลดหน้าใหม่ / ล้างแคช ---------- */
 .ver-wrap { position: relative; display: inline-block; }
-.ver-btn { background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.ver-btn { background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; cursor: pointer; text-decoration: none; }
 .ver-btn:hover { color: var(--primary-dark); }
 .ver-menu { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; min-width: 190px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18); overflow: hidden; }
 .ver-menu[hidden] { display: none; }
@@ -3130,7 +3130,7 @@ button.alb-pub:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 3
 .ov-alert { border-radius: 12px; padding: 9px 14px; font-weight: 700; font-size: .86rem; text-decoration: none; }
 .ov-alert.bad { background: #fef2f2; color: #b91c1c; }
 .ov-alert.warn { background: #fff7ed; color: #c2410c; }
-a.ov-alert:hover { text-decoration: underline; }
+a.ov-alert:hover { text-decoration: none; }
 .ov-sec { font-weight: 800; font-size: .98rem; margin: 18px 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ov-sec > i { color: var(--primary); }
 .ov-sec small { font-weight: 600; color: var(--text-muted); font-size: .76rem; }
@@ -3422,7 +3422,7 @@ a.ov-alert:hover { text-decoration: underline; }
 }
 
 /* ---------- 1.82: คลังรูปภาพแบบระบบสร้างโฟลเดอร์ · อัปรูป · จัดการรูป · ถังขยะ ---------- */
-.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: underline; cursor: pointer; }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); text-decoration: none; cursor: pointer; }
 .gal-tabs { display: flex; gap: 6px; margin: 0 0 12px; }
 .gal-tabs[hidden] { display: none; }
 .gal-tabs button { border: 1.5px solid var(--border); border-radius: 12px; padding: 6px 14px; font: inherit; font-weight: 700; font-size: .88rem; color: var(--text-muted); background: var(--surface); cursor: pointer; }
@@ -6396,7 +6396,7 @@ body.login-page .login-wrap { justify-content: center; }
 .feat-banner.off { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
 .feat-banner.info { background: var(--primary-light, #ede9fe); color: var(--primary, #6d28d9); border-color: transparent; }
 .feat-banner span { flex: 1; }
-.feat-banner a { font-weight: 700; color: inherit; text-decoration: underline; white-space: nowrap; }
+.feat-banner a { font-weight: 700; color: inherit; text-decoration: none; white-space: nowrap; }
 .feat-closed { max-width: 520px; margin: 48px auto; text-align: center; padding: 32px 24px; }
 .feat-closed h2 { margin: 10px 0 6px; }
 .feat-closed p { color: var(--text-muted); margin: 0 0 14px; }

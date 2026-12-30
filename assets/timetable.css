@@ -139,7 +139,7 @@
 .tt-nmb > i { font-size: 1.2rem; color: var(--primary); margin-top: 3px; }
 .tt-nmb b { display: block; }
 .tt-nmb small { display: block; color: var(--text-muted); font-size: .82rem; margin-top: 2px; }
-.tt-nml { justify-self: start; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: .86rem; text-decoration: underline; cursor: pointer; padding: 2px 0; }
+.tt-nml { justify-self: start; border: 0; background: none; color: var(--primary-dark); font: inherit; font-size: .86rem; text-decoration: none; cursor: pointer; padding: 2px 0; }
 /* รูปแบบบล็อก */
 .tt-bks { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .tt-bo { display: inline-flex; align-items: center; gap: 5px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 3px 7px; font: inherit; font-size: .76rem; cursor: pointer; white-space: nowrap; }
@@ -314,7 +314,7 @@ html.tt-dragging, html.tt-dragging * { cursor: grabbing !important; user-select:
 .tt-sck.bad { border-color: #fcd34d; background: #fffbeb; } .tt-sck.bad > i { color: #d97706; }
 p.tt-sck.none { color: var(--text-muted); border-style: dashed; align-items: center; }
 .tt-sckt tr.ok td { background: rgba(22, 163, 74, .06); } .tt-sckt tr.bad td { background: rgba(217, 119, 6, .07); } .tt-sckt td { font-size: .86rem; }
-.tt-rlink { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 800; cursor: pointer; padding: 0; text-decoration: underline; }
+.tt-rlink { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 800; cursor: pointer; padding: 0; text-decoration: none; }
 [data-theme="dark"] .tt-sck.ok { background: rgba(22, 163, 74, .12); border-color: #166534; }
 [data-theme="dark"] .tt-sck.bad { background: rgba(217, 119, 6, .12); border-color: #92400e; }
 [data-theme="dark"] .tt-sck em.m { color: #fca5a5; } [data-theme="dark"] .tt-sck em.d { color: #fcd34d; } [data-theme="dark"] .tt-sck em.x { color: #c4b5fd; }
@@ -529,3 +529,6 @@ table.cv-st tr.add td .btn { margin-right: 4px; }
 @media (max-width:700px){.ov-ks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ov-k{padding:9px 10px;gap:9px}.ov-k>span{width:32px;height:32px}.ov-k b{font-size:1.2rem}.ov-tb .ovr-bar{display:none}.ov-tb td,.ov-tb th{padding:9px 4px}.ov-tb .n{width:52px}.ov-r button{margin-left:18px}}
 .ov-g button{white-space:nowrap}
 @media (max-width:380px){.ov-k em{display:none}.ov-tb .n{width:46px}.ov-g small{margin-left:4px;font-size:.74rem}}
+
+/* 2.54.13: ส่งออกภาพรวมนักเรียน */
+.ov-out{margin-left:auto}.sx-md{display:flex;gap:8px;align-items:flex-start;border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;margin:0 0 6px;cursor:pointer}.sx-md:has(input:checked){border-color:var(--primary);background:var(--primary-light)}.sx-md input{margin-top:4px}.sx-md b{margin:0;display:block}.sx-md small{display:block;color:var(--text-muted)}.sx-gs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 6px}
