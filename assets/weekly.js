@@ -34,7 +34,7 @@
       if (!D) el.innerHTML = '<div class="xw-skel"><div class="loading">กำลังโหลดข้อมูลจากเว็บเช็คชื่อ...</div></div>';
       var r; try { r = await apiCall('execWeekly', Object.assign({}, st.monday ? { monday: st.monday } : {}, fresh ? { fresh: 1 } : {}, st.ex.length ? { ex: st.ex } : {})); } catch (e) { if (my === tok) el.innerHTML = '<div class="error-box">' + esc(e.message) + '</div>'; return; }
       if (my !== tok) return;
-      if (!r.linked || !r.term) { el.innerHTML = '<div class="cb-mut" style="padding:8px 0">' + esc(r.reason || 'ยังไม่มีข้อมูล') + '</div>'; return; }
+      if (!r || !r.linked || !r.term || !Array.isArray(r.rooms)) { el.innerHTML = '<div class="cb-mut" style="padding:8px 0">' + esc((r && r.reason) || 'ยังไม่มีข้อมูลจากเว็บเช็คชื่อ') + '</div>'; return; }
       D = r; st.monday = r.monday; if (!st.room || !D.rooms.some(function (x) { return x.roomId === st.room; })) st.room = D.rooms[0] ? D.rooms[0].roomId : '';
       render();
     }

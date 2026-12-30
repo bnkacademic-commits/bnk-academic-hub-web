@@ -18,8 +18,8 @@ var API_URL = 'https://bnk-academic-hub-api.bnkschool.workers.dev';
 // ตามที่ผู้ใช้ระบุ — เลขตรงกลางเป็นเลขรันต่อเนื่องทุกครั้งที่ปล่อยเวอร์ชันใหม่ (ไม่สนใจว่าเปลี่ยน D1/Worker หรือแก้แค่หน้าเว็บ)
 // วันที่ท้ายคือวันที่ปล่อยเวอร์ชันนั้นจริง (ไม่ใช่วันที่เริ่มพัฒนา) ถ้าเลขรันไล่ไปถึง 99 แล้วจะล้นเป็น 100 ผู้ใช้ขอให้มาอนุมัติเองก่อนเปลี่ยนเป็น major ถัดไป (2.00)
 // 1.79: รุ่น Worker ขั้นต่ำที่หน้าเว็บรุ่นนี้ต้องการ (เปลี่ยนเฉพาะรุ่นที่แก้ไฟล์ Worker) — หน้าภาพรวมระบบเตือนเมื่อ Worker เก่ากว่า
-var WORKER_MIN_VERSION = '2.54.9';
-var APP_VERSION = '2.54.9.251226';
+var WORKER_MIN_VERSION = '2.54.11';
+var APP_VERSION = '2.54.11.291226';
 
 var SESSION_TOKEN_KEY = 'bnkah_token';
 var SESSION_USER_KEY = 'bnkah_user';
@@ -2220,8 +2220,9 @@ function bindSideNavGroups(aside) {
     var key = g.getAttribute('data-gk'); if (fly && flyKey === key) return;
     closeFly();
     var gp = g.querySelector('.sn-gp'), r = gp.getBoundingClientRect();
+    var nm = gp.title || gp.getAttribute('aria-label') || ''; gp.setAttribute('aria-label', nm); gp.removeAttribute('title'); // 2.54.10: ไม่ให้ป้ายดำของเบราว์เซอร์ทับเมนูที่เด้งออกมา
     fly = document.createElement('div'); fly.className = 'sn-fly no-print'; fly.setAttribute('role', 'menu'); flyKey = key;
-    fly.innerHTML = '<div class="sn-fly-h">' + gp.querySelector('.sidenav-icon').innerHTML + '<span>' + escapeHtml(gp.title) + '</span></div><div class="sn-fly-l"></div>';
+    fly.innerHTML = '<div class="sn-fly-h">' + gp.querySelector('.sidenav-icon').innerHTML + '<span>' + escapeHtml(nm) + '</span></div><div class="sn-fly-l"></div>';
     var l = fly.querySelector('.sn-fly-l');
     g.querySelectorAll('.sn-gl > a.sidenav-item').forEach(function (a) {
       var c = document.createElement('a'); c.href = a.href; c.className = 'sn-fly-i' + (a.classList.contains('active') ? ' active' : ''); c.setAttribute('role', 'menuitem');

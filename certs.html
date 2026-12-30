@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="BNK Academic Hub" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script src="assets/pages/common-ac11be51.js?v=2.54.9.251226"></script>
+<script src="assets/pages/common-ac11be51.js?v=2.54.11.291226"></script>
 <title>คลังเกียรติบัตร — BNKAcademicHub</title>
 <!-- 2.31.1: เว็บย่อตอนส่งลิงก์ (LINE / Facebook) -->
 <meta name="description" content="ระบบงานวิชาการสำหรับครู — วิชาการ · ส่งงาน · คำสั่ง · โรงเรียนบุ่งคล้านคร" />
@@ -28,11 +28,11 @@
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="stylesheet" href="assets/fontawesome/css/fontawesome.min.css" />
 <link rel="stylesheet" href="assets/fontawesome/css/solid.min.css" />
-<link rel="stylesheet" href="assets/style.css?v=2.54.9.251226" />
-<link rel="stylesheet" href="assets/certtpl.css?v=2.54.9.251226" />
+<link rel="stylesheet" href="assets/style.css?v=2.54.11.291226" />
+<link rel="stylesheet" href="assets/certtpl.css?v=2.54.11.291226" />
 <!-- 1.56: ธีมสีจากค่าที่จำไว้ (ใส่หลัง style.css ให้ทับค่าเริ่มต้น) — ดู applyThemeColor ใน api.js -->
-<script src="assets/pages/common-2ec322a4.js?v=2.54.9.251226"></script>
-<link rel="stylesheet" href="assets/qrstudio.css?v=2.54.9.251226" />
+<script src="assets/pages/common-2ec322a4.js?v=2.54.11.291226"></script>
+<link rel="stylesheet" href="assets/qrstudio.css?v=2.54.11.291226" />
 </head>
 <body>
   <!-- คลังเกียรติบัตร (1.59, ปรับเป็นรายใบใน 1.60): 2 แท็บ ภายใน/ภายนอก · ปุ่มเพิ่มแยกภายใน (รันเลขที่ + จองเลขก่อนอัปไฟล์ได้) / ภายนอก (ต้องมีไฟล์ครบ)
@@ -66,7 +66,7 @@
     </div>
     <div class="cert-toolbar">
       <div class="cert-kind-seg" role="group" aria-label="ประเภทเกียรติบัตร" id="certKindSeg">
-        <button type="button" data-kind="" class="on">ทั้งหมด</button><button type="button" data-kind="teacher">ครู</button><button type="button" data-kind="student">นักเรียน</button><button type="button" data-kind="school">โรงเรียน</button>
+        <button type="button" data-kind="" class="on">ทั้งหมด</button><button type="button" data-kind="teacher">ครู</button><button type="button" data-kind="student">นักเรียน</button><button type="button" data-kind="room">ห้องเรียน</button><button type="button" data-kind="school">โรงเรียน</button>
       </div>
       <button type="button" class="btn btn-ghost btn-sm cert-merge-btn" id="certMergeBtn" hidden title="รวมชื่อกิจกรรม/หน่วยงาน/ระดับรางวัลที่พิมพ์ต่างกันให้เป็นชื่อเดียว"><i class="fa-solid fa-code-merge"></i> จัดการชื่อ</button>
     </div>
@@ -92,7 +92,7 @@
     <div id="certReg" class="cert-reg" hidden>
       <div class="rg-bar">
         <select id="rgKey" aria-label="ปีของเลขที่"></select>
-        <select id="rgKind" aria-label="ประเภทผู้รับ"><option value="">ผู้รับทุกประเภท</option><option value="teacher">ครู</option><option value="student">นักเรียน</option><option value="school">โรงเรียน</option></select>
+        <select id="rgKind" aria-label="ประเภทผู้รับ"><option value="">ผู้รับทุกประเภท</option><option value="teacher">ครู</option><option value="student">นักเรียน</option><option value="room">ห้องเรียน</option><option value="school">โรงเรียน</option></select>
         <label class="rg-chk"><input type="checkbox" id="rgShowCancel" checked /> แสดงเลขที่ยกเลิก</label>
         <input type="search" id="rgQ" placeholder="ค้นหาชื่อ / เลขที่ / กิจกรรม" aria-label="ค้นหาในทะเบียน" />
         <div class="rg-btns">
@@ -131,6 +131,7 @@
           <label>ผู้รับเกียรติบัตร</label>
           <div class="cert-kind-pick" id="certFKind" role="radiogroup">
             <button type="button" data-kind="student" role="radio"><i class="fa-solid fa-user-graduate"></i> นักเรียน</button>
+            <button type="button" data-kind="room" role="radio"><i class="fa-solid fa-door-open"></i> ห้องเรียน</button>
             <button type="button" data-kind="teacher" role="radio"><i class="fa-solid fa-chalkboard-user"></i> ครู</button>
             <button type="button" data-kind="school" role="radio"><i class="fa-solid fa-school"></i> โรงเรียน</button>
           </div>
@@ -239,10 +240,10 @@
   <input id="certItemFile" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden />
 
   <div id="app-footer"></div>
-  <script src="assets/api.js?v=2.54.9.251226"></script>
+  <script src="assets/api.js?v=2.54.11.291226"></script>
   <script src="assets/qrcode.min.js"></script>
-  <script src="assets/certtpl.js?v=2.54.9.251226"></script>
-  <script src="assets/qrstudio.js?v=2.54.9.251226"></script>
-  <script src="assets/pages/certs.js?v=2.54.9.251226"></script>
+  <script src="assets/certtpl.js?v=2.54.11.291226"></script>
+  <script src="assets/qrstudio.js?v=2.54.11.291226"></script>
+  <script src="assets/pages/certs.js?v=2.54.11.291226"></script>
 </body>
 </html>

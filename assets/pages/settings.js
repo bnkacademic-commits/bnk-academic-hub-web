@@ -3307,7 +3307,7 @@
       document.getElementById('slogCount').textContent = logCountText(rows.length, sysLogRows.length);
       if (sysLogRows.length === 0) { wrap.innerHTML = '<div class="empty-state">ยังไม่มีประวัติระบบ</div>'; return; }
       if (rows.length === 0) { wrap.innerHTML = '<div class="empty-state">ไม่พบรายการที่ตรงกับตัวกรอง</div>'; return; }
-      var html = '<table><thead><tr><th>วันเวลา</th><th>หมวด</th><th>รายละเอียด</th><th>ผู้ทำรายการ</th>' + (isSuperAdminSession ? '<th></th>' : '') + '</tr></thead><tbody>';
+      var html = '<table class="tb-log"><thead><tr><th>วันเวลา</th><th>หมวด</th><th>รายละเอียด</th><th>ผู้ทำรายการ</th>' + (isSuperAdminSession ? '<th></th>' : '') + '</tr></thead><tbody>';
       rows.forEach(function (r) {
         html += '<tr>' +
           '<td>' + formatDateTimeThai(r.at) + '</td>' +

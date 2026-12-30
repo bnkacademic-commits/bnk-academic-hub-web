@@ -260,6 +260,7 @@
         var msg = (err && err.message) || 'โหลดไม่สำเร็จ';
         if (!session) msg = 'ทำเนียบบุคลากรเปิดให้เฉพาะผู้ที่เข้าสู่ระบบ — กรุณาเข้าสู่ระบบก่อน';
         root.innerHTML = '<div class="dir-notice">' + escapeHtml(msg) + '</div>';
+        var tb = document.querySelector('.dir-toolbar'); if (tb && !session) tb.style.display = 'none';
       }
     }
     window.__refreshPageData = load;

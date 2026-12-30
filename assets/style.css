@@ -6614,3 +6614,90 @@ button.sr-secbtn .sr-gc { flex: none; color: #fff; font-size: .86em; }
 :root[data-theme="dark"] button.sr-gh { background: #3b2a6b; color: #ede9fe; border-left-color: #a78bfa; }
 :root[data-theme="dark"] button.sr-gh:hover { background: #4a3688; }
 @media (max-width: 640px) { button.sr-gh, button.sr-secbtn { gap: 8px; padding: 10px; } .sr-tools { margin-left: 0; } button.sr-gh, button.sr-secbtn { flex-wrap: wrap; } .sr-gt { flex: 1 0 calc(100% - 30px); max-width: calc(100% - 30px); } .sr-chev { align-self: flex-start; margin-top: .35em; } .sr-pk { margin-left: 22px; } .sr-pk[hidden] + .sr-gc { margin-left: 22px; } }
+
+/* ===== 2.54.10: ตรวจทั้งเว็บ — เมนูลอยบรรทัดเดียว + จอมือถือ ===== */
+/* เมนูลอยตอนชี้ไอคอนกลุ่ม: กว้างตามข้อความ ไม่ตัดเป็น 2 บรรทัด */
+.sn-fly { width: max-content; min-width: 210px; max-width: min(420px, calc(100vw - 110px)); }
+.sn-fly-h span, .sn-fly-i span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-seg button, .ov-seg button { white-space: nowrap; }
+.ov-seg { max-width: 100%; }
+.sb-2col > .card { min-width: 0; }
+@media (max-width: 767px) {
+  .page-header p { font-size: .92rem; line-height: 1.5; }
+  /* ไอคอนไม่หลุดขึ้นไปอยู่บรรทัดของตัวเอง */
+  .sacc-h b { white-space: normal; flex: 1; min-width: 0; line-height: 1.4; }
+  body .pj-off { flex-wrap: nowrap; align-items: flex-start; }
+  body .pj-off > i { margin-top: .3em; }
+  body .pj-off:has(> .btn, > button) { flex-wrap: wrap; }
+  body .pj-off > span { min-width: 0; flex: 1; }
+  .arc-ban > span { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .cert-alert > div { flex: 1 1 calc(100% - 40px); }
+  .cert-alert { flex-wrap: wrap; }
+  .cert-alert-btn { margin-left: auto; }
+  /* ปุ่มท้ายรายการปฏิทิน: ขึ้นแถวใหม่ได้ ไม่ล้นขอบ */
+  .evl-item .evl-acts, .sra-box .evl-item .evl-acts { flex-wrap: wrap; flex-shrink: 1; min-width: 0; }
+  .evl-acts .btn { white-space: nowrap; }
+  /* แถบเลือกช่วง/แท็บ: เลื่อนซ้ายขวาแถวเดียว */
+  body .cc-seg::-webkit-scrollbar, .ov-seg::-webkit-scrollbar { display: none; }
+  body .gd-tabs > button { padding: 7px 11px; font-size: .86rem; white-space: nowrap; }
+  body .cc-seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  body .cc-seg button { flex: none; white-space: nowrap; }
+  .ov-seg { overflow-x: auto; scrollbar-width: none; }
+  .ov-seg button { flex: none; }
+  /* ข้อมูลนักเรียน › นำเข้า */
+  .sb-2col { grid-template-columns: minmax(0, 1fr) !important; }
+  .sb-2col .tm-row label { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .sb-2col .tm-row select, .sb-2col .tm-row input[type=file], .sb-2col textarea { max-width: 100%; min-width: 0; }
+  .sb-2col textarea { width: 100% !important; max-width: none !important; box-sizing: border-box; }
+  .cb-tabs.cb-tabs:has(> .cb-tools) { flex-wrap: wrap; overflow: visible; }
+  .cb-tabs.cb-tabs > .cb-tools { flex: 1 1 100%; min-width: 0; }
+  .cb-tabs.cb-tabs > .tc-pages { flex: 1 1 100%; min-width: 0; }
+  .card h2:has(> i:first-child):not(:has(> :nth-child(2))), .card h3:has(> i:first-child):not(:has(> :nth-child(2))) { display: block; }
+  .sb-2col .tm-row input[type=file] { width: 100%; box-sizing: border-box; }
+  /* ปุ่มสั้นไม่ตัดคำกลางปุ่ม */
+  .tt-sck .btn, #posOptSave, #posOptReset { white-space: nowrap; }
+  .tt-sck { flex-wrap: wrap; }
+}
+@media (max-width: 1100px) {
+  /* ตาราง: คอลัมน์ชื่อไม่ถูกบีบ (ตารางเลื่อนซ้ายขวาได้) */
+  .table-wrap .user-cell { min-width: 170px; }
+  body table.pj-t { min-width: 640px; }
+  body table.pj-t td:nth-child(2) { min-width: 180px; }
+  body table.pj-t td:nth-child(3) { min-width: 110px; }
+  body .cb-tbl-wrap .cb-tbl td:first-child { min-width: 120px; }
+  body .cb-tbl-wrap .cb-tbl td:nth-child(2) { min-width: 130px; }
+  body .cc-tw .cc-t td:nth-child(3) { min-width: 130px; }
+  .asg-time { min-width: 112px; }
+  .table-wrap table:not(.is-compact) td:first-child { min-width: 84px; }
+  .tb-log td:first-child { min-width: 96px; } .tb-log td:nth-child(3) { min-width: 230px; }
+  .fc-tbl td:first-child { min-width: 124px; }
+}
+.month-pick-btn { white-space: nowrap; flex: none; }
+@media (max-width: 767px) {
+  .cal-nav { min-width: 0; }
+  .evk-seg button { font-size: .8rem; padding: 8px 4px; white-space: nowrap; }
+  .evk-seg { overflow-x: auto; scrollbar-width: none; }
+  body .lv-row input[type=date] { padding-left: 8px; padding-right: 6px; font-size: 16px; letter-spacing: -.02em; }
+}
+@media (max-width: 380px) { .month-pick-btn[data-big] { padding: 6px 9px; font-size: .92rem; } .cal-nav { gap: 4px; } }
+@media (min-width: 768px) { .btn { white-space: nowrap; } .section-title { flex-wrap: wrap; } .ac-ro { flex-wrap: wrap; } }
+@media (max-width: 767px) { .modal-backdrop .field-row:has(#gmSearch) { flex-direction: column; align-items: stretch !important; gap: 10px; text-align: left; } }
+.calendar-cell .cal-c-lab { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (max-width: 560px) { .calendar-cell .cal-c-lab { display: none; } }
+:root[data-theme="dark"] .ordc-chip.cnt, :root[data-theme="dark"] .ordc-chip.cert-kind.teacher { color: #93c5fd; }
+:root[data-theme="dark"] .tc-sj .code { color: color-mix(in srgb, var(--c) 55%, #fff); }
+
+/* 2.54.11: เกียรติบัตร — ผู้รับเป็นห้องเรียน */
+.ordc-chip.cert-kind.room { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+:root[data-theme="dark"] .ordc-chip.cert-kind.room { background: var(--surface-2); color: #86efac; border-color: var(--border); }
+.cert-kind-pick { flex-wrap: wrap; }
+.cert-rooms { margin: 8px 0 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.cert-rooms .h { font-size: .88rem; color: var(--text-muted); margin-bottom: 8px; }
+.cert-rooms .r { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 8px; }
+.cert-rooms .r b { width: 40px; flex: none; }
+.cert-rooms .r button { min-width: 54px; min-height: 38px; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.cert-rooms .r button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.cert-rooms .r button:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 640px) { .cert-kind-pick button { flex: 1 1 calc(50% - 8px); } }
+@media (max-width: 760px) { .cert-prow .cert-rm { grid-column: 1 / -1; width: auto; min-width: 0; } .cert-prow .cert-rm input { width: 100%; min-width: 0; box-sizing: border-box; } }
+@media (max-width: 760px) { .cert-prow.cert-prow:has(> .cert-rm) { grid-template-columns: minmax(0, 1fr) 30px !important; } .cert-prow > .cert-rm.cert-sw { grid-column: 1 / 3; } }

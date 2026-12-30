@@ -13,10 +13,11 @@
     var RANK_SUGG = ['ชนะเลิศ', 'รองชนะเลิศอันดับ 1', 'รองชนะเลิศอันดับ 2', 'รองชนะเลิศอันดับ 3', 'ชมเชย'], RANK_RE = /^(ชนะเลิศ|รองชนะเลิศ(อันดับ)?\s*[1-9]?|ชมเชย)$/;
     var ROLE_OPT = [['', 'ผู้ได้รับรางวัล'], ['ครูผู้ฝึกสอน', 'ครูผู้ฝึกสอน'], ['กรรมการตัดสิน', 'กรรมการตัดสิน'], ['__other', 'อื่น ๆ (พิมพ์เอง)']];
     function splitRank(o) { if (o && !o.place && RANK_RE.test(String(o.award || '').trim())) { o.place = String(o.award).trim(); o.award = ''; } return o; }
-    var KIND_LABEL = { teacher: 'ครู', student: 'นักเรียน', school: 'โรงเรียน' };
+    var KIND_LABEL = { teacher: 'ครู', student: 'นักเรียน', school: 'โรงเรียน', room: 'ห้องเรียน' };
+    function kUnit(k) { return k === 'school' ? 'แห่ง' : k === 'room' ? 'ห้อง' : 'คน'; } // 2.54.11
     var TYPE_LABEL = { training: 'การอบรมหรือพัฒนาตนเอง', award: 'ผลงานหรือรางวัล' };
     var MODE_LABEL = { online: 'Online', onsite: 'On-site', hybrid: 'Hybrid' };
-    var KIND_ICON = { teacher: 'fa-chalkboard-user', student: 'fa-user-graduate', school: 'fa-school' };
+    var KIND_ICON = { teacher: 'fa-chalkboard-user', student: 'fa-user-graduate', school: 'fa-school', room: 'fa-door-open' };
     var TH_MONTH_ABBR = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
     function $(id) { return document.getElementById(id); }
     function semText(s) { return s === 'summer' ? 'ภาคฤดูร้อน' : 'ภาคเรียนที่ ' + s; }
@@ -252,9 +253,9 @@
     function recvChip(c, its) {
       if (!its.length) return '';
       var named = its.filter(function (it) { return !it.unnamed; });
-      if (named.length < its.length) return '<span class="ordc-chip cert-recv">' + escapeHtml(KIND_LABEL[c.kind] + ' ' + its.length + ' คน') + '</span>';
+      if (named.length < its.length) return '<span class="ordc-chip cert-recv">' + escapeHtml(KIND_LABEL[c.kind] + ' ' + its.length + ' ' + kUnit(c.kind)) + '</span>';
       if (c.kind === 'school') return '<span class="ordc-chip cert-recv">' + escapeHtml(its[0].name) + '</span>';
-      var txt = its.length <= 2 ? its.map(function (it) { return it.name + (it.cls ? ' (' + it.cls + ')' : ''); }).join(', ') : KIND_LABEL[c.kind] + ' ' + its.length + ' คน';
+      var txt = its.length <= 2 ? its.map(function (it) { return it.name + (it.cls ? ' (' + it.cls + ')' : ''); }).join(', ') : KIND_LABEL[c.kind] + ' ' + its.length + ' ' + kUnit(c.kind);
       return '<span class="ordc-chip cert-recv" title="' + escapeHtml(its.map(function (it) { return it.name; }).join(', ')) + '">' + escapeHtml(txt) + '</span>';
     }
     function previewItems(c, startId) {
@@ -372,7 +373,7 @@
         ['กลุ่มบริหารงาน', c.department ? escapeHtml(groupLabel(c.department)) : '—'],
         ['กลุ่มสาระการเรียนรู้', c.subjectGroup ? escapeHtml(c.subjectGroup) : '—'],
         ['ผู้รับผิดชอบ', (c.responsible || []).length ? c.responsible.map(function (x) { return escapeHtml(x.name); }).join(', ') : '—']);
-      var canShare = c.kind === 'student' && !cancelled;
+      var canShare = (c.kind === 'student' || c.kind === 'room') && !cancelled;
       return '<li class="ordc-item orders-row cert-row' + (open ? ' open' : '') + (miss ? ' pending' : '') + (cancelled ? ' cancelled' : '') + '" data-id="' + escapeHtml(c.id) + '">' +
         '<div class="ordc-main" data-expand="' + escapeHtml(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
           dateTile(c.certDate) +
@@ -469,6 +470,7 @@
         groups = [{ competition: '', award: '', people: [newPerson()] }];
         if (k === 'teacher' && me) { groups[0].people[0].userId = me.id; groups[0].people[0]._auto = true; } // 2.44.1: แถวตั้งต้น (ตัวเอง) — นำเข้า Excel แทนที่ได้
       }
+      roomOpen = !editing && k === 'room' ? 0 : -1;
       renderGroups();
     }
     function personOptions(sel, typed) {
@@ -566,6 +568,7 @@
       var y = ($('certFYear') && $('certFYear').value.trim()) || ''; if (!/^\d{4}$/.test(y) || STU.busy || STU.year === y) return;
       STU.busy = true; try { var r = await apiCall('certStudents', { year: y }); STU.list = (r && r.list) || []; STU.ok = !!(r && r.linked); } catch (e) { STU.list = []; STU.ok = false; } STU.year = y; STU.busy = false;
       if (mKind === 'student') { autoMatch(); updTags(); }
+      if (mKind === 'room') roomRefresh();
     }
     function findStu(name) { var k = nmKey(name); if (!k) return null; var L = STU.list.filter(function (x) { return nmKey(x.n) === k; }); return L.length === 1 ? L[0] : null; }
     function autoMatch() { groups.forEach(function (g) { g.people.forEach(function (p) { if (p.name && !p.code) { var x = findStu(p.name); if (x) { p.code = x.c || ''; p.name = x.n; if (!p.cls) p.cls = roomCls(x.r); } } }); }); }
@@ -603,6 +606,25 @@
     }
     function clsHasPrefix(v) { return !v || /^ม\.[1-6](\/\d{1,2})?$/.test(v); }
     function clsShow(v) { return clsHasPrefix(v) ? String(v || '').replace(/^ม\./, '') : v; }
+    // ---- 2.54.11: ผู้รับเป็น "ห้องเรียน" — พิมพ์ 51 หรือ 5/1 = นักเรียนชั้นมัธยมศึกษาปีที่ 5/1 · กดเลือกทีละหลายห้องได้ ----
+    var roomOpen = -1, ROOM_PRE = 'นักเรียนชั้นมัธยมศึกษาปีที่ ';
+    function roomName(v) { var s = String(v || '').replace(/\s+/g, ' ').trim(), c = normCls(s); return /^ม\.[1-6](\/\d{1,2})?$/.test(c) ? ROOM_PRE + c.slice(2) : s; }
+    function roomList() { // ห้องจากรายชื่อนักเรียนปีนั้น · ไม่มีข้อมูล = ม.ต้น 4 ห้อง ม.ปลาย 3 ห้อง (ห้องอื่นพิมพ์เองได้)
+      var m = {}; STU.list.forEach(function (x) { var k = /^m([1-6])_(\d+)$/.exec(x.r || ''); if (k && !x.s) (m[k[1]] = m[k[1]] || {})[Number(k[2])] = 1; });
+      return [1, 2, 3, 4, 5, 6].map(function (y) { var L = Object.keys(m[y] || {}).map(Number).sort(function (a, b) { return a - b; }); if (!Object.keys(m).length) L = y < 4 ? [1, 2, 3, 4] : [1, 2, 3]; return { y: y, L: L }; }).filter(function (r) { return r.L.length; });
+    }
+    function roomPanel(gi) {
+      var g = groups[gi]; if (!g) return '';
+      return '<div class="cert-rooms" data-rooms="' + gi + '"><div class="h">กดเลือกห้องที่ได้รับ (กดซ้ำ = เอาออก)</div>' + roomList().map(function (r) {
+        return '<div class="r"><b>ม.' + r.y + '</b>' + r.L.map(function (n) {
+          var nm = ROOM_PRE + r.y + '/' + n, p = g.people.filter(function (q) { return q.name === nm; })[0], on = !!p;
+          return '<button type="button" data-room-g="' + gi + '" data-room="' + r.y + '/' + n + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '"' + (p && p.id ? ' disabled title="บันทึกแล้ว — ใช้ปุ่มยกเลิกท้ายแถวแทน"' : '') + '>' + r.y + '/' + n + '</button>';
+        }).join('') + '</div>';
+      }).join('') + '<button type="button" class="btn btn-success btn-sm" data-room-done><i class="fa-solid fa-check"></i> เสร็จแล้ว</button></div>';
+    }
+    function roomRefresh() {
+      var w = document.querySelector('#certGroups [data-rooms]'); if (w) w.outerHTML = roomPanel(Number(w.getAttribute('data-rooms')));
+    }
     function peopleHtml(g, gi, cols, pn, internal) {
       return g.people.map(function (p, pi) {
         var at = ' data-g="' + gi + '" data-p="' + pi + '"';
@@ -612,6 +634,7 @@
           ? '<div style="display:flex;flex-direction:column;gap:6px;min-width:0"><select data-p-user' + at + ' aria-label="ครูผู้ได้รับ">' + personOptions(p.userId, true) + '</select><input data-p-tname' + at + ' maxlength="120" placeholder="พิมพ์ชื่อ-สกุลครู เช่น นายสมชาย ใจดี" value="' + escapeHtml(p.name) + '" aria-label="ชื่อครู (พิมพ์เอง)" /></div>'
           : '<select data-p-user' + at + ' aria-label="ครูผู้ได้รับ">' + personOptions(p.userId, false) + '</select>';
         else if (mKind === 'school') who = '<div class="cert-school-box"><i class="fa-solid fa-school" aria-hidden="true"></i> ' + escapeHtml(p.name || schoolName || 'โรงเรียน') + '</div>';
+        else if (mKind === 'room') who = '<div class="cert-sw cert-rm"><input data-p-name' + at + ' maxlength="120" autocomplete="off" placeholder="พิมพ์ 51 หรือ 5/1 หรือชื่อห้อง" value="' + escapeHtml(p.name) + '" aria-label="ห้องเรียนที่ได้รับ" /></div>';
         else who = '<div class="cert-sw"><input data-p-name' + at + ' maxlength="120" autocomplete="off" placeholder="พิมพ์ชื่อ / เลขประจำตัว / ห้อง แล้วเลือก" value="' + escapeHtml(p.name) + '" aria-label="ชื่อนักเรียน" />' + stuTag(p) + '</div>' + // 2.42.0: เลือกจากฐานข้อมูล
           // 1.86.3: ช่องชั้น/ห้องมี "ม." ให้แล้ว — พิมพ์ 51 หรือ 5/1 ระบบจัดเป็น ม.5/1 (ค่าอื่นเช่น ป.6 คงตามที่พิมพ์ ไม่แสดง ม.)
           '<span class="cls-in' + (clsHasPrefix(p.cls) ? '' : ' raw') + '"><b aria-hidden="true">ม.</b><input class="cls" data-p-cls' + at + ' maxlength="30" placeholder="' + (gi === 0 && pi === 0 ? '5/1' : '') + '" value="' + escapeHtml(clsShow(p.cls)) + '" aria-label="ชั้น/ห้อง (มัธยม)" /></span>';
@@ -635,14 +658,15 @@
     }
     function peopleBlock(g, gi, cols, pn, internal) {
       var head = '<div class="cert-prow head c-' + cols + '">' + (internal ? '<span>เลขที่</span>' : '') +
-        (mKind === 'student' ? '<span>ชื่อ - นามสกุล</span><span>ชั้น/ห้อง</span>' : '<span>' + (mKind === 'teacher' ? 'ครูผู้ได้รับ' : 'ผู้ได้รับ') + '</span>') + '<span>ไฟล์ · ลากมาวางได้</span><span></span></div>';
+        (mKind === 'student' ? '<span>ชื่อ - นามสกุล</span><span>ชั้น/ห้อง</span>' : '<span>' + (mKind === 'teacher' ? 'ครูผู้ได้รับ' : mKind === 'room' ? 'ห้องเรียนที่ได้รับ' : 'ผู้ได้รับ') + '</span>') + '<span>ไฟล์ · ลากมาวางได้</span><span></span></div>';
       var links = '';
-      if (mKind !== 'school') links += '<button type="button" class="cert-add-link" data-p-add="' + gi + '"><i class="fa-solid fa-plus"></i> เพิ่ม' + (mKind === 'teacher' ? 'ครู' : 'นักเรียน') + '</button>';
-      if (mKind !== 'school') links += '<button type="button" class="cert-add-link" data-p-paste="' + gi + '"><i class="fa-solid fa-paste"></i> วางรายชื่อจาก Excel</button>';
+      if (mKind !== 'school') links += '<button type="button" class="cert-add-link" data-p-add="' + gi + '"><i class="fa-solid fa-plus"></i> เพิ่ม' + (mKind === 'teacher' ? 'ครู' : mKind === 'room' ? 'ห้องเรียน' : 'นักเรียน') + '</button>';
+      if (mKind === 'room') links += '<button type="button" class="cert-add-link" data-room-open="' + gi + '"><i class="fa-solid fa-door-open"></i> เลือกหลายห้อง</button>';
+      if (mKind !== 'school' && mKind !== 'room') links += '<button type="button" class="cert-add-link" data-p-paste="' + gi + '"><i class="fa-solid fa-paste"></i> วางรายชื่อจาก Excel</button>';
       // 1.97.2: ยกเลิก "จองเลขไว้ก่อน (ยังไม่ใส่ชื่อ)" — ต้องใส่ชื่อก่อนจองเลขเสมอ
       if (g.people.length > 1) links += '<button type="button" class="cert-add-link" data-f-multi="' + gi + '"><i class="fa-solid fa-folder-open"></i> เลือกไฟล์ทีเดียวหลายไฟล์ (เรียงตามลำดับรายชื่อ)</button>';
       if (mKind === 'student' && gi === 0) links += '<span class="cls-hint">ชั้น/ห้อง พิมพ์ 51 หรือ 5/1 ก็ได้</span>'; // 1.86.3
-      var paste = '';
+      var paste = mKind === 'room' && roomOpen === gi ? roomPanel(gi) : '';
       if (pasteOpen === gi && pasteMatch) paste = pasteMatchHtml(gi, internal);
       else if (pasteOpen === gi) paste = '<div class="cert-paste"><textarea id="certPasteText" rows="5" placeholder="' + (mKind === 'teacher' ? 'วางรายชื่อครู บรรทัดละ 1 คน — ระบบจะจับคู่กับชื่อในระบบให้อัตโนมัติ (ไม่สนคำนำหน้า)' : 'วางรายชื่อ บรรทัดละ 1 คน — คัดลอก 2 คอลัมน์ (ชื่อ-สกุล | ชั้น/ห้อง) จาก Excel มาวางได้เลย') + '"></textarea>' +
         '<div><button type="button" class="btn btn-primary btn-sm" data-paste-ok="' + gi + '">' + (mKind === 'teacher' ? 'จับคู่รายชื่อ' : 'เพิ่มรายชื่อ') + '</button> <button type="button" class="btn btn-ghost btn-sm" data-paste-cancel>ยกเลิก</button></div></div>';
@@ -650,14 +674,15 @@
       return '<div class="cert-plist' + (acts ? ' acts' : '') + '">' + head + peopleHtml(g, gi, cols, pn, internal) + '</div><div class="cert-grp-links">' + links + '</div>' + paste;
     }
     // ---- 2.42.2: ครูผู้ฝึกสอน (ต่อรายการ · ไม่ต้องมีเกียรติบัตรของครู) → หน้าผลงานครู "ผลงานนักเรียน" ----
-    function coachOn() { return mKind === 'student' && mType === 'award'; }
+    function coachOn() { return (mKind === 'student' || mKind === 'room') && mType === 'award'; }
+    function coachWord() { return mKind === 'room' ? 'ครูที่ปรึกษา' : 'ครูผู้ฝึกสอน'; }
     function coachName(id) { var u = people.filter(function (p) { return p.id === id; })[0]; return u ? u.name : 'บัญชีที่ถูกระงับ/ลบ'; }
     function coachHtml(g, gi) {
       if (!coachOn()) return '';
       var C = g.coaches || [];
-      return '<div class="cert-coaches"><span class="l"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> ครูผู้ฝึกสอน</span>' +
+      return '<div class="cert-coaches"><span class="l"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> ' + coachWord() + '</span>' +
         C.map(function (id) { return '<span class="cert-coach">' + escapeHtml(coachName(id)) + '<button type="button" data-g-coachrm="' + gi + '" data-id="' + escapeHtml(id) + '" aria-label="เอาออก">×</button></span>'; }).join('') +
-        '<select data-g-coach="' + gi + '" aria-label="เพิ่มครูผู้ฝึกสอน"><option value="">+ เพิ่มครูผู้ฝึกสอน</option>' + people.filter(function (p) { return C.indexOf(p.id) < 0; }).map(function (p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; }).join('') + '</select>' +
+        '<select data-g-coach="' + gi + '" aria-label="เพิ่ม' + coachWord() + '"><option value="">+ เพิ่ม' + coachWord() + '</option>' + people.filter(function (p) { return C.indexOf(p.id) < 0; }).map(function (p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.name) + '</option>'; }).join('') + '</select>' +
         '<small class="h">ไม่มีเกียรติบัตรของครูก็ใส่ได้ · ขึ้นในหน้าผลงานของครู หัวข้อ "ผลงานนักเรียน"</small></div>';
     }
     // ---- 2.42.2 → 2.44.1: นำเข้าจาก Excel — ทุกแบบของเกียรติบัตร (นักเรียน / ครู / โรงเรียน × การอบรม / ผลงานหรือรางวัล × ภายใน / ภายนอก)
@@ -669,7 +694,7 @@
       else if (mKind === 'teacher') { C.push(['name', 'ชื่อ-สกุลครู', 32]); if (aw) C.push(['role', 'บทบาท (ว่าง = ผู้ได้รับรางวัล)', 30]); }
       return C;
     }
-    function xlsOn() { return !(mKind === 'school' && mType !== 'award'); }
+    function xlsOn() { return mKind !== 'room' && !(mKind === 'school' && mType !== 'award'); }
     function xKindTx() { return (mKind === 'student' ? 'นักเรียน' : mKind === 'teacher' ? 'ครู' : 'โรงเรียน') + ' · ' + (mType === 'award' ? 'ผลงาน/รางวัล' : 'การอบรม') + ' · ' + (mScope === 'internal' ? 'ภายใน' : 'ภายนอก'); }
     function xSample() {
       var aw = mType === 'award', lv = hasLevel(), R = [];
@@ -798,7 +823,7 @@
       var show = hasComp && groups.length >= 3; bar.hidden = !show; if (!show && GQ) { GQ = ''; $('certGq').value = ''; }
       var nP = 0, miss = 0; groups.forEach(function (g) { g.people.forEach(function (p) { if (personFilled(p)) { nP++; if (mScope === 'external' && !p.newFile && !p.file) miss++; } }); });
       var vis = groups.filter(gMatch).length;
-      $('certGBarN').innerHTML = '<b>' + groups.length + '</b> รายการ · <b>' + nP + '</b> คน' + (miss ? ' · <span class="miss">ขาดไฟล์ ' + miss + '</span>' : '') + (GQ ? ' · พบ ' + vis + ' รายการ' : '');
+      $('certGBarN').innerHTML = '<b>' + groups.length + '</b> รายการ · <b>' + nP + '</b> ' + kUnit(mKind) + (miss ? ' · <span class="miss">ขาดไฟล์ ' + miss + '</span>' : '') + (GQ ? ' · พบ ' + vis + ' รายการ' : '');
     }
     function renderGroups() {
       var pn = previewNumbers(), internal = mScope === 'internal';
@@ -811,10 +836,10 @@
           (mType === 'award' ? '<div class="cert-flat-award rk' + (hasLevel() ? ' two' : '') + '"><div class="field"><label>รางวัล <span class="hint-inline">(ถ้ามี)</span></label><input data-g-award="0" list="certAwardDL" maxlength="120" placeholder="เช่น เหรียญทอง" value="' + escapeHtml(g0.award) + '" /></div>' +
             '<div class="field"><label>อันดับ <span class="hint-inline">(ถ้ามี)</span></label><input data-g-place="0" list="certRankDL" maxlength="60" placeholder="เช่น ชนะเลิศ" value="' + escapeHtml(g0.place || '') + '" /></div>' +
             (hasLevel() ? '<div class="field"><label>ระดับรางวัล <span class="hint-inline">(ถ้ามี)</span></label><input data-g-level="0" list="certLevelDL" maxlength="120" placeholder="เช่น ระดับเขตพื้นที่การศึกษา" value="' + escapeHtml(g0.awardLevel || '') + '" /></div>' : '') + '</div>' : '') +
-          '<label class="cert-flat-lb">ผู้รับเกียรติบัตร <span class="hint-inline">· ' + n + ' ' + (mKind === 'school' ? 'แห่ง' : 'คน') + '</span></label>' +
+          '<label class="cert-flat-lb">ผู้รับเกียรติบัตร <span class="hint-inline">· ' + n + ' ' + kUnit(mKind) + '</span></label>' +
           coachHtml(g0, 0) + '<div class="cert-flat-box">' + peopleBlock(g0, 0, cols, pn, internal) + '</div></div>';
         $('certAddGroup').hidden = true; gBar(); xBar();
-        updateNote(); if (mKind === 'student') ensureStu();
+        updateNote(); if (mKind === 'student' || mKind === 'room') ensureStu();
         return;
       }
       gBar(); xBar();
@@ -822,10 +847,10 @@
         var hide = !gMatch(g) ? ' hidden' : '';
         if (g._min) { // 2.42.1: ย่อรายการแข่งขัน (รายการเยอะ เช่น ศิลปหัตถกรรม)
           var nP = g.people.filter(personFilled).length, miss = mScope === 'external' ? g.people.filter(function (p) { return personFilled(p) && !p.newFile && !p.file; }).length : 0;
-          var sub = [g.award, g.place, g.awardLevel].map(function (x) { return String(x || '').trim(); }).filter(Boolean).concat(coachOn() && (g.coaches || []).length ? ['ครูผู้ฝึกสอน ' + g.coaches.map(coachName).join(', ')] : []).join(' · ');
+          var sub = [g.award, g.place, g.awardLevel].map(function (x) { return String(x || '').trim(); }).filter(Boolean).concat(coachOn() && (g.coaches || []).length ? [coachWord() + ' ' + g.coaches.map(coachName).join(', ')] : []).join(' · ');
           return '<div class="cert-grp min" data-grp="' + gi + '"' + hide + '><div class="cert-gmin" data-g-tog="' + gi + '" role="button" tabindex="0" aria-expanded="false" title="กดเพื่อขยาย"><span class="cert-grp-num">' + (gi + 1) + '</span>' +
             '<span class="t"><b>' + escapeHtml(g.competition.trim() || 'ยังไม่ระบุรายการแข่งขัน') + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span>' +
-            '<span class="m"><span>' + nP + ' คน</span>' + (mScope === 'external' && nP ? (miss ? '<span class="miss"><i class="fa-solid fa-circle-exclamation"></i> ขาดไฟล์ ' + miss + '</span>' : '<span class="ok"><i class="fa-solid fa-circle-check"></i> ไฟล์ครบ</span>') : '') + '</span>' +
+            '<span class="m"><span>' + nP + ' ' + kUnit(mKind) + '</span>' + (mScope === 'external' && nP ? (miss ? '<span class="miss"><i class="fa-solid fa-circle-exclamation"></i> ขาดไฟล์ ' + miss + '</span>' : '<span class="ok"><i class="fa-solid fa-circle-check"></i> ไฟล์ครบ</span>') : '') + '</span>' +
             '<i class="fa-solid fa-chevron-down ch" aria-hidden="true"></i></div>' +
             (groups.length > 1 ? '<button type="button" class="icon-btn del" data-g-rm="' + gi + '" title="ลบรายการแข่งขันนี้" aria-label="ลบรายการแข่งขันที่ ' + (gi + 1) + '"><i class="fa-solid fa-trash"></i></button>' : '') + '</div>';
         }
@@ -840,7 +865,7 @@
         '</div>';
       }).join('');
       $('certAddGroup').hidden = false;
-      updateNote(); if (mKind === 'student') ensureStu();
+      updateNote(); if (mKind === 'student' || mKind === 'room') ensureStu();
     }
     // สลับ ไม่มี/มี รายการแข่งขัน — รายชื่อเดิมย้ายเข้ารายการที่ 1 · กลับเป็น "ไม่มี" ตอนมีหลายรายการ = ถามก่อนรวมรายชื่อเป็นชุดเดียว
     async function setHasComp(on) {
@@ -865,18 +890,18 @@
       var all = [], missing = 0;
       groups.forEach(function (g) { g.people.forEach(function (p) { if (personFilled(p)) { all.push(p); if (!p.newFile && !p.file) missing++; } }); });
       var nb = blankCount();
-      var flatN = document.querySelector('#certGroups .cert-flat-lb .hint-inline'); if (flatN) flatN.textContent = '· ' + all.length + ' ' + (mKind === 'school' ? 'แห่ง' : 'คน') + (nb && mScope === 'internal' ? ' (ยังไม่ระบุชื่อ ' + nb + ')' : '');
+      var flatN = document.querySelector('#certGroups .cert-flat-lb .hint-inline'); if (flatN) flatN.textContent = '· ' + all.length + ' ' + kUnit(mKind) + (nb && mScope === 'internal' ? ' (ยังไม่ระบุชื่อ ' + nb + ')' : '');
       var note = $('certModalNote');
       if (mScope === 'internal') {
         var nNew = all.filter(function (p) { return !p.certNo; }).length;
-        note.innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>รวม ' + all.length + ' คน' + (nNew ? ' · เลขที่ของคนใหม่ ' + nNew + ' คนเป็น <b>ตัวอย่าง</b> เลขจริงออกตอนกดบันทึก' : '') +
+        note.innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>รวม ' + all.length + ' ' + kUnit(mKind) + (nNew ? ' · เลขที่ใหม่ ' + nNew + ' ใบเป็น <b>ตัวอย่าง</b> เลขจริงออกตอนกดบันทึก' : '') +
           ' · ยังไม่มีไฟล์ก็บันทึกได้ (รายการจะขึ้นป้าย "ยังไม่อัปไฟล์" จนกว่าจะอัปครบ)</div>';
       } else {
-        note.innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>รวม ' + all.length + ' คน · เกียรติบัตรภายนอกต้องแนบไฟล์ให้ครบทุกคน · ไฟล์จะถูกตั้งชื่อใหม่ตามชื่อผู้ได้รับอัตโนมัติ</div>';
+        note.innerHTML = '<i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>รวม ' + all.length + ' ' + kUnit(mKind) + ' · เกียรติบัตรภายนอกต้องแนบไฟล์ให้ครบทุกใบ · ไฟล์จะถูกตั้งชื่อใหม่ตามชื่อผู้ได้รับอัตโนมัติ</div>';
       }
       var ms = $('certMissing');
       ms.hidden = !(mScope === 'external' && tried && missing);
-      ms.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ยังขาดไฟล์ ' + missing + ' คน';
+      ms.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ยังขาดไฟล์ ' + missing + ' ใบ';
     }
     function fillDatalists() {
       var dl = function (list) { return list.map(function (x) { return '<option value="' + escapeHtml(x.name) + '"></option>'; }).join(''); };
@@ -1025,6 +1050,7 @@
       $('certActList').hidden = true;
       var head = { academicYear: $('certFYear').value.trim(), semester: $('certFSem').value, activity: $('certFActivity').value.replace(/\s+/g, ' ').trim(), certDate: $('certFDate').value,
         certType: mType, agency: $('certFAgency').value.replace(/\s+/g, ' ').trim(), attendMode: mMode };
+      if (mKind === 'room') groups.forEach(function (g) { g.people.forEach(function (p) { p.name = roomName(p.name); }); });
       var pg = payloadGroups();
       renderGroups();
       if (!/^\d{4}$/.test(head.academicYear)) return showErr('กรุณากรอกปีการศึกษา (พ.ศ. 4 หลัก เช่น 2569)');
@@ -1038,7 +1064,7 @@
       if (!pg.groups.length) return showErr('ยกเลิกผู้รับครบทุกคนแล้ว — ถ้าไม่ใช้เกียรติบัตรชุดนี้ ให้ปิดหน้าต่างแล้วกด "ยกเลิก" ทั้งชุดในรายการ'); // 1.87
       var newCancel = []; groups.forEach(function (g) { g.people.forEach(function (p) { if (p.cancelled && !p.wasCancelled) newCancel.push(p); }); });
       if (newCancel.some(function (p) { return !!p.file; }) && !(await askConfirm('ยกเลิก ' + newCancel.length + ' คน — ไฟล์เกียรติบัตรของคนที่ยกเลิกจะย้ายลงถังขยะ (นำกลับมาใช้ภายหลังได้ เลขที่เดิม แต่ต้องอัปไฟล์ใหม่)', 'ยืนยันการยกเลิก'))) return;
-      for (var gi = 0; gi < pg.groups.length; gi++) if (!pg.groups[gi].people.length) return showErr('รายการแข่งขันที่ ' + (gi + 1) + ' ยังไม่มีผู้รับเกียรติบัตร' + (mKind === 'teacher' ? ' (เลือกครู)' : mKind === 'student' ? ' (กรอกชื่อนักเรียน)' : ''));
+      for (var gi = 0; gi < pg.groups.length; gi++) if (!pg.groups[gi].people.length) return showErr('รายการแข่งขันที่ ' + (gi + 1) + ' ยังไม่มีผู้รับเกียรติบัตร' + (mKind === 'teacher' ? ' (เลือกครู)' : mKind === 'student' ? ' (กรอกชื่อนักเรียน)' : mKind === 'room' ? ' (เลือกห้องเรียน)' : ''));
       if (mScope === 'external') {
         var miss = pg.flat.filter(function (p) { return !p.newFile && !p.file; }).length;
         if (miss) return showErr('เกียรติบัตรภายนอกต้องแนบไฟล์ให้ครบทุกคน — ยังขาด ' + miss + ' คน (กด "เลือกไฟล์" ท้ายชื่อ)');
@@ -1101,10 +1127,10 @@
       var base = publicBase(); shareCert = c || null;
       if (c) shareUrl = base + '?a=' + encodeURIComponent(c.activity) + '&y=' + encodeURIComponent(c.academicYear);
       else shareUrl = base;
-      var n = c ? certs.filter(function (x) { return x.kind === 'student' && x.status === 'complete' && x.activity === c.activity && x.academicYear === c.academicYear; }).reduce(function (s, x) { return s + activeItems(x).length; }, 0) : 0;
+      var n = c ? certs.filter(function (x) { return (x.kind === 'student' || x.kind === 'room') && x.status === 'complete' && x.activity === c.activity && x.academicYear === c.academicYear; }).reduce(function (s, x) { return s + activeItems(x).length; }, 0) : 0;
       $('certShareTitle').innerHTML = '<i class="fa-solid ' + (c ? 'fa-share-nodes' : 'fa-magnifying-glass') + '" aria-hidden="true"></i> ' + (c ? 'แชร์ลิงก์ดาวน์โหลดเกียรติบัตรของกิจกรรม' : 'ลิงก์หน้าค้นหาเกียรติบัตร');
-      $('certShareSub').textContent = c ? c.activity + ' · ปีการศึกษา ' + c.academicYear + ' · นักเรียน ' + n + ' คน' : 'หน้าสาธารณะ ไม่ต้องล็อกอิน — นักเรียนพิมพ์ชื่อหรือเลขที่เกียรติบัตรเพื่อค้นหาและดาวน์โหลด';
-      $('certShareHint').textContent = c ? 'เปิดลิงก์แล้วเห็นรายชื่อนักเรียนทุกคนในกิจกรรมนี้ จัดตามรายการแข่งขัน · แสดงเฉพาะเกียรติบัตรนักเรียน' : 'แสดงเฉพาะเกียรติบัตรนักเรียนที่อัปไฟล์แล้ว · ไม่มีรายการทั้งหมดให้เลื่อนดู ต้องค้นหาเท่านั้น';
+      $('certShareSub').textContent = c ? c.activity + ' · ปีการศึกษา ' + c.academicYear + ' · ' + n + ' ใบ' : 'หน้าสาธารณะ ไม่ต้องล็อกอิน — นักเรียนพิมพ์ชื่อหรือเลขที่เกียรติบัตรเพื่อค้นหาและดาวน์โหลด';
+      $('certShareHint').textContent = c ? 'เปิดลิงก์แล้วเห็นรายชื่อนักเรียนและห้องเรียนที่ได้รับในกิจกรรมนี้ จัดตามรายการแข่งขัน · ไม่แสดงเกียรติบัตรครู' : 'แสดงเฉพาะเกียรติบัตรนักเรียนที่อัปไฟล์แล้ว · ไม่มีรายการทั้งหมดให้เลื่อนดู ต้องค้นหาเท่านั้น';
       var shown; try { shown = decodeURI(shareUrl); } catch (e) { shown = shareUrl; }
       $('certShareLink').textContent = shown; $('certShareLink').title = shown;
       $('certShareOpen').href = shareUrl;
@@ -1309,6 +1335,11 @@
       G.addEventListener('focusout', function (e) {
         if (e.target.hasAttribute && e.target.hasAttribute('data-p-name')) { setTimeout(function () { if (AC.el && !AC.el.contains(document.activeElement)) { acClose(); if (mKind === 'student') { var t0 = e.target, p0 = (groups[+t0.getAttribute('data-g')] || { people: [] }).people[+t0.getAttribute('data-p')]; if (p0 && p0.name && !p0.code) { var x0 = findStu(p0.name); if (x0) { p0.code = x0.c || ''; if (!p0.cls) { p0.cls = roomCls(x0.r); } renderGroups(); return; } } updTags(); } } }, 120); }
       });
+      G.addEventListener('focusout', function (e) { // 2.54.11: ช่องห้องเรียน 51 → นักเรียนชั้นมัธยมศึกษาปีที่ 5/1
+        var t = e.target; if (mKind !== 'room' || !t.hasAttribute || !t.hasAttribute('data-p-name')) return;
+        var rp = (groups[Number(t.getAttribute('data-g'))] || { people: [] }).people[Number(t.getAttribute('data-p'))]; if (!rp) return;
+        rp.name = roomName(t.value); if (t.value !== rp.name) t.value = rp.name; roomRefresh();
+      });
       G.addEventListener('focusout', function (e) {
         var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-p-cls')) return;
         var pp = groups[Number(t.getAttribute('data-g'))].people[Number(t.getAttribute('data-p'))]; if (!pp) return;
@@ -1377,6 +1408,15 @@
       G.addEventListener('click', function (e) {
         var crm = e.target.closest('[data-g-coachrm]'); if (crm) { var gq = groups[Number(crm.getAttribute('data-g-coachrm'))]; gq.coaches = (gq.coaches || []).filter(function (x) { return x !== crm.getAttribute('data-id'); }); renderGroups(); return; } // 2.42.2
         var tg = e.target.closest('[data-g-tog]'); if (tg && !e.target.closest('[data-g-rm]')) { var gt = groups[Number(tg.getAttribute('data-g-tog'))]; gt._min = !gt._min; renderGroups(); if (!gt._min) { var ge = G.querySelector('[data-grp="' + tg.getAttribute('data-g-tog') + '"]'); if (ge) ge.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; } // 2.42.1
+        var rb = e.target.closest('[data-room]'); // 2.54.11
+        if (rb) {
+          var rg = groups[Number(rb.getAttribute('data-room-g'))], rn = ROOM_PRE + rb.getAttribute('data-room'), had = rg.people.some(function (p) { return p.name === rn; });
+          rg.people = had ? rg.people.filter(function (p) { return p.name !== rn || p.id; }) : rg.people.filter(function (p) { return personFilled(p) || p.cancelled; }).concat([{ name: rn, cls: '' }]);
+          if (!rg.people.length) rg.people = [newPerson()];
+          renderGroups(); var rf = G.querySelector('[data-room="' + rb.getAttribute('data-room') + '"]'); if (rf) rf.focus({ preventScroll: true }); return;
+        }
+        var ro = e.target.closest('[data-room-open]'); if (ro) { var rgi = Number(ro.getAttribute('data-room-open')); roomOpen = roomOpen === rgi ? -1 : rgi; renderGroups(); return; }
+        if (e.target.closest('[data-room-done]')) { roomOpen = -1; renderGroups(); return; }
         var t = e.target.closest('[data-match-ok],[data-res-add],[data-p-unblank],[data-p-add],[data-p-rm],[data-p-cancel],[data-p-restore],[data-g-rm],[data-f-pick],[data-f-clear],[data-f-multi],[data-p-paste],[data-paste-ok],[data-paste-cancel]');
         if (!t) return;
         var gi = Number(t.getAttribute('data-g')), pi = Number(t.getAttribute('data-p'));
